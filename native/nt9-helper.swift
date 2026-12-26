@@ -1,0 +1,470 @@
+// NT9 helper: JSON lines on stdin, JSON lines on stdout. Only system frameworks.
+// It never writes field contents, clipboard contents or window titles to stdout.
+//   --dry-run        run every check, then refuse before the first side effect
+//   --only-pid <n>   tests: deliver events to that process only, and only while it is frontmost
+import AppKit
+import ApplicationServices
+import Carbon
+import CoreImage
+
+setvbuf(stdout, nil, _IOLBF, 0)
+let argv = CommandLine.arguments
+let dryRun = argv.contains("--dry-run")
+let onlyPid: pid_t? = argv.firstIndex(of: "--only-pid").flatMap { $0 + 1 < argv.count ? pid_t(argv[$0 + 1]) : nil }
+
+typealias Obj = [String: Any]
+func emit(_ o: Obj) {
+    if let d = try? JSONSerialization.data(withJSONObject: o), let s = String(data: d, encoding: .utf8) { print(s) }
+}
+func done(_ id: Int, _ status: String, _ reason: String? = nil, _ detail: Obj? = nil) {
+    var o: Obj = ["id": id, "final": true, "status": status]
+    if let reason { o["reason"] = reason }
+    if let detail { o["detail"] = detail }
+    emit(o)
+}
+func dispatched(_ id: Int) { emit(["id": id, "status": "dispatched"]) }
+
+/// Bounded wait. Stops as soon as `cond` holds or `ms` has passed.
+func wait(_ ms: Double, every: Double = 12, _ cond: @escaping () -> Bool, _ then: @escaping (Bool) -> Void) {
+    if cond() { return then(true) }
+    let end = Date().addingTimeInterval(ms / 1000)
+    Timer.scheduledTimer(withTimeInterval: every / 1000, repeats: true) { t in
+        if cond() { t.invalidate(); then(true) } else if Date() >= end { t.invalidate(); then(false) }
+    }
+}
+
+// MARK: lock state
+
+var locked = ((CGSessionCopyCurrentDictionary() as? Obj)?["CGSSessionScreenIsLocked"] as? Bool) ?? false
+let dnc = DistributedNotificationCenter.default()
+dnc.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in locked = true; releaseHeld(); emit(["event": "lock"]) }
+dnc.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { _ in locked = false; emit(["event": "lock"]) }
+
+// MARK: event output
+
+let source = CGEventSource(stateID: .hidSystemState)
+var frontPid: pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+var frontBundle: String? { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+
+func post(_ e: CGEvent?, toPid pid: pid_t? = nil) {
+    guard let e else { return }
+    if let only = onlyPid { if frontPid == only { e.postToPid(only) }; return }
+    if let pid { e.postToPid(pid) } else { e.post(tap: .cghidEventTap) }
+}
+let modifierKeys: [CGKeyCode: CGEventFlags] = [63: .maskSecondaryFn, 55: .maskCommand, 54: .maskCommand, 58: .maskAlternate, 61: .maskAlternate, 59: .maskControl, 62: .maskControl, 56: .maskShift, 60: .maskShift]
+func key(_ code: CGKeyCode, _ flags: CGEventFlags = [], down: Bool, toPid pid: pid_t? = nil) {
+    let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
+    if let own = modifierKeys[code] { e?.type = .flagsChanged; e?.flags = down ? flags.union(own) : flags } else { e?.flags = flags }
+    post(e, toPid: pid)
+}
+func tapKey(_ code: CGKeyCode, _ flags: CGEventFlags = [], toPid pid: pid_t? = nil) {
+    key(code, flags, down: true, toPid: pid); key(code, flags, down: false, toPid: pid)
+}
+func typeText(_ s: String, toPid pid: pid_t) {
+    var chunk: [UniChar] = []
+    func flush() {
+        guard !chunk.isEmpty else { return }
+        for down in [true, false] {
+            let e = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
+            e?.flags = []; e?.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: chunk)
+            post(e, toPid: pid)
+        }
+        chunk = []
+    }
+    for ch in s { let u = Array(String(ch).utf16); if chunk.count + u.count > 18 { flush() }; chunk += u }
+    flush()
+}
+
+/// Common refusals for anything that sends input. Returns a reason, or nil when allowed.
+func refuse(ax: Bool = false, secureOk: Bool = false) -> String? {
+    if locked { return "screen_locked" }
+    if ax && !AXIsProcessTrusted() { return "no_accessibility" }
+    if !CGPreflightPostEventAccess() { return "no_post_access" }
+    if !secureOk && IsSecureEventInputEnabled() { return "secure_input" }
+    if let only = onlyPid, frontPid != only { return "target_changed" }
+    return nil
+}
+
+// MARK: hotkeys
+
+let keyCodes: [String: CGKeyCode] = {
+    var m: [String: CGKeyCode] = ["space": 49, "return": 36, "enter": 36, "tab": 48, "escape": 53, "esc": 53, "delete": 51, "left": 123, "right": 124, "down": 125, "up": 126, "home": 115, "end": 119, "pageup": 116, "pagedown": 121, "-": 27, "=": 24, "[": 33, "]": 30, ";": 41, "'": 39, ",": 43, ".": 47, "/": 44, "\\": 42, "`": 50,
+        "fn": 63, "rightcmd": 54, "leftcmd": 55, "rightalt": 61, "leftalt": 58, "rightctrl": 62, "leftctrl": 59]
+    for (i, c) in "asdfhgzxcv".enumerated() { m[String(c)] = CGKeyCode(i) }
+    for (c, k) in ["b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "9": 25, "7": 26, "8": 28, "0": 29, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46] { m[c] = CGKeyCode(k) }
+    for (i, k) in [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90].enumerated() { m["f\(i + 1)"] = CGKeyCode(k) }
+    return m
+}()
+func parseHotkey(_ s: String) -> (CGKeyCode, CGEventFlags)? {
+    var flags: CGEventFlags = []
+    let parts = s.lowercased().split(separator: "+").map { $0.trimmingCharacters(in: .whitespaces) }
+    guard let last = parts.last, let code = keyCodes[last] else { return nil }
+    for p in parts.dropLast() {
+        switch p {
+        case "cmd", "command": flags.insert(.maskCommand)
+        case "ctrl", "control": flags.insert(.maskControl)
+        case "alt", "opt", "option": flags.insert(.maskAlternate)
+        case "shift": flags.insert(.maskShift)
+        case "fn": flags.insert(.maskSecondaryFn)
+        default: return nil
+        }
+    }
+    return (code, flags)
+}
+var held: (CGKeyCode, CGEventFlags)?
+var heldTimer: Timer?
+func releaseHeld() {
+    heldTimer?.invalidate(); heldTimer = nil
+    if let (c, f) = held { held = nil; key(c, f, down: false) }
+}
+
+// MARK: spaces (read-only private query; switching uses the user's own system shortcuts)
+
+typealias ConnFn = @convention(c) () -> Int32
+typealias SpacesFn = @convention(c) (Int32) -> Unmanaged<CFArray>?
+typealias MenuBarFn = @convention(c) (Int32) -> Unmanaged<CFString>?
+let sky = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
+let connFn = dlsym(sky, "CGSMainConnectionID").map { unsafeBitCast($0, to: ConnFn.self) }
+let spacesFn = dlsym(sky, "CGSCopyManagedDisplaySpaces").map { unsafeBitCast($0, to: SpacesFn.self) }
+let menuBarFn = dlsym(sky, "CGSCopyActiveMenuBarDisplayIdentifier").map { unsafeBitCast($0, to: MenuBarFn.self) }
+
+/// Desktop ids in system numbering order, and the active one (nil when unsure or in a full-screen space).
+func readSpaces() -> (ids: [Int], current: Int?)? {
+    guard let connFn, let spacesFn, let displays = spacesFn(connFn())?.takeRetainedValue() as? [Obj], !displays.isEmpty else { return nil }
+    var ids: [Int] = []
+    for d in displays { for s in d["Spaces"] as? [Obj] ?? [] where (s["type"] as? Int) == 0 { if let i = s["ManagedSpaceID"] as? Int { ids.append(i) } } }
+    guard !ids.isEmpty else { return nil }
+    var active = displays.count == 1 ? displays[0] : nil
+    if active == nil, let menuBarFn, let uuid = menuBarFn(connFn())?.takeRetainedValue() as String? { active = displays.first { ($0["Display Identifier"] as? String) == uuid } }
+    let cur = (active?["Current Space"] as? Obj)?["ManagedSpaceID"] as? Int
+    return (ids, cur.flatMap { ids.contains($0) ? $0 : nil })
+}
+func symbolicHotkey(_ n: Int) -> (CGKeyCode, CGEventFlags)? {
+    let dom = "com.apple.symbolichotkeys" as CFString
+    CFPreferencesAppSynchronize(dom)
+    guard let all = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, dom) as? Obj, let e = all["\(n)"] as? Obj,
+          (e["enabled"] as? Int ?? 0) == 1, let p = (e["value"] as? Obj)?["parameters"] as? [Int], p.count == 3, p[1] != 65535 else { return nil }
+    return (CGKeyCode(p[1]), CGEventFlags(rawValue: UInt64(p[2])))
+}
+var lastDesktop = readSpaces()?.current
+var prevDesktop: Int?
+NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in noteSpace(); emit(["event": "space"]) }
+func noteSpace() { if let c = readSpaces()?.current, c != lastDesktop { prevDesktop = lastDesktop; lastDesktop = c } }
+
+func gotoDesktop(_ id: Int, _ n: Int) {
+    let s = readSpaces()
+    if let s, n > s.ids.count { return done(id, "rejected", "no_space") }
+    if let s, s.current == s.ids[n - 1] { return done(id, "confirmed") }
+    guard let (c, f) = symbolicHotkey(117 + n) else { return done(id, "rejected", "no_hotkey") }
+    sendSpaceKey(id, c, f) { guard let s else { return false }; return readSpaces()?.current == s.ids[n - 1] }
+}
+func sendSpaceKey(_ id: Int, _ c: CGKeyCode, _ f: CGEventFlags, _ arrived: @escaping () -> Bool) {
+    if let r = refuse(secureOk: true) { return done(id, "rejected", r) }
+    if dryRun { return done(id, "rejected", "dry_run") }
+    tapKey(c, f); dispatched(id)
+    wait(1500, every: 30, arrived) { ok in noteSpace(); done(id, ok ? "confirmed" : "timeout", ok ? nil : "no_confirm") }
+}
+
+// MARK: focused field
+
+func attr(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
+    var v: CFTypeRef?
+    return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil
+}
+struct Field {
+    let el: AXUIElement, pid: pid_t, role: String, subrole: String
+    var isText: Bool { ["AXTextArea", "AXTextField", "AXComboBox", "AXSearchField"].contains(role) }
+    var isSecure: Bool { subrole == "AXSecureTextField" }
+    var value: String? { attr(el, kAXValueAttribute) as? String }
+    var placeholder: String? { attr(el, kAXPlaceholderValueAttribute) as? String }
+    var selection: NSRange? {
+        guard let v = attr(el, kAXSelectedTextRangeAttribute), CFGetTypeID(v) == AXValueGetTypeID() else { return nil }
+        var r = CFRange(); return AXValueGetValue(v as! AXValue, .cfRange, &r) ? NSRange(location: r.location, length: r.length) : nil
+    }
+    var canSelect: Bool { var b: DarwinBoolean = false; return AXUIElementIsAttributeSettable(el, kAXSelectedTextRangeAttribute as CFString, &b) == .success && b.boolValue }
+    func select(_ r: NSRange) -> Bool {
+        var c = CFRange(location: r.location, length: r.length)
+        guard let v = AXValueCreate(.cfRange, &c) else { return false }
+        return AXUIElementSetAttributeValue(el, kAXSelectedTextRangeAttribute as CFString, v) == .success
+    }
+}
+func focusedField() -> Field? {
+    guard let pid = frontPid else { return nil }
+    let appEl = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(appEl, 0.4)
+    guard let v = attr(appEl, kAXFocusedUIElementAttribute), CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
+    let el = v as! AXUIElement
+    AXUIElementSetMessagingTimeout(el, 0.4)
+    var p: pid_t = 0; AXUIElementGetPid(el, &p)
+    return Field(el: el, pid: pid, role: attr(el, kAXRoleAttribute) as? String ?? "", subrole: attr(el, kAXSubroleAttribute) as? String ?? "")
+}
+func clean(_ s: String) -> String {
+    s.filter { !"\u{200B}\u{FEFF}\u{2060}".contains($0) }.trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+// MARK: deletion ranges, in UTF-16 units, always ending at the caret
+
+func deletionRange(_ text: String, _ caret: Int, _ unit: String) -> NSRange {
+    let ns = text as NSString, caret = min(max(caret, 0), ns.length)
+    if unit == "all" { return NSRange(location: 0, length: ns.length) }
+    var start = caret
+    let ch = { (i: Int) -> unichar in ns.character(at: i) }
+    let isNL = { (i: Int) -> Bool in ch(i) == 10 || ch(i) == 13 }
+    let isSpace = { (i: Int) -> Bool in UnicodeScalar(ch(i)).map { CharacterSet.whitespaces.contains($0) } ?? false }
+    // A period or ASCII mark ends a sentence only before whitespace or the caret, so 3.14 and file.txt stay whole.
+    let isEnd = { (i: Int) -> Bool in
+        if "。！？…".utf16.contains(ch(i)) { return true }
+        return ".!?".utf16.contains(ch(i)) && (i + 1 >= caret || isSpace(i + 1) || isNL(i + 1))
+    }
+    switch unit {
+    case "line":
+        if start > 0, isNL(start - 1) { start -= 1; if start > 0, ch(start) == 10, ch(start - 1) == 13 { start -= 1 } }
+        else { while start > 0, !isNL(start - 1) { start -= 1 } }
+    case "sentence":
+        while start > 0, isSpace(start - 1) || isNL(start - 1) { start -= 1 }
+        while start > 0, isEnd(start - 1) { start -= 1 }
+        while start > 0, !isEnd(start - 1), !isNL(start - 1) { start -= 1 }
+    case "word":
+        let from = ns.rangeOfComposedCharacterSequence(at: max(0, min(caret - 1, max(0, caret - 2000)))).location
+        var found: Int?
+        if caret > 0 {
+            ns.enumerateSubstrings(in: NSRange(location: from, length: caret - from), options: [.byWords, .reverse]) { _, r, _, stop in found = r.location; stop.pointee = true }
+            start = found ?? from
+        }
+    default: break
+    }
+    return NSRange(location: start, length: caret - start)
+}
+
+let units = ["word", "sentence", "line", "all"]
+func availableUnits(_ f: Field?, _ terminals: [String]) -> [String] {
+    guard let f, f.isText, !f.isSecure, !terminals.contains(frontBundle ?? ""), f.canSelect, f.selection != nil, f.value != nil else { return [] }
+    return units
+}
+func deleteUnit(_ id: Int, _ unit: String, _ terminals: [String]) {
+    if let r = refuse(ax: unit != "char", secureOk: unit == "char") { return done(id, "rejected", r) }
+    let f = AXIsProcessTrusted() ? focusedField() : nil
+    if unit == "char" {
+        // In lists and tables this key deletes items, not characters.
+        if let f, ["AXTable", "AXOutline", "AXList", "AXRow", "AXCell", "AXBrowser", "AXGrid", "AXImage", "AXButton"].contains(f.role) { return done(id, "rejected", "unknown_focus") }
+        if dryRun { return done(id, "rejected", "dry_run") }
+        let ok = availableUnits(f, terminals), before = ok.isEmpty ? nil : f?.value, d: Obj = ["units": ok]
+        let atStart = f?.selection.map { $0.location == 0 && $0.length == 0 } ?? false
+        tapKey(51); dispatched(id)
+        guard let f, let before, !atStart else { return done(id, "dispatched", nil, d) }
+        return wait(250, { f.value != before }) { done(id, $0 ? "confirmed" : "dispatched", nil, d) }
+    }
+    guard let f, f.isText else { return done(id, "rejected", "unknown_focus") }
+    if f.isSecure { return done(id, "rejected", "secure_input") }
+    if terminals.contains(frontBundle ?? "") { return done(id, "rejected", "terminal") }
+    guard f.canSelect, let text = f.value, let sel = f.selection, NSMaxRange(sel) <= (text as NSString).length else { return done(id, "rejected", "range_unsupported") }
+    let len = (text as NSString).length
+    if unit == "all", len > 5000 { return done(id, "rejected", "too_large") }
+    let range = sel.length > 0 && unit != "all" ? sel : deletionRange(text, sel.location, unit)
+    if range.length == 0 { return done(id, "rejected", "nothing") }
+    if dryRun { return done(id, "rejected", "dry_run") }
+    guard f.select(range) else { return done(id, "rejected", "range_unsupported") }
+    wait(200, { f.selection == range }) { ok in
+        guard ok, refuse() == nil, let now = focusedField(), CFEqual(now.el, f.el), f.value == text else {
+            _ = f.select(sel); return done(id, "rejected", ok ? "target_changed" : "range_unsupported")
+        }
+        tapKey(51, toPid: f.pid); dispatched(id)
+        wait(400, { ((f.value ?? text) as NSString).length == len - range.length }) { done(id, $0 ? "confirmed" : "timeout", $0 ? nil : "no_confirm", ["units": units]) }
+    }
+}
+
+// MARK: phrases
+
+func phrase(_ id: Int, _ text: String, submit: String?, allowed: [String], terminals: [String]) {
+    if let r = refuse(ax: true) { return done(id, "rejected", r) }
+    guard let bundle = frontBundle, let pid = frontPid else { return done(id, "rejected", "unknown_focus") }
+    if terminals.contains(bundle) { return done(id, "rejected", "terminal") }
+    if !allowed.contains(bundle) { return done(id, "rejected", "not_authorized") }
+    if focusedField() == nil { AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid), "AXManualAccessibility" as CFString, kCFBooleanTrue) }
+    wait(600, every: 40, { focusedField() != nil }) { _ in
+        guard let f = focusedField(), f.pid == pid, f.isText else { return done(id, "rejected", "unknown_focus") }
+        if f.isSecure { return done(id, "rejected", "secure_input") }
+        guard let v = f.value else { return done(id, "rejected", "unknown_focus") }
+        let hint = clean(f.placeholder ?? "")
+        let isEmpty = { (s: String) -> Bool in let c = clean(s); return c.isEmpty || (!hint.isEmpty && c == hint) }
+        if !isEmpty(v) { return done(id, "rejected", "has_draft") }
+        if dryRun { return done(id, "rejected", "dry_run") }
+        let same = { () -> Bool in refuse() == nil && frontPid == pid && (focusedField().map { CFEqual($0.el, f.el) && !$0.isSecure } ?? false) }
+        let present = { clean(f.value ?? "") == clean(text) }
+        // Direct insertion first: it does not pass through the input method.
+        AXUIElementSetAttributeValue(f.el, kAXSelectedTextAttribute as CFString, text as CFString)
+        wait(250, present) { ok in
+            if !ok { guard same(), isEmpty(f.value ?? "?") else { return done(id, "timeout", "insert_unverified") }; typeText(text, toPid: pid) }
+            wait(ok ? 0 : 800, present) { ok in
+                guard ok, same() else { dispatched(id); return done(id, "timeout", "insert_unverified") }
+                guard let submit, let (c, fl) = parseHotkey(submit) else { dispatched(id); return done(id, "confirmed", nil, ["submitted": false]) }
+                tapKey(c, fl, toPid: pid); dispatched(id)
+                wait(1500, every: 25, { isEmpty(f.value ?? "?") }) { done(id, $0 ? "confirmed" : "timeout", $0 ? nil : "submit_unverified", ["submitted": $0]) }
+            }
+        }
+    }
+}
+
+// MARK: apps
+
+func resolve(_ ids: [String]) -> (String, URL)? {
+    for b in ids {
+        if b == "default-browser" {
+            if let u = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!), let i = Bundle(url: u)?.bundleIdentifier { return (i, u) }
+        } else if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: b) { return (b, u) }
+    }
+    return nil
+}
+func running(_ b: String) -> NSRunningApplication? { NSRunningApplication.runningApplications(withBundleIdentifier: b).first { !$0.isTerminated } }
+func findWindow(_ pid: pid_t, _ part: String) -> AXUIElement? {
+    let a = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(a, 0.4)
+    let hits = (attr(a, kAXWindowsAttribute) as? [AXUIElement] ?? []).filter { (attr($0, kAXTitleAttribute) as? String)?.localizedCaseInsensitiveContains(part) ?? false }
+    return hits.count == 1 ? hits[0] : nil
+}
+func openApp(_ id: Int, _ bundles: [String], launch: Bool, window: String?) {
+    if locked { return done(id, "rejected", "screen_locked") }
+    guard let (b, url) = resolve(bundles) else { return done(id, "rejected", "not_installed") }
+    let run = running(b)
+    if run == nil && !launch { return done(id, "rejected", "not_running") }
+    var win: AXUIElement?
+    if let window {
+        if !AXIsProcessTrusted() { return done(id, "rejected", "no_accessibility") }
+        guard let run, let w = findWindow(run.processIdentifier, window) else { return done(id, "rejected", "window_missing") }
+        win = w
+    }
+    if dryRun { return done(id, "rejected", "dry_run") }
+    if let win { AXUIElementPerformAction(win, kAXRaiseAction as CFString) }
+    let c = NSWorkspace.OpenConfiguration(); c.activates = true; c.addsToRecentItems = false
+    let start = Date()
+    NSWorkspace.shared.openApplication(at: url, configuration: c) { _, err in
+        DispatchQueue.main.async {
+            if err != nil { return done(id, "rejected", "internal") }
+            dispatched(id)
+            wait(run == nil ? 6000 : 1500, every: 25, { frontBundle == b }) { done(id, $0 ? "confirmed" : "timeout", $0 ? nil : "no_confirm", ["readyMs": Int(Date().timeIntervalSince(start) * 1000)]) }
+        }
+    }
+}
+for n in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+    NSWorkspace.shared.notificationCenter.addObserver(forName: n, object: nil, queue: .main) { _ in emit(["event": "apps"]) }
+}
+
+// MARK: pointer
+
+var lastTap = (at: Date.distantPast, count: 0, p: CGPoint.zero)
+func pointer() -> CGPoint { CGEvent(source: nil)?.location ?? .zero }
+func movePointer(_ dx: Double, _ dy: Double) {
+    var n: UInt32 = 0, ids = [CGDirectDisplayID](repeating: 0, count: 16)
+    CGGetActiveDisplayList(16, &ids, &n)
+    let here = pointer(), rects = ids.prefix(Int(n)).map(CGDisplayBounds)
+    var p = CGPoint(x: here.x + dx, y: here.y + dy)
+    if !rects.contains(where: { $0.contains(p) }), let r = rects.first(where: { $0.contains(here) }) ?? rects.first {
+        p.x = min(max(p.x, r.minX), r.maxX - 1); p.y = min(max(p.y, r.minY), r.maxY - 1)
+    }
+    let e = CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)
+    e?.setIntegerValueField(.mouseEventDeltaX, value: Int64(dx)); e?.setIntegerValueField(.mouseEventDeltaY, value: Int64(dy))
+    post(e)
+}
+func click() {
+    let p = pointer(), now = Date()
+    let again = now.timeIntervalSince(lastTap.at) < NSEvent.doubleClickInterval && hypot(p.x - lastTap.p.x, p.y - lastTap.p.y) < 5
+    lastTap = (now, again ? min(lastTap.count + 1, 3) : 1, p)
+    for t in [CGEventType.leftMouseDown, .leftMouseUp] {
+        let e = CGEvent(mouseEventSource: source, mouseType: t, mouseCursorPosition: p, mouseButton: .left)
+        e?.setIntegerValueField(.mouseEventClickState, value: Int64(lastTap.count)); post(e)
+    }
+}
+
+// MARK: commands
+
+func capabilities() -> Obj {
+    let s = readSpaces()
+    let direct = (1...9).map { n in symbolicHotkey(117 + n) != nil && (s.map { n <= $0.ids.count } ?? true) }
+    return ["ax": AXIsProcessTrusted(), "post": CGPreflightPostEventAccess(), "locked": locked,
+            "workspace": ["count": s?.ids.count ?? 0, "current": s.flatMap { x in x.current.flatMap { x.ids.firstIndex(of: $0) }.map { $0 + 1 } } as Any? ?? NSNull(),
+                          "direct": direct, "step": symbolicHotkey(79) != nil && symbolicHotkey(81) != nil] as Obj]
+}
+func handle(_ m: Obj) {
+    guard let id = m["id"] as? Int, let cmd = m["cmd"] as? String else { return }
+    let terminals = m["terminals"] as? [String] ?? []
+    func simple(_ f: () -> Void) {
+        if let r = refuse(secureOk: true) { return done(id, "rejected", r) }
+        if dryRun { return done(id, "rejected", "dry_run") }
+        f(); dispatched(id); done(id, "dispatched")
+    }
+    switch cmd {
+    case "caps": done(id, "ok", nil, capabilities())
+    case "resolve":
+        let items = (m["items"] as? [[String]] ?? []).map { ids -> Any in
+            guard let (b, u) = resolve(ids) else { return NSNull() }
+            return ["bundleId": b, "name": FileManager.default.displayName(atPath: u.path).replacingOccurrences(of: ".app", with: ""), "running": running(b) != nil] as Obj
+        }
+        done(id, "ok", nil, ["items": items])
+    case "guard": // may anything be typed at all right now?
+        let r = refuse() ?? (dryRun ? "dry_run" : nil)
+        done(id, r == nil ? "ok" : "rejected", r)
+    case "front": done(id, "ok", nil, ["bundleId": frontBundle ?? ""])
+    case "app": openApp(id, m["bundleIds"] as? [String] ?? [], launch: m["launch"] as? Bool ?? false, window: m["window"] as? String)
+    case "goto":
+        guard let n = m["n"] as? Int, (1...9).contains(n) else { return done(id, "rejected", "internal") }
+        gotoDesktop(id, n)
+    case "back":
+        guard let s = readSpaces() else { return done(id, "rejected", "no_history") }
+        noteSpace()
+        guard let t = s.current == nil ? lastDesktop : prevDesktop, let i = s.ids.firstIndex(of: t) else { return done(id, "rejected", "no_history") }
+        i < 9 ? gotoDesktop(id, i + 1) : done(id, "rejected", "no_hotkey")
+    case "step":
+        guard let (c, f) = symbolicHotkey((m["dir"] as? Int ?? 1) < 0 ? 79 : 81) else { return done(id, "rejected", "no_hotkey") }
+        let was = readSpaces()?.current
+        sendSpaceKey(id, c, f) { was != nil && readSpaces()?.current != was }
+    case "del": deleteUnit(id, m["unit"] as? String ?? "", terminals)
+    case "phrase": phrase(id, m["text"] as? String ?? "", submit: m["submit"] as? String, allowed: m["allowed"] as? [String] ?? [], terminals: terminals)
+    case "move": simple { movePointer(m["dx"] as? Double ?? 0, m["dy"] as? Double ?? 0) }
+    case "tap": simple { click() }
+    case "paste": simple { tapKey(9, .maskCommand) }
+    case "copy":
+        if let r = refuse() { return done(id, "rejected", r) }
+        if dryRun { return done(id, "rejected", "dry_run") }
+        let n = NSPasteboard.general.changeCount
+        tapKey(8, .maskCommand); dispatched(id)
+        wait(500, { NSPasteboard.general.changeCount != n }) { done(id, $0 ? "confirmed" : "timeout", $0 ? nil : "nothing_copied") }
+    case "hotkey":
+        guard let (c, f) = parseHotkey(m["key"] as? String ?? "") else { return done(id, "rejected", "bad_hotkey") }
+        switch m["phase"] as? String {
+        case "up": releaseHeld(); dispatched(id); done(id, "dispatched")
+        case "down": simple { releaseHeld(); held = (c, f); key(c, f, down: true); heldTimer = Timer.scheduledTimer(withTimeInterval: 180, repeats: false) { _ in releaseHeld() } }
+        default: simple { tapKey(c, f) }
+        }
+    case "lock":
+        if locked { return done(id, "confirmed") }
+        if let r = refuse(secureOk: true) { return done(id, "rejected", r) }
+        if dryRun || onlyPid != nil { return done(id, "rejected", "dry_run") }
+        tapKey(12, [.maskControl, .maskCommand]); dispatched(id)
+        wait(3000, every: 30, { locked }) { done(id, $0 ? "confirmed" : "timeout", $0 ? nil : "no_confirm") }
+    case "range":
+        let r = deletionRange(m["text"] as? String ?? "", m["caret"] as? Int ?? 0, m["unit"] as? String ?? "")
+        done(id, "ok", nil, ["start": r.location, "length": r.length])
+    case "hotkeyValid": done(id, "ok", nil, ["valid": parseHotkey(m["key"] as? String ?? "") != nil])
+    case "qr":
+        guard let f = CIFilter(name: "CIQRCodeGenerator") else { return done(id, "rejected", "internal") }
+        f.setValue(Data((m["text"] as? String ?? "").utf8), forKey: "inputMessage"); f.setValue("L", forKey: "inputCorrectionLevel")
+        guard let img = f.outputImage, let cg = CIContext(options: [.useSoftwareRenderer: true]).createCGImage(img, from: img.extent) else { return done(id, "rejected", "internal") }
+        let rep = NSBitmapImageRep(cgImage: cg)
+        done(id, "ok", nil, ["rows": (0..<rep.pixelsHigh).map { y in (0..<rep.pixelsWide).map { (rep.colorAt(x: $0, y: y)?.brightnessComponent ?? 1) < 0.5 ? "1" : "0" }.joined() }])
+    default: done(id, "rejected", "internal")
+    }
+}
+
+func quit() -> Never { releaseHeld(); exit(0) }
+let signals = [SIGTERM, SIGINT, SIGHUP].map { s -> DispatchSourceSignal in
+    signal(s, SIG_IGN); let src = DispatchSource.makeSignalSource(signal: s, queue: .main); src.setEventHandler { quit() }; src.resume(); return src
+}
+Thread.detachNewThread {
+    while let line = readLine() {
+        guard let o = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? Obj else { continue }
+        DispatchQueue.main.async { handle(o) }
+    }
+    DispatchQueue.main.async { quit() } // the service is gone: never leave a key held
+}
+emit(["event": "up"])
+NSApplication.shared.setActivationPolicy(.prohibited)
+NSApplication.shared.run()
