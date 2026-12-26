@@ -111,6 +111,7 @@ export class Gateway extends EventEmitter {
     if (c.gone) return;
     if (c.device) {
       if (m.type === 'req') return this.request(c, m);
+      if (m.type === 'ble_setup' && this.active === c && c.origin !== 'nt9:ble:v1') { this.emit('ble_setup'); return; }
       if (m.type === 'ping') return this.ping(c, m);
       if (m.type === 'unpair') { this.revoke(c.device.id); return; }
       return this.bye(c, 'protocol');

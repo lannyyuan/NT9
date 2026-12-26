@@ -37,6 +37,28 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     return { page, helper, gw, devices, ev, key, hold, mode, sent, errors, url, ctx, tick: ms => page.clock.runFor(ms), at: () => now, skip: ms => { now += ms; } };
   }
 
+  await t.test('BLE setup keeps GATT during system prompt, retries and cancels safely',async st=>{
+    const {page,gw,errors,sent}=await rig(st);
+    let hints=0;gw.on('ble_setup',()=>hints++);
+    await page.evaluate(()=>{
+      window.selectCount=0;window.disconnects=0;
+      const tx=new EventTarget();
+      tx.startNotifications=()=>new Promise(()=>{});
+      const d=new EventTarget();d.id='test';
+      d.gatt={connect:async()=>({getPrimaryService:async()=>({getCharacteristic:async()=>tx})}),disconnect:()=>disconnects++};
+      Object.defineProperty(navigator,'bluetooth',{value:{requestDevice:async()=>{selectCount++;return d}}});
+    });
+    await page.click('#gear');await page.click('#connections');await page.click('[data-path="ble"]');
+    await page.clock.runFor(600);
+    assert.match(await page.textContent('#btTitle'),/通知栏/);
+    await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))});
+    assert.equal(await page.evaluate(()=>disconnects),0);
+    await page.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
+    await page.clock.runFor(41000);assert.equal(await page.locator('#btRetry').count(),1);
+    await page.click('#btRetry');assert.equal(await page.evaluate(()=>selectCount),1);
+    await page.click('#btCancel');await page.waitForSelector('#app.live');
+    assert.equal(hints,1);assert.deepEqual(sent(),[]);assert.deepEqual(errors,[]);
+  });
   if(name==='chromium') await t.test('USB bootstrap caches the keyboard; offline opens without network',async st=>{
     const {page,ctx}=await rig(st,{clock:false});
     await page.waitForFunction(()=>offlineUI && !!navigator.serviceWorker.controller);

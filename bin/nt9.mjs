@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { enablePairHelp } from '../server/ble-assist.mjs';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -65,6 +66,7 @@ async function start() {
     try {await gw.enableUSB(); say('USB-C · http://localhost:'+gw.port+' · adb reverse tcp:'+gw.port+' tcp:'+gw.port)}
     catch(e){await gw.close();helper.stop();die('USB loopback: '+e.message)}
   }
+  if(opt.usb && opt.ble)enablePairHelp(gw,say);
   const ble=opt.ble?startBLE(gw,dir,say):null;
   helper.on('event', () => gw.refresh());
 

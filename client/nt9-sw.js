@@ -13,5 +13,5 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url);
  if(e.request.mode!=='navigate'||u.origin!==location.origin||u.pathname!=='/'||u.search)return;
- e.respondWith(caches.open(key).then(async c=>(await c.match('/'))||fetch(e.request)));
+ e.respondWith(fetch(e.request,{cache:'no-store'}).catch(async()=> (await caches.open(key)).match('/')));
 });

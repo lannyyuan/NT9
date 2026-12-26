@@ -384,9 +384,44 @@ async function cachePage(){
   offlineUI=!!(await caches.match('/'));
  }catch{}
 }
+// Remember only an authenticated peer. Chrome still owns device permission.
+let bleRetries=0, bleAttempt=0;
+async function savedPeer(){
+ const id=store.get('blePeer');
+ if(!id||!navigator.bluetooth?.getDevices)return null;
+ try{return (await navigator.bluetooth.getDevices()).find(d=>d.id===id)}catch{return null}
+}
+function bluetoothProgress(w){
+ const deadline=Date.now()+30000;
+ openSheet('<h1 role="alert" id="btTitle"></h1><p id="btHint"></p><strong id="btWait" role="status"></strong><button id="btCancel">'+t('取消并返回 ','Cancel and return to ')+(localHost?'USB-C':'Wi-Fi')+'</button>',{'#btCancel':()=>choose(network)});
+ const tick=()=>{
+  if(ws!==w||!$('#btWait'))return;
+  const sec=Math.max(0,Math.ceil((deadline-Date.now())/1000));
+  $('#btTitle').textContent=w.stage==='pair'?t('下拉手机通知栏，点「NT9 配对请求」','Open the NT9 pairing notification'):w.stage==='auth'?t('正在验证 NT9','Verifying NT9'):t('正在连接蓝牙','Connecting Bluetooth');
+  $('#btHint').textContent=t('首次配对请核对手机和 Mac 的数字，一致才在两端确认。已配对会自动连接。','On first use, confirm on both devices only if the numbers match. Paired devices reconnect automatically.');
+  $('#btWait').textContent=w.stage==='pair'?t('请尽快确认 · 约 ','Confirm within about ')+sec+' s':bleRetries?t('正在自动重连','Reconnecting automatically'):'';
+ };
+ tick();w.tick=setInterval(tick,300);
+ w.timeout=setTimeout(()=>{if(ws===w&&!live){w.timedOut=true;w.close()}},40000);
+}
+function stopProgress(w){clearTimeout(w.timeout);clearInterval(w.tick)}
+function startBluetooth(d){
+ if(live&&medium!== 'ble')send0({type:'ble_setup'});
+ detach();btDevice=d;medium='ble';bleRetries=0;connect();
+}
+function bleLost(w){
+ const connected=live;
+ goOffline();
+ if(connected&&!document.hidden&&bleRetries===0){
+  bleRetries++;retry=setTimeout(()=>connect(),700);return;
+ }
+ parked=true;
+ const msg=w.stage==='pair'?t('配对未完成。重试后下拉通知栏，点 NT9 配对请求，在手机和 Mac 上核对并确认。','Pairing incomplete. Retry, open the NT9 notification and confirm matching numbers on both devices.'):w.stage==='auth'?t('NT9 验证未完成，请检查 Mac 服务。','NT9 verification incomplete. Check the Mac service.'):t('蓝牙连接中断，请确认 Mac 正在广播。','Bluetooth disconnected. Check Mac advertising.');
+ openSheet('<h1 role="alert">'+(w.timedOut?t('蓝牙连接超时','Bluetooth timed out'):t('蓝牙未连接','Bluetooth offline'))+'</h1><p>'+msg+'</p><button class="go" id="btRetry">'+t('重试 NT9','Retry NT9')+'</button><button id="btOther">'+t('重新选择蓝牙设备','Choose another Bluetooth device')+'</button>'+choices(),{...paths,'#btRetry':()=>startBluetooth(btDevice),'#btOther':()=>choose('ble',true)});
+}
 class BluetoothLink {
  constructor(device){
-  this.readyState=0;this.device=device;this.queue=Promise.resolve();this.depth=0;
+  this.stage='connect';this.readyState=0;this.device=device;this.queue=Promise.resolve();this.depth=0;
   this.lost=()=>this.close();
   device.addEventListener('gattserverdisconnected',this.lost);
   this.start().catch(()=>this.close());
@@ -406,9 +441,11 @@ class BluetoothLink {
    }
   };
   this.tx.addEventListener('characteristicvaluechanged',this.receive);
+  if(this.readyState===3)return;
+  this.stage='pair';
   await this.tx.startNotifications();
   if(this.readyState===3)return;
-  this.readyState=1;this.send('NT9/1');
+  this.stage='auth';this.readyState=1;this.send('NT9/1');
  }
  send(s){
   if(this.depth>=24){this.close();return}
@@ -423,7 +460,7 @@ class BluetoothLink {
  }
  close(){
   if(this.readyState===3)return;
-  this.readyState=3;this.device.removeEventListener('gattserverdisconnected',this.lost);
+  stopProgress(this);this.readyState=3;this.device.removeEventListener('gattserverdisconnected',this.lost);
   if(this.tx&&this.receive)this.tx.removeEventListener('characteristicvaluechanged',this.receive);
   this.device.gatt.disconnect();this.onclose?.();
  }
@@ -437,15 +474,18 @@ function choices(){
  const b=(id,label,ok=true)=>'<button data-path="'+id+'" class="'+(medium===id?'on':'')+'" '+(ok?'':'disabled')+'>'+label+'</button>';
  return '<div class="opts">'+b('usb','USB-C')+b('ble',t('蓝牙','Bluetooth'),!!navigator.bluetooth)+b('wifi','Wi-Fi',!!wifiURL)+'</div>';
 }
-async function choose(id){
+async function choose(id,force=false){
+ const attempt=++bleAttempt;
  if(id==='ble'){
   if(!ident){sheetPair(t('首次请插线初始化或先用 Wi-Fi 配对。','First pair via USB or Wi-Fi.'));return}
   try{
-   const d=await navigator.bluetooth.requestDevice({filters:[{services:[btID(0)]}]});
-   detach();btDevice=d;medium='ble';closeSheet();connect();
+   const known=force?null:btDevice;
+   const d=known||await navigator.bluetooth.requestDevice({filters:[{services:[btID(0)]}]});
+   if(attempt===bleAttempt)startBluetooth(d);
   }catch{connections(t('蓝牙未选择或权限不可用','Bluetooth selection cancelled or unavailable'))}
   return;
  }
+ store.set('preferBLE','0');
  if(id===network){
   if(medium==='ble'||!live){detach();medium=network;if(ident){closeSheet();connect()}else sheetPair()}
   else closeSheet();
@@ -477,12 +517,13 @@ function connect(pair){
  clearTimeout(retry);if(ws){ws.onclose=null;try{ws.close()}catch{}}
  parked=false;let nonce='';
  const w=ws=medium==='ble'?new BluetoothLink(btDevice):new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+ if(medium==='ble')bluetoothProgress(w);
  const auth=async()=>{const m='nt9-auth-v1|'+(medium==='ble'?'nt9:ble:v1':location.origin)+'|'+nonce+'|'+ident.device;const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},ident.key,te.encode(m));if(w===ws)send0({type:'auth',device:ident.device,sig:b64(sig)})};
  w.onmessage=async ev=>{if(w!==ws)return;let m;try{m=JSON.parse(ev.data)}catch{return}
   if(m.type==='challenge'){nonce=m.nonce;if(pair){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(pair.pub+'|'+nonce)));pair.check=String(((h[0]<<24|h[1]<<16|h[2]<<8|h[3])>>>0)%1e6).padStart(6,'0');if(w===ws)send0({type:'pair',code:pair.code,key:pair.pub,name:deviceName()})}else auth()}
   else if(m.type==='pair_wait')sheetCheck(pair.check);
   else if(m.type==='paired'){ident={device:m.device,key:pair.key};try{await saveId(ident)}catch{toast(t('浏览器不允许保存配对，关闭后需重新配对','This browser cannot save the pairing'),true)}pair=null;auth()}
-  else if(m.type==='ready'){tries=0;conn=m.conn;seq=0;hostName=m.host;Object.assign(T,m.timing);S=m.state;live=true;clearInterval(beat);beat=setInterval(ping,10000);render();ping();keepAwake();if(store.get('setup')!=='1')sheetWelcome();else closeSheet()}
+  else if(m.type==='ready'){if(medium==='ble'){stopProgress(w);bleRetries=0;store.set('blePeer',btDevice.id);store.set('preferBLE','1')}tries=0;conn=m.conn;seq=0;hostName=m.host;Object.assign(T,m.timing);S=m.state;live=true;clearInterval(beat);beat=setInterval(ping,10000);render();ping();keepAwake();if(store.get('setup')!=='1')sheetWelcome();else closeSheet()}
   else if(m.type==='state'){S=m.state;if(!press&&!pad&&mode!=='del')render()}
   else if(m.type==='ack')onAck(m);
   else if(m.type==='pong'){clearTimeout(pongTimer);pongTimer=0}
@@ -493,11 +534,11 @@ function connect(pair){
    else if(m.reason==='shutdown'){parked=false;goOffline(t('Mac 已停止服务','Service stopped'));tries=3;again()}
    else{goOffline();sheetPair(PAIR_ERR[m.reason]?t(...PAIR_ERR[m.reason]):t('配对失败，请重试。','Pairing failed. Try again.'))}
   }};
- w.onclose=()=>{if(w!==ws)return;ws=null;if(medium==='ble'){parked=true;goOffline();connections(t('蓝牙已断开。可重新选择连接。','Bluetooth disconnected. Select a connection.'));return}if(pair){goOffline();sheetPair(t('连接中断。请在 Mac 上重新生成配对码。','Link lost. Create a new code on the Mac.'));return}goOffline(t('重连中','Reconnecting'));again()};
+ w.onclose=()=>{if(w!==ws)return;ws=null;if(medium==='ble'){bleLost(w);return}if(pair){goOffline();sheetPair(t('连接中断。请在 Mac 上重新生成配对码。','Link lost. Create a new code on the Mac.'));return}goOffline(t('重连中','Reconnecting'));again()};
 }
 const PAIR_ERR={bad_code:['配对码不对或已过期。请在 Mac 上重新生成。','That code is wrong or expired. Create a new one on the Mac.'],denied:['Mac 拒绝了这次配对。','The Mac declined this device.'],pair_timeout:['Mac 没有及时确认。请重新生成配对码。','The Mac did not confirm in time. Create a new code.'],auth_failed:['凭证无效。请重新配对。','This pairing is no longer valid. Pair again.']};
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){cancelAll();clearTimeout(retry);if(ws&&!parked){const w=ws;ws=null;w.onclose=w.onmessage=null;w.close();goOffline(t('已暂停','Paused'))}}
+ if(document.hidden){cancelAll();clearTimeout(retry);if(medium==='ble'&&ws&&!live)return;if(ws&&!parked){const w=ws;ws=null;w.onclose=w.onmessage=null;w.close();goOffline(t('已暂停','Paused'))}}
  else if(ident&&!ws&&!parked){tries=0;connect()}});
 addEventListener('pagehide',cancelAll);
 addEventListener('online',()=>{if(ident&&!ws&&!parked&&!document.hidden){tries=0;connect()}});
@@ -559,7 +600,12 @@ cachePage();
  const code=new URLSearchParams(location.hash.slice(1)).get('p');
  if(location.hash)history.replaceState(null,'',location.pathname);
  ident=await loadId();
- if(code)startPair(code);else if(ident)connect();else sheetPair();
+ if(code)startPair(code);else if(ident){
+  const attempt=bleAttempt;
+  btDevice=await Promise.race([savedPeer(),new Promise(r=>setTimeout(()=>r(null),900))]);
+  if(attempt!==bleAttempt||ws||document.hidden)return;
+  if(btDevice&&store.get('preferBLE')==='1')startBluetooth(btDevice);else connect()
+ }else sheetPair();
 })();
 </script>
 </body>
