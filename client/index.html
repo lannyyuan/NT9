@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="cool">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#101b22">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>NT9</title>
+<style>
+:root{--bg:#101b22;--tile:#20343e;--key:#2b3d47;--a:#5aaef2;--b:#4fd1ab;--lock:#f8b89c;--text:#f3f7fa;--sub:#b3c0c9;--line:#ffffff1c;--bad:#ff8f7d;--ok:#6fe0ae;--gap:6px}
+[data-theme=mono]{--bg:#141414;--tile:#282828;--key:#363636;--a:#fff;--b:#c9c9c9;--lock:#e4e4e4;--sub:#bdbdbd}
+[data-theme=warm]{--bg:#201611;--tile:#372922;--key:#46352c;--a:#ffad68;--b:#ffd379;--lock:#ff9d8a;--sub:#cdbdb2}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--text);font:15px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Noto Sans SC",sans-serif;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;touch-action:none;cursor:pointer}
+button>*{pointer-events:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--a);outline-offset:-2px}
+svg{width:1.6em;height:1.6em;flex:none}
+#app{position:fixed;inset:0;height:100vh;height:100dvh;display:grid;grid-template-rows:44px minmax(0,1fr);gap:var(--gap);padding:env(safe-area-inset-top) max(var(--gap),env(safe-area-inset-right)) max(var(--gap),env(safe-area-inset-bottom)) max(var(--gap),env(safe-area-inset-left));touch-action:none}
+#bar{display:flex;align-items:center;gap:10px;min-width:0}
+#mode{color:var(--a);font-weight:650;white-space:nowrap}
+#host{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub);font-size:13px}
+#link{white-space:nowrap;font-size:13px;color:var(--sub);display:flex;align-items:center;gap:6px}
+#link:before{content:'';width:8px;height:8px;border-radius:50%;background:var(--bad)}
+.live #link:before{background:var(--ok)}
+#toast{flex:1;min-width:0;font-size:13px;line-height:1.25;max-height:2.5em;overflow:hidden}
+#toast.bad{color:var(--bad)}
+.toasting #mode,.toasting #host,.toasting #link{display:none}
+#gear{width:44px;height:44px;display:grid;place-items:center;color:var(--sub);flex:none}
+#main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1fr);gap:10px;min-height:0}
+#panel{min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--gap)}
+#keys{display:grid;grid-template-rows:repeat(5,minmax(44px,1fr));gap:var(--gap);min-height:0}
+.grid{flex:1;min-height:0;display:grid;gap:var(--gap);grid-template:repeat(3,minmax(44px,1fr))/repeat(3,minmax(0,1fr))}
+.grid.two{grid-template:repeat(2,minmax(44px,1fr))/repeat(2,minmax(0,1fr))}
+.grid.step{grid-template:minmax(44px,1fr)/repeat(2,minmax(0,1fr))}
+.cell,.key,.act{border-radius:10px;border:1px solid var(--line);background:var(--tile);display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden}
+.cell{flex-direction:column;gap:3px;padding:2px 4px;position:relative;font-size:14px;font-weight:550;text-align:center}
+.cell svg,.cell .glyph{color:var(--a)}
+.cell .glyph{font-size:24px;line-height:1.1;font-weight:600}
+.cell.ph svg{color:var(--b)}.cell.lock svg{color:var(--lock)}
+.cell span,.cell small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell small{font-size:11px;font-weight:400;color:var(--sub)}
+.cell.cur{border-color:var(--a);background:color-mix(in srgb,var(--a) 20%,var(--tile))}
+.cell:after{content:'';position:absolute;right:7px;top:7px;width:9px;height:9px;border-radius:50%}
+.cell.wait:after{background:var(--sub)}.cell.sent:after{background:var(--a)}.cell.done:after{background:var(--ok)}.cell.fail:after{background:var(--bad)}
+.key{background:var(--key);gap:8px;padding:0 8px;font-size:14px;font-weight:600;justify-content:flex-start}
+.key.on{border-color:var(--a);color:var(--a);background:color-mix(in srgb,var(--a) 22%,var(--key))}
+.cell.down,.key.down,.act.down{background:var(--a);color:#0c1216;border-color:var(--a)}
+.down svg,.down small,.down .glyph{color:#0c1216!important}
+.off,#app:not(.live) .cell,#app:not(.live) .key,#app:not(.live) .act{opacity:.42}
+.act{flex:1;min-height:48px;font-weight:600}
+.acts{display:flex;gap:var(--gap)}
+#pad{flex:1;min-height:0;border:1px dashed #ffffff4d;border-radius:10px;display:grid;place-items:center;color:var(--sub);touch-action:none}
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:8px}
+.center svg{width:48px;height:48px;color:var(--a)}
+.center b{font-size:18px}.center p{color:var(--sub);font-size:13px;max-width:34em}
+#timer{height:3px;border-radius:2px;background:var(--a);transform-origin:left}
+.sheet{position:fixed;inset:0;height:100vh;height:100dvh;z-index:5;background:var(--bg);display:flex;flex-direction:column;gap:10px;overflow:auto;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.sheet>div{width:100%;max-width:640px;margin:auto;display:flex;flex-direction:column;gap:10px}
+.sheet h1{font-size:19px}.sheet p{color:var(--sub);font-size:14px;line-height:1.5}
+.sheet button{touch-action:manipulation;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--tile);padding:0 12px;font-weight:600}
+.sheet button.on{border-color:var(--a);color:var(--a)}
+.sheet button:disabled{opacity:.45}
+.sheet button.go{background:var(--a);color:#0c1216}
+.sheet input{min-height:48px;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--tile);padding:0 12px;font-size:20px;letter-spacing:.2em;text-transform:uppercase;-webkit-user-select:text;user-select:text}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#check{font-size:34px;font-weight:700;letter-spacing:.12em;color:var(--a);font-variant-numeric:tabular-nums}
+@media(orientation:portrait){
+ #main{grid-template:minmax(0,1fr) 84px/minmax(0,1fr)}
+ #keys{grid-template:minmax(0,1fr)/repeat(5,minmax(0,1fr));gap:4px}
+ .key{flex-direction:column;justify-content:center;gap:5px;padding:0;font-size:clamp(10px,3.15vw,14px);letter-spacing:-.025em}
+}
+@media(orientation:landscape) and (max-width:700px){.key{padding:0 6px;gap:6px;font-size:13px}}
+@media(prefers-reduced-motion:no-preference){#timer{animation:drain linear forwards}}
+@keyframes drain{to{transform:scaleX(0)}}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="bar"><span id="mode"></span><span id="host"></span><span id="link"></span><span id="toast" role="status" aria-live="polite" hidden></span><button id="gear"></button></div>
+ <div id="main"><div id="panel"></div><div id="keys"></div></div>
+</div>
+<div class="sheet" id="sheet" hidden></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const PATHS={
+settings:'M4 7h4m4 0h8M4 17h8m4 0h4M8 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+agent:'M10 3Q11 11 19 12Q11 13 10 21Q9 13 1 12Q9 11 10 3ZM19 2v6m-3-3h6',
+magic:'M3 19L15 7l3 3L6 22zM12 10l3 3M6 2v6M3 5h6M19 14v6m-3-3h6M18 2v3m-1.5-1.5h3',
+ws:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+del:'M8 4h14v16H8L1 12zM11 9l6 6m0-6-6 6',
+mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6',
+code:'M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16',
+claude:Array.from({length:12},(_,i)=>'M12 12l'+(9*Math.sin(i*Math.PI/6+.14)).toFixed(2)+' '+(9*Math.cos(i*Math.PI/6+.14)).toFixed(2)).join(''),
+globe:'M2 12h20M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20M12 2C6 6 6 18 12 22 18 18 18 6 12 2Z',
+term:'M4 5l7 7-7 7m9-1h7',folder:'M2 6q0-1 1-1h6l2 2h10q1 0 1 1v10q0 1-1 1H3q-1 0-1-1zM2 10h20',
+doc:'M5 3h14v18H5ZM8 8h8m-8 4h8m-8 4h5',yes:'M4 12l5 5L20 6',play:'M6 4L20 12 6 20Z',
+reset:'M3 10a9 9 0 1 1 2 8M3 4v6h6',progress:'M4 19v-6m7 6V8m7 11V3',
+lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',left:'M15 4l-8 8 8 8',right:'M9 4l8 8-8 8',plus:'M12 5v14M5 12h14'
+};
+const ico=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+(PATHS[k]||PATHS.agent)+'"/></svg>';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store={get(k,d){try{return localStorage.getItem('nt9.'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('nt9.'+k,v)}catch{}},clear(){try{Object.keys(localStorage).filter(k=>k.startsWith('nt9.')).forEach(k=>localStorage.removeItem(k))}catch{}}};
+
+/* ---------- text ---------- */
+let lang=store.get('lang','zh'),theme=store.get('theme','cool');
+const t=(zh,en)=>lang==='en'?en:zh;
+const REASONS={
+ offline:['未连接，未发送','Offline. Nothing was sent'],
+ unbound:['这个槽位还没有配置','This slot is not set up'],
+ not_installed:['Mac 上没有这个应用','App not installed on the Mac'],
+ not_running:['目标没有运行。请先在 Mac 上打开','Target is not running. Open it on the Mac first'],
+ window_missing:['找不到指定窗口','The window is gone'],
+ tmux_missing:['tmux 目标不存在','The tmux pane is gone'],
+ tmux_changed:['tmux pane 里不是指定的助手','The tmux pane is running something else'],
+ tmux_detached:['tmux 会话没有打开的终端','No terminal is attached to that tmux session'],
+ no_accessibility:['Mac 未授权辅助功能。在系统设置里允许启动 NT9 的终端','Allow the terminal running NT9 in Accessibility settings'],
+ no_post_access:['Mac 未授权发送按键。在系统设置的辅助功能里允许','Allow sending keys in Accessibility settings'],
+ screen_locked:['Mac 已锁屏','The Mac is locked'],
+ secure_input:['密码输入中，已拒绝','Password entry is active. Refused'],
+ no_hotkey:['系统没有启用这个桌面的快捷键','No system shortcut for this desktop'],
+ no_space:['没有这个桌面','That desktop does not exist'],
+ no_history:['还没有上一个桌面','No previous desktop yet'],
+ unknown_focus:['看不清当前输入位置，已拒绝','Cannot identify the focused field. Refused'],
+ not_authorized:['当前应用未授权接收短语','This app is not allowed to receive phrases'],
+ terminal:['焦点在终端，已拒绝','Focus is in a terminal. Refused'],
+ has_draft:['输入框里有草稿，未发送','The field has a draft. Nothing was sent'],
+ prompt_unclear:['助手不在空白输入状态，未发送','The assistant is not at an empty prompt. Nothing was sent'],
+ target_changed:['目标中途变化，已停止','The target changed. Stopped'],
+ insert_unverified:['短语可能已填入，未提交。请看 Mac','The phrase may be in the field, not submitted. Check the Mac'],
+ submit_unverified:['已按提交，结果未确认。请看 Mac','Submit was sent but not confirmed. Check the Mac'],
+ range_unsupported:['这个输入框只支持逐字删除','This field only supports deleting one character'],
+ too_large:['内容太长，不清空','Too much text to clear'],
+ nothing:['没有可删除的内容','Nothing to delete'],
+ nothing_copied:['剪贴板没有变化','The clipboard did not change'],
+ dictate_unset:['Mac 上还没有配置听写热键','No dictation shortcut is set on the Mac'],
+ hold_unavailable:['这个热键只能切换，按住说话不可用。再按一次停止','This shortcut only toggles, so hold to talk is off. Press again to stop'],
+ latch_unavailable:['这个热键只能按住说话，松开已停止','This shortcut is hold to talk only. Released'],
+ bad_hotkey:['听写热键写法有误','The dictation shortcut is invalid'],
+ expired:['网络延迟过大，指令已作废','Too late. The command was dropped'],
+ duplicate:['重复指令，已忽略','Duplicate ignored'],
+ rate_limited:['操作太快，已忽略','Too fast. Ignored'],
+ helper_down:['Mac 端辅助进程未运行','The Mac helper is not running'],
+ dry_run:['演练模式，Mac 未执行','Dry run. The Mac did nothing'],
+ no_confirm:['已发出，Mac 未确认结果','Sent. The Mac did not confirm'],
+ internal:['Mac 端出错，未执行','The Mac reported an error']
+};
+const why=r=>{const x=REASONS[r]||REASONS.internal;return t(x[0],x[1])};
+
+/* ---------- view state ---------- */
+const KEYS=[['Agent','agent'],['Magic Key','magic'],['Workspace','ws'],['Backspace','del'],['Dictate','mic']];
+const BASES=['agent','magic','ws'];
+let T={lockMs:1000,longMs:500,doubleMs:250,quickDeleteMs:2000};
+let S=null,hostName='',live=false,linkText='';
+let base=BASES.includes(store.get('panel'))?store.get('panel'):'agent',mode=base;
+let units=null,quickTimer=0,toastTimer=0,dictTimer=0,dictNote='';
+const app=$('#app'),panel=$('#panel');
+
+function toast(msg,bad){
+ clearTimeout(toastTimer);const el=$('#toast');el.textContent=msg;el.className=bad?'bad':'';el.hidden=false;app.classList.add('toasting');
+ toastTimer=setTimeout(()=>{el.hidden=true;app.classList.remove('toasting')},bad?3500:1600);
+}
+function buzz(){if(store.get('buzz','1')==='1'&&navigator.vibrate)try{navigator.vibrate(12)}catch{}}
+const cell=(attr,cls,inner,label)=>'<button class="cell '+cls+'" '+attr+' aria-label="'+esc(label)+'">'+inner+'</button>';
+
+function render(){
+ document.documentElement.dataset.theme=theme;document.documentElement.lang=lang==='en'?'en':'zh-CN';
+ $('meta[name=theme-color]').content={cool:'#101b22',mono:'#141414',warm:'#201611'}[theme]||'#101b22';
+ app.classList.toggle('live',live);
+ $('#gear').innerHTML=ico('settings');$('#gear').setAttribute('aria-label',t('设置','Settings'));
+ $('#mode').textContent={agent:'Agent',magic:'Magic Key',ws:'Workspace',del:t('快速删除','Quick delete'),pad:t('触控板','Trackpad'),dict:'Dictate'}[mode];
+ $('#host').textContent=hostName;$('#link').textContent=live?t('已连接','Connected'):linkText||t('未连接','Offline');
+ const active={agent:0,magic:1,ws:2,del:3,pad:3,dict:4}[mode];
+ document.querySelectorAll('.key').forEach((k,i)=>{k.classList.toggle('on',i===active);k.setAttribute('aria-pressed',i===active);k.setAttribute('aria-disabled',!live)});
+ panel.innerHTML=({agent:agentView,magic:magicView,ws:wsView,del:delView,pad:padView,dict:dictView})[mode]();
+ if(mode==='del')$('#timer').style.animationDuration=T.quickDeleteMs+'ms';
+}
+const nine=f=>'<div class="grid">'+Array.from({length:9},(_,i)=>f(i+1)).join('')+'</div>';
+const glyph=k=>k==='pi'?'<b class="glyph">π</b>':ico(k);
+function agentView(){return nine(n=>{const a=S?.agents.find(x=>x.slot===n);
+ return a?cell('data-act="agent.select" data-slot="'+n+'"',a.enabled?'':'off',glyph(a.icon)+'<span>'+esc(a.name)+'</span><small>'+esc(a.enabled?a.target:why(a.reason))+'</small>',n+' '+a.name)
+ :cell('data-act="agent.select" data-slot="'+n+'" data-no="unbound"','off','<b class="glyph">'+n+'</b><small>'+t('未配置','Not set')+'</small>',n+' '+t('未配置','Not set'))})}
+function magicView(){return nine(n=>{const m=S?.magic.find(x=>x.slot===n)||{kind:n===9?'lock':n>4?'phrase':'app',icon:n===9?'lock':'plus',label:{zh:n===9?'锁屏':'未配置',en:n===9?'Lock':'Not set'},enabled:n===9};
+ const l=m.label[lang]||m.label.zh;
+ return cell('data-act="magic.trigger" data-slot="'+n+'"'+(m.enabled?'':' data-no="'+(m.reason||'unbound')+'"'),(m.kind==='phrase'?'ph':m.kind==='lock'?'lock':'')+(m.enabled?'':' off'),ico(m.icon)+'<span>'+esc(l)+'</span>'+(m.text&&m.text!==l?'<small>'+esc(m.text)+'</small>':''),l)})}
+function wsView(){const w=S?.workspace;
+ if(w&&!w.direct.some(Boolean))return '<div class="grid step">'+[['ws.left','left',t('左一个桌面','Previous')],['ws.right','right',t('右一个桌面','Next')]].map(([a,i,l])=>cell('data-act="'+a+'"'+(w.step?'':' data-no="no_hotkey"'),w.step?'':'off',ico(i)+'<span>'+l+'</span>',l)).join('')+'</div>';
+ return nine(n=>{const ok=w&&w.direct[n-1],no=w&&w.count&&n>w.count?'no_space':'no_hotkey';
+ return cell('data-act="ws.goto" data-slot="'+n+'"'+(ok?'':' data-no="'+no+'"'),(ok?'':'off')+(w&&w.current===n?' cur':''),'<b class="glyph">'+n+'</b><small>'+(ok||!w?t('桌面','Desktop'):no==='no_space'?t('无','None'):t('无快捷键','No shortcut'))+'</small>',t('桌面 ','Desktop ')+n)})}
+function delView(){return '<div class="grid two">'+[['word','删词','Word'],['sentence','删句','Sentence'],['line','删行','Line'],['all','清空输入','Clear input']].map(([u,z,e])=>{const ok=!units||units.includes(u);
+ return cell('data-act="del.'+u+'"'+(ok?'':' data-no="range_unsupported"'),ok?'':'off',ico('del')+'<span>'+t(z,e)+'</span>',t(z,e))}).join('')+'</div><div id="timer"></div>'}
+function padView(){return '<div id="pad">'+t('滑动移动指针，轻点单击','Slide to move, tap to click')+'</div><div class="acts">'+[['pad.copy','复制','Copy'],['pad.paste','粘贴','Paste'],['exit','退出','Exit']].map(([a,z,e])=>'<button class="act" data-act="'+a+'">'+t(z,e)+'</button>').join('')+'</div>'}
+function dictView(){return '<div class="center">'+ico('mic')+'<b>'+esc(dictNote)+'</b><p>'+t('手机不采音。是否在录音，以 Mac 上的听写软件为准。','The phone does not record. Check the dictation app on the Mac for its real state.')+'</p></div>'}
+
+function setMode(m){clearTimeout(quickTimer);if(m!=='dict')clearTimeout(dictTimer);mode=m;if(BASES.includes(m)){base=m;store.set('panel',m)}render()}
+function openQuick(){units=null;setMode('del');armQuick()}
+function armQuick(){clearTimeout(quickTimer);quickTimer=setTimeout(()=>{if(mode==='del')setMode(base)},T.quickDeleteMs);const b=$('#timer');if(b){b.style.animation='none';void b.offsetWidth;b.style.animation='';b.style.animationDuration=T.quickDeleteMs+'ms'}}
+
+/* ---------- requests: sent once, never queued, never resent ---------- */
+let ws=null,conn='',seq=0,pending=new Map(),lat=[];
+function send(action,extra,el){
+ if(!live||!ws||ws.readyState!==1){toast(why('offline'),true);return false}
+ const n=++seq,id=conn+'.'+n;
+ ws.send(JSON.stringify({v:1,type:'req',id,action,t:Date.now(),...extra}));
+ if(action==='pad.move')return true;
+ const p={action,slot:extra?.slot,t0:performance.now(),sel:el?.dataset?.act?'[data-act="'+el.dataset.act+'"]'+(el.dataset.slot?'[data-slot="'+el.dataset.slot+'"]':''):null};
+ p.timer=setTimeout(()=>{pending.delete(id);mark(p,'fail');toast(why('no_confirm'),true)},5000);
+ pending.set(id,p);mark(p,'wait');return true;
+}
+function mark(p,cls){if(!p.sel)return;const el=panel.querySelector('.cell'+p.sel);if(!el)return;el.classList.remove('wait','sent','done','fail');el.classList.add(cls);if(cls!=='wait')setTimeout(()=>el.classList.remove(cls),1500)}
+function onAck(m){
+ const p=pending.get(m.id);if(!p){if(m.status==='rejected')toast(why(m.reason),true);return}
+ if(m.status==='accepted')return;
+ if(m.status==='dispatched'){if(!p.lat){p.lat=true;lat.push([p.action,Math.round(performance.now()-p.t0)]);if(lat.length>200)lat.shift()}mark(p,'sent')}
+ if(!m.final)return;
+ clearTimeout(p.timer);pending.delete(m.id);
+ if(m.detail?.units&&mode==='del'){units=m.detail.units;const c=panel.querySelectorAll('.cell');['word','sentence','line','all'].forEach((u,i)=>{const ok=units.includes(u);c[i]?.classList.toggle('off',!ok);if(ok)delete c[i]?.dataset.no;else if(c[i])c[i].dataset.no='range_unsupported'})}
+ if(p.action.startsWith('dictate'))return onDictate(m);
+ if(m.status==='rejected'||m.status==='timeout'){mark(p,'fail');toast(why(m.reason)+(m.detail?.preview?' · '+m.detail.preview:''),true);return}
+ mark(p,m.status==='confirmed'?'done':'sent');
+ if(p.action!=='del.char')toast(m.status==='confirmed'?t('Mac 已确认','Confirmed by the Mac'):t('已发出','Sent'));
+}
+function onDictate(m){
+ if(m.status==='rejected'||m.status==='timeout'){toast(why(m.reason),true);if(m.status==='rejected'&&m.detail?.phase==='press')setMode(base);return}
+ const d=m.detail||{};if(d.note)toast(why(d.note),true);
+ if(d.sent==='start'){dictNote=t('已发出开始，再按停止','Start sent. Press again to stop');clearTimeout(dictTimer)}
+ else if(d.sent==='toggle')dictNote=t('已发出切换','Toggle sent');
+ else if(d.sent==='stop')dictNote=t('已发出停止','Stop sent');
+ else return;
+ setMode('dict');clearTimeout(dictTimer);if(d.sent!=='start')dictTimer=setTimeout(()=>{if(mode==='dict')setMode(base)},1500);
+}
+
+/* ---------- gestures ---------- */
+let press=null,lastWs=-1e9,pad=null,wide=innerWidth>innerHeight;
+const near=(el,e)=>{const r=el.getBoundingClientRect(),s=10;return e.clientX>=r.left-s&&e.clientX<=r.right+s&&e.clientY>=r.top-s&&e.clientY<=r.bottom+s};
+function capture(el,e){try{el.setPointerCapture(e.pointerId)}catch{}}
+function begin(el,e,kind){press={el,kind,id:e.pointerId,t:e.timeStamp,timer:0,fired:false};el.classList.add('down');capture(el,e);buzz()}
+function end(){const p=press;press=null;clearTimeout(p.timer);p.el.classList.remove('down');return p}
+function armLong(ms,fn){
+ const due=performance.now()+ms;
+ press.timer=setTimeout(function fire(){ // after a stall, let a queued release arrive first
+  if(!press)return;if(performance.now()-due>100&&!press.late){press.late=true;press.timer=setTimeout(fire,60);return}
+  if(document.hidden||(innerWidth>innerHeight)!==wide){cancelAll();return} // resize may arrive late
+  press.fired=true;fn()},ms);
+}
+const lockNow=()=>send('lock',{});
+const enterPad=()=>setMode('pad');
+function keyDown(i,el,e){
+ if(press||pad)return;
+ if(!live){toast(why('offline'),true);return}
+ begin(el,e,'key');press.i=i;if(i!==2)lastWs=-1e9;
+ if(i===1)armLong(T.lockMs,lockNow);
+ if(i===3)armLong(T.longMs,enterPad);
+ if(i===4){
+  if(!S?.dictate?.mode){toast(why(S?.dictate?.reason||'dictate_unset'),true);return}
+  if(send('dictate',{phase:'press'}))press.talk=true;
+  keepAlive(true);
+ }
+}
+function release(e){
+ if(!press||e.pointerId!==press.id)return;
+ const p=end(),held=e.timeStamp-p.t,inside=near(p.el,e);
+ if(p.kind==='cell'){if(inside)tapCell(p.el);return}
+ if(p.i===4){keepAlive(false);if(p.talk)send('dictate',{phase:held>T.longMs?'release_held':'release'});return}
+ if(p.fired)return;
+ if(p.i===1&&held>=T.lockMs){lockNow();return}
+ if(p.i===3&&held>=T.longMs){enterPad();return}
+ if(inside)tapKey(p.i,p.t,e.timeStamp);
+}
+function tapKey(i,down,up){
+ if(i===2&&down-lastWs<=T.doubleMs){lastWs=-1e9;send('ws.back',{});return}
+ if(i<3){setMode(BASES[i]);lastWs=i===2?up:-1e9;return}
+ if(i===3){if(send('del.char',{}))openQuick()}
+}
+function tapCell(el){
+ lastWs=-1e9;const d=el.dataset;
+ if(d.act==='exit'){setMode(base);return}
+ if(d.no){toast(why(d.no),true);return}
+ if(d.act.startsWith('del.'))armQuick();
+ send(d.act,d.slot?{slot:+d.slot}:{},el);
+}
+/* cancel every transient state: background, rotation, lost link, lost pointer */
+function cancelAll(){
+ if(press){const p=end();if(p.talk&&live)send('dictate',{phase:'cancel'});keepAlive(false)}
+ pad=null;lastWs=-1e9;clearTimeout(quickTimer);if(mode==='del')setMode(base);
+}
+$('#keys').innerHTML=KEYS.map(([n,k],i)=>'<button class="key" data-key="'+i+'">'+ico(k)+'<span>'+n+'</span></button>').join('');
+document.addEventListener('pointerdown',e=>{
+ if(e.button!==0||!$('#sheet').hidden)return;
+ const k=e.target.closest('.key');if(k)return keyDown(+k.dataset.key,k,e);
+ const c=e.target.closest('.cell,.act');
+ if(c){if(press||pad)return;if(!live&&c.dataset.act!=='exit'){toast(why('offline'),true);return}begin(c,e,'cell');return}
+ const s=e.target.closest('#pad');if(s&&live&&!press&&!pad){capture(s,e);pad={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,far:0,dx:0,dy:0,raf:0}}
+});
+document.addEventListener('pointermove',e=>{
+ if(!pad||e.pointerId!==pad.id)return;
+ const dx=e.clientX-pad.x,dy=e.clientY-pad.y;pad.x=e.clientX;pad.y=e.clientY;pad.far+=Math.hypot(dx,dy);if(pad.far<6)return;
+ const g=1.4+Math.min(2.6,Math.hypot(dx,dy)/9);pad.dx+=dx*g;pad.dy+=dy*g;
+ if(!pad.raf)pad.raf=requestAnimationFrame(()=>{if(!pad)return;pad.raf=0;const x=Math.round(pad.dx),y=Math.round(pad.dy);pad.dx-=x;pad.dy-=y;if(x||y)send('pad.move',{dx:x,dy:y})});
+});
+document.addEventListener('pointerup',e=>{
+ if(pad&&e.pointerId===pad.id){const p=pad;pad=null;if(p.far<6&&e.timeStamp-p.t<300)send('pad.tap',{});return}
+ release(e);
+});
+document.addEventListener('pointercancel',e=>{if(press&&e.pointerId===press.id||pad&&e.pointerId===pad.id)cancelAll()});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('click',e=>{ // keyboard and switch access: no pointer events were sent
+ if(e.detail!==0||e.pointerType||!live||!$('#sheet').hidden)return;
+ const k=e.target.closest('.key'),c=e.target.closest('.cell,.act');
+ if(k&&+k.dataset.key<4)tapKey(+k.dataset.key,e.timeStamp,e.timeStamp);
+ else if(k&&S?.dictate?.mode){send('dictate',{phase:'press'});send('dictate',{phase:'release'})}
+ else if(c)tapCell(c)});
+addEventListener('blur',cancelAll);
+addEventListener('resize',()=>{const w=innerWidth>innerHeight;if(w!==wide){wide=w;cancelAll()}});
+
+/* ---------- device key: private half never leaves this browser ---------- */
+const te=new TextEncoder(),b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+function idb(kind,fn){return new Promise((ok,no)=>{const o=indexedDB.open('nt9',1);o.onupgradeneeded=()=>o.result.createObjectStore('k');o.onerror=()=>no(o.error);o.onsuccess=()=>{const db=o.result,tx=db.transaction('k',kind),r=fn(tx.objectStore('k'));tx.oncomplete=()=>{db.close();ok(r.result)};tx.onerror=tx.onabort=()=>{db.close();no(tx.error)}}})}
+const loadId=()=>idb('readonly',s=>s.get('id')).catch(()=>null),saveId=v=>idb('readwrite',s=>s.put(v,'id')),dropId=()=>idb('readwrite',s=>s.delete('id')).catch(()=>{});
+
+/* ---------- connection ---------- */
+let ident=null,tries=0,retry=0,beat=0,pongTimer=0,holdBeat=0,parked=false,wake=null;
+const send0=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({v:1,...o}))};
+function ping(){if(!ws||ws.readyState!==1)return;send0({type:'ping',t:Date.now(),lat:lat.splice(0,40)});if(!pongTimer)pongTimer=setTimeout(()=>{pongTimer=0;drop('stale')},6000)}
+function keepAlive(on){clearInterval(holdBeat);holdBeat=0;if(on)holdBeat=setInterval(ping,500)}
+function goOffline(text){
+ const lost=pending.size;pending.forEach(p=>clearTimeout(p.timer));pending.clear();
+ const was=live;live=false;linkText=text||'';clearInterval(beat);clearTimeout(pongTimer);pongTimer=0;keepAlive(false);lat=[];
+ cancelAll();if(mode==='dict'||mode==='pad')setMode(base);render();
+ if(was&&lost)toast(t('连接断开。上一操作结果未知，不会重发','Link lost. The last action is unconfirmed and will not be resent'),true);
+}
+function drop(){const w=ws;ws=null;if(w){w.onclose=w.onmessage=w.onerror=null;try{w.close()}catch{}}goOffline(t('重连中','Reconnecting'));again()}
+function again(){clearTimeout(retry);if(parked||document.hidden||!ident)return;retry=setTimeout(connect,Math.min(10000,500*2**tries++)*(.8+Math.random()*.4))}
+function connect(pair){
+ clearTimeout(retry);if(ws){ws.onclose=null;try{ws.close()}catch{}}
+ parked=false;let nonce='';
+ const w=ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+ const auth=async()=>{const m='nt9-auth-v1|'+location.origin+'|'+nonce+'|'+ident.device;const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},ident.key,te.encode(m));if(w===ws)send0({type:'auth',device:ident.device,sig:b64(sig)})};
+ w.onmessage=async ev=>{if(w!==ws)return;let m;try{m=JSON.parse(ev.data)}catch{return}
+  if(m.type==='challenge'){nonce=m.nonce;if(pair){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(pair.pub+'|'+nonce)));pair.check=String(((h[0]<<24|h[1]<<16|h[2]<<8|h[3])>>>0)%1e6).padStart(6,'0');if(w===ws)send0({type:'pair',code:pair.code,key:pair.pub,name:deviceName()})}else auth()}
+  else if(m.type==='pair_wait')sheetCheck(pair.check);
+  else if(m.type==='paired'){ident={device:m.device,key:pair.key};try{await saveId(ident)}catch{toast(t('浏览器不允许保存配对，关闭后需重新配对','This browser cannot save the pairing'),true)}pair=null;auth()}
+  else if(m.type==='ready'){tries=0;conn=m.conn;seq=0;hostName=m.host;Object.assign(T,m.timing);S=m.state;live=true;clearInterval(beat);beat=setInterval(ping,10000);render();ping();keepAwake();if(store.get('setup')!=='1')sheetWelcome();else closeSheet()}
+  else if(m.type==='state'){S=m.state;if(!press&&!pad&&mode!=='del')render()}
+  else if(m.type==='ack')onAck(m);
+  else if(m.type==='pong'){clearTimeout(pongTimer);pongTimer=0}
+  else if(m.type==='bye'){
+   parked=true;ws=null;w.onclose=null;w.close();
+   if(m.reason==='revoked'){ident=null;dropId();goOffline();sheetPair(t('配对已撤销。请在 Mac 上重新生成二维码。','Pairing was revoked. Create a new code on the Mac.'))}
+   else if(m.reason==='superseded'){goOffline(t('已被接管','Taken over'));sheetTaken()}
+   else if(m.reason==='shutdown'){parked=false;goOffline(t('Mac 已停止服务','Service stopped'));tries=3;again()}
+   else{goOffline();sheetPair(PAIR_ERR[m.reason]?t(...PAIR_ERR[m.reason]):t('配对失败，请重试。','Pairing failed. Try again.'))}
+  }};
+ w.onclose=()=>{if(w!==ws)return;ws=null;if(pair){goOffline();sheetPair(t('连接中断。请在 Mac 上重新生成配对码。','Link lost. Create a new code on the Mac.'));return}goOffline(t('重连中','Reconnecting'));again()};
+}
+const PAIR_ERR={bad_code:['配对码不对或已过期。请在 Mac 上重新生成。','That code is wrong or expired. Create a new one on the Mac.'],denied:['Mac 拒绝了这次配对。','The Mac declined this device.'],pair_timeout:['Mac 没有及时确认。请重新生成配对码。','The Mac did not confirm in time. Create a new code.'],auth_failed:['凭证无效。请重新配对。','This pairing is no longer valid. Pair again.']};
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){cancelAll();clearTimeout(retry);if(ws&&!parked){const w=ws;ws=null;w.onclose=w.onmessage=null;w.close();goOffline(t('已暂停','Paused'))}}
+ else if(ident&&!ws&&!parked){tries=0;connect()}});
+addEventListener('pagehide',cancelAll);
+addEventListener('online',()=>{if(ident&&!ws&&!parked&&!document.hidden){tries=0;connect()}});
+addEventListener('offline',()=>{if(ws&&!/^(localhost|127\.)/.test(location.hostname))drop()});
+
+/* ---------- optional device features ---------- */
+async function keepAwake(){if(store.get('wake','1')!=='1'||!navigator.wakeLock||wake)return;try{wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}catch{wake=null}}
+async function toggleFull(){try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch{toast(t('浏览器拒绝了全屏','The browser refused full screen'),true)}}
+function deviceName(){const u=navigator.userAgent;const os=/Android/.test(u)?'Android':/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Mac/.test(u)?'Mac':'Device';return os+' · '+(/Edg/.test(u)?'Edge':/Firefox|FxiOS/.test(u)?'Firefox':/Chrome|CriOS/.test(u)?'Chrome':'Safari')}
+
+/* ---------- sheets ---------- */
+const sheet=$('#sheet');
+function openSheet(html,bind){cancelAll();sheet.innerHTML='<div>'+html+'</div>';sheet.hidden=false;for(const [s,f] of Object.entries(bind||{}))sheet.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b))}
+function closeSheet(){sheet.hidden=true;sheet.innerHTML='';render()}
+const pick=(key,cur,list)=>'<div class="opts">'+list.map(([v,l])=>'<button data-'+key+'="'+v+'" class="'+(v===cur?'on':'')+'" aria-pressed="'+(v===cur)+'">'+l+'</button>').join('')+'</div>';
+const looks=()=>pick('lang',lang,[['zh','简体中文'],['en','English']])+pick('theme',theme,[['mono','Mono'],['cool','Cool'],['warm','Warm']]);
+const lookBind=again=>({'[data-lang]':b=>{store.set('lang',lang=b.dataset.lang);render();again()},'[data-theme]':b=>{store.set('theme',theme=b.dataset.theme);render();again()}});
+function sheetPair(msg){
+ openSheet('<h1>'+t('连接 Mac','Connect to your Mac')+'</h1><p>'+esc(msg||t('在 Mac 上启动 NT9，用相机扫描二维码，或输入终端里显示的配对码。','Start NT9 on the Mac, then scan the QR code or type the pairing code shown in the terminal.'))+'</p><input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="'+t('配对码','Pairing code')+'"><button class="go" id="go">'+t('配对','Pair')+'</button>'+pick('lang',lang,[['zh','简体中文'],['en','English']]),
+ {'#go':()=>startPair($('#code').value),'[data-lang]':b=>{store.set('lang',lang=b.dataset.lang);render();sheetPair()}});
+}
+async function startPair(raw){
+ const code=raw.toUpperCase().replace(/[^A-Z0-9]/g,'');
+ if(code.length!==8){sheetPair(t('配对码是 8 位字母和数字。','The pairing code has 8 letters and digits.'));return}
+ if(!window.isSecureContext||!crypto.subtle){sheetPair(t('当前地址不是安全连接，不能配对。请使用 HTTPS 地址，或通过 USB 转发打开 localhost。','This address is not secure, so pairing is off. Use the HTTPS address, or open localhost over USB forwarding.'));return}
+ openSheet('<h1>'+t('正在连接…','Connecting…')+'</h1>');
+ const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+ connect({code,key:k.privateKey,pub:b64(await crypto.subtle.exportKey('spki',k.publicKey))});
+}
+function sheetCheck(n){openSheet('<h1>'+t('在 Mac 上确认','Confirm on the Mac')+'</h1><p>'+t('核对终端里的数字与下面一致，再输入 y 确认。','Check that the terminal shows the same number, then type y.')+'</p><div id="check">'+esc(n)+'</div>')}
+function sheetWelcome(){openSheet('<h1>'+t('已连接 ','Connected to ')+esc(hostName)+'</h1><p>'+t('选择语言和主题，之后可在设置里修改。','Choose a language and theme. You can change them later in Settings.')+'</p>'+looks()+'<button class="go" id="done">'+t('开始使用','Start')+'</button>',{...lookBind(sheetWelcome),'#done':()=>{store.set('setup','1');closeSheet()}})}
+function sheetTaken(){openSheet('<h1>'+t('已由另一台设备接管','Another device took over')+'</h1><p>'+t('同一时间只允许一台设备控制。','Only one device can control the Mac at a time.')+'</p><button class="go" id="back">'+t('在这台设备上继续','Use this device')+'</button>',{'#back':()=>{closeSheet();tries=0;connect()}})}
+let armed='';
+function sheetSettings(){
+ const canFull=!!document.documentElement.requestFullscreen,canBuzz=!!navigator.vibrate,canWake=!!navigator.wakeLock;
+ const tips=[!canWake&&t('常亮不可用：请在系统设置里延长自动锁定时间。','Keep awake is unavailable: extend auto-lock in system settings.'),!canFull&&t('全屏不可用：可从分享菜单添加到主屏幕，添加后需重新配对。','Full screen is unavailable: add to the Home Screen, then pair again.'),!canBuzz&&t('此浏览器不支持震动。','This browser has no vibration.')].filter(Boolean).join(' ');
+ const tog=(k,ok,z,e)=>'<button data-tog="'+k+'" '+(ok?'':'disabled ')+'class="'+(ok&&store.get(k,'1')==='1'?'on':'')+'" aria-pressed="'+(ok&&store.get(k,'1')==='1')+'">'+t(z,e)+'</button>';
+ openSheet('<h1>'+t('设置','Settings')+'</h1>'+looks()+'<div class="opts">'+tog('wake',canWake,'常亮','Keep awake')+tog('buzz',canBuzz,'震动','Vibrate')+'<button id="full" '+(canFull?'':'disabled')+'>'+t('全屏','Full screen')+'</button><button data-arm="unpair" '+(ident?'':'disabled')+'>'+(armed==='unpair'?t('再点确认','Tap again'):t('解除配对','Unpair'))+'</button><button data-arm="wipe">'+(armed==='wipe'?t('再点确认','Tap again'):t('清除偏好','Clear preferences'))+'</button><button class="go" id="close">'+t('完成','Done')+'</button></div>'+(tips?'<p>'+tips+'</p>':''),{
+ ...lookBind(sheetSettings),
+ '[data-tog]':b=>{const k=b.dataset.tog,on=store.get(k,'1')!=='1';store.set(k,on?'1':'0');if(k==='wake'){if(on)keepAwake();else wake?.release()}sheetSettings()},
+ '#full':toggleFull,'#close':()=>{armed='';ident?closeSheet():sheetPair()},
+ '[data-arm]':b=>{const k=b.dataset.arm;if(armed!==k){armed=k;sheetSettings();return}armed='';
+  if(k==='wipe'){store.clear();lang='zh';theme='cool';base=mode='agent';store.set('setup','1');render();sheetSettings()}
+  else{send0({type:'unpair'});ident=null;dropId();parked=true;const w=ws;ws=null;if(w){w.onclose=w.onmessage=null;setTimeout(()=>w.close(),150)}goOffline();sheetPair(t('已解除配对。','Unpaired.'))}}});
+}
+$('#gear').onclick=()=>{armed='';sheetSettings()};
+
+/* ---------- start ---------- */
+(async()=>{
+ render();
+ const code=new URLSearchParams(location.hash.slice(1)).get('p');
+ if(location.hash)history.replaceState(null,'',location.pathname);
+ ident=await loadId();
+ if(code)startPair(code);else if(ident)connect();else sheetPair();
+})();
+</script>
+</body>
+</html>
