@@ -1,4 +1,20 @@
-# Virtual NT9 R1 · STATUS
+# Virtual NT9 · STATUS
+Updated 2026-12-26 18:40 UTC+8
+
+## R3 · macOS（当前）
+
+- 分支 `feat/nt9-r3-mac`，基于 R2 `0963c9b`，未推送。报告：`reports/R3-MAC.md`
+
+| 项目 | 状态 |
+|---|---|
+| M2 桌面切换 | 完成，桌面 1 与 2 之间已实测；3–6 直达未逐个切换 |
+| M3 Claude Code、Codex CLI、Pi CLI 的新开、切换、恢复 | 完成，三个真实 CLI 已实测 |
+| 真机与三条链路上的 R3 复验 | 未测，需重启服务加载 R3 |
+| Windows、AHK、Linux | 延后 |
+
+R2 见 `reports/R2-CONNECTIONS.md`。以下为 R1 记录。
+
+## R1
 
 - 接单：2026-12-26（UTC+8），实施 Claude Code
 - 规格：`Virtual-NT9-PRD-v1.0.md`（最高优先）、`docs/original/` 五份 Markdown、Mockup、`docs/Current-Wireframes.html`

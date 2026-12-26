@@ -18,7 +18,8 @@ test('isolated tmux panes', async t => {
   const h = new FakeHelper(), c = JSON.parse(fs.readFileSync(DEFAULT_CONFIG)); h.front = 'com.apple.Terminal';
   const use = (n, command = ['node']) => { c.agents = [{ slot: 1, name: 'CC', kind: 'tmux', target: `work:${n}.0`, command, terminal: 'com.apple.Terminal', socket: IN, phrase: 'claude-code' }]; return new Actions(c, h, tm); };
   const go = a => a.run({ action: 'agent.select', slot: 1 }), say = a => a.run({ action: 'magic.trigger', slot: 6 }), screen = n => run(IN, 'capture-pane', '-p', '-t', `work:${n}.0`);
-  await sleep(500);
+  for (let i = 0; i < 40 && ![0, 1, 2].every(n => screen(n).trim()); i++) await sleep(150); // drawing takes longer on a busy Mac
+  await sleep(300);
   assert.equal((await go(use(0))).reason, 'tmux_detached');
   run(OUT, 'new-session', '-d', '-x', '100', '-y', '30', 'env', 'TMUX=', 'tmux', '-L', IN, 'attach', '-t', 'work'); await sleep(500);
   assert.equal((await go(use(9))).reason, 'tmux_missing'); assert.equal((await go(use(0, ['claude']))).reason, 'tmux_changed');
