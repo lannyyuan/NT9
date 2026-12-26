@@ -55,6 +55,8 @@ export class Actions {
     };
   }
 
+  recheck() { this.helper.call('recheck'); }
+
   run(m, stage) {
     const h = this.helper, c = this.config, [group, verb] = m.action.split('.');
     if (m.action === 'agent.select') return this.agent(c.agents.find(a => a.slot === m.slot), stage);

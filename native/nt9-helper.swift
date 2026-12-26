@@ -1,6 +1,7 @@
 // NT9 helper: JSON lines on stdin, JSON lines on stdout. Only system frameworks.
 // It never writes field contents, clipboard contents or window titles to stdout.
 //   --dry-run        run every check, then refuse before the first side effect
+//   --sim-spaces     tests: desktops and their shortcuts come from the "sim" command, no key is sent
 //   --only-pid <n>   tests: deliver events to that process only, and only while it is frontmost
 import AppKit
 import ApplicationServices
@@ -128,8 +129,17 @@ let connFn = dlsym(sky, "CGSMainConnectionID").map { unsafeBitCast($0, to: ConnF
 let spacesFn = dlsym(sky, "CGSCopyManagedDisplaySpaces").map { unsafeBitCast($0, to: SpacesFn.self) }
 let menuBarFn = dlsym(sky, "CGSCopyActiveMenuBarDisplayIdentifier").map { unsafeBitCast($0, to: MenuBarFn.self) }
 
+/// Test double for the desktop list. Shortcut n goes to desktop n; 79 and 81 step left and right.
+var sim: (ids: [Int], current: Int?, keys: Set<Int>)? = argv.contains("--sim-spaces") ? ([], nil, []) : nil
+func simPress(_ n: Int) {
+    guard var s = sim, let i = s.ids.firstIndex(of: s.current ?? -1) ?? s.ids.indices.first else { return }
+    let to = n == 79 ? i - 1 : n == 81 ? i + 1 : n - 118
+    if s.ids.indices.contains(to) { s.current = s.ids[to]; sim = s }
+}
+
 /// Desktop ids in system numbering order, and the active one (nil when unsure or in a full-screen space).
 func readSpaces() -> (ids: [Int], current: Int?)? {
+    if let sim { return sim.ids.isEmpty ? nil : (sim.ids, sim.current.flatMap { sim.ids.contains($0) ? $0 : nil }) }
     guard let connFn, let spacesFn, let displays = spacesFn(connFn())?.takeRetainedValue() as? [Obj], !displays.isEmpty else { return nil }
     var ids: [Int] = []
     for d in displays { for s in d["Spaces"] as? [Obj] ?? [] where (s["type"] as? Int) == 0 { if let i = s["ManagedSpaceID"] as? Int { ids.append(i) } } }
@@ -140,18 +150,30 @@ func readSpaces() -> (ids: [Int], current: Int?)? {
     return (ids, cur.flatMap { ids.contains($0) ? $0 : nil })
 }
 func symbolicHotkey(_ n: Int) -> (CGKeyCode, CGEventFlags)? {
+    if let sim { return sim.keys.contains(n) ? (CGKeyCode(n), []) : nil }
     let dom = "com.apple.symbolichotkeys" as CFString
     CFPreferencesAppSynchronize(dom)
     guard let all = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, dom) as? Obj, let e = all["\(n)"] as? Obj,
           (e["enabled"] as? Int ?? 0) == 1, let p = (e["value"] as? Obj)?["parameters"] as? [Int], p.count == 3, p[1] != 65535 else { return nil }
     return (CGKeyCode(p[1]), CGEventFlags(rawValue: UInt64(p[2])))
 }
-var lastDesktop = readSpaces()?.current
-var prevDesktop: Int?
+/// Desktops by real id, most recent first. Every change counts, whoever made it, so renumbering does not matter.
+var history: [Int] = []
+func noteSpace() {
+    guard let c = readSpaces()?.current, c != history.first else { return }
+    history.removeAll { $0 == c }; history.insert(c, at: 0); if history.count > 32 { history.removeLast() }
+}
+noteSpace()
 NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in noteSpace(); emit(["event": "space"]) }
-func noteSpace() { if let c = readSpaces()?.current, c != lastDesktop { prevDesktop = lastDesktop; lastDesktop = c } }
+/// macOS does not announce added, removed or reordered desktops, nor edited shortcuts. Compare with what was last reported.
+func layout() -> [Int] { (readSpaces()?.ids ?? []) + [-1] + ((118...126).map { $0 } + [79, 81]).filter { symbolicHotkey($0) != nil } }
+var reported: [Int] = []
+func recheck() { if layout() != reported { reported = layout(); emit(["event": "space"]) } }
+/// The most recent other desktop that still exists. From a full-screen space that is the desktop left last.
+func previousDesktop(_ s: (ids: [Int], current: Int?)) -> Int? { history.first { s.ids.contains($0) && $0 != s.current } }
 
 func gotoDesktop(_ id: Int, _ n: Int) {
+    noteSpace(); recheck()
     let s = readSpaces()
     if let s, n > s.ids.count { return done(id, "rejected", "no_space") }
     if let s, s.current == s.ids[n - 1] { return done(id, "confirmed") }
@@ -159,9 +181,10 @@ func gotoDesktop(_ id: Int, _ n: Int) {
     sendSpaceKey(id, c, f) { guard let s else { return false }; return readSpaces()?.current == s.ids[n - 1] }
 }
 func sendSpaceKey(_ id: Int, _ c: CGKeyCode, _ f: CGEventFlags, _ arrived: @escaping () -> Bool) {
-    if let r = refuse(secureOk: true) { return done(id, "rejected", r) }
+    if sim == nil, let r = refuse(secureOk: true) { return done(id, "rejected", r) }
     if dryRun { return done(id, "rejected", "dry_run") }
-    tapKey(c, f); dispatched(id)
+    if sim != nil { simPress(Int(c)) } else { tapKey(c, f) }
+    dispatched(id)
     wait(1500, every: 30, arrived) { ok in noteSpace(); done(id, ok ? "confirmed" : "timeout", ok ? nil : "no_confirm") }
 }
 
@@ -377,6 +400,7 @@ func click() {
 // MARK: commands
 
 func capabilities() -> Obj {
+    reported = layout()
     let s = readSpaces()
     let direct = (1...9).map { n in symbolicHotkey(117 + n) != nil && (s.map { n <= $0.ids.count } ?? true) }
     return ["ax": AXIsProcessTrusted(), "post": CGPreflightPostEventAccess(), "locked": locked,
@@ -408,10 +432,15 @@ func handle(_ m: Obj) {
         guard let n = m["n"] as? Int, (1...9).contains(n) else { return done(id, "rejected", "internal") }
         gotoDesktop(id, n)
     case "back":
-        guard let s = readSpaces() else { return done(id, "rejected", "no_history") }
-        noteSpace()
-        guard let t = s.current == nil ? lastDesktop : prevDesktop, let i = s.ids.firstIndex(of: t) else { return done(id, "rejected", "no_history") }
+        noteSpace(); recheck()
+        guard let s = readSpaces(), let t = previousDesktop(s), let i = s.ids.firstIndex(of: t) else { return done(id, "rejected", "no_history") }
         i < 9 ? gotoDesktop(id, i + 1) : done(id, "rejected", "no_hotkey")
+    case "recheck": recheck(); done(id, "ok")
+    case "sim":
+        guard sim != nil else { return done(id, "rejected", "internal") }
+        sim = (m["ids"] as? [Int] ?? [], m["current"] as? Int, Set(m["keys"] as? [Int] ?? []))
+        if m["announce"] as? Bool ?? true { noteSpace() }
+        done(id, "ok")
     case "step":
         guard let (c, f) = symbolicHotkey((m["dir"] as? Int ?? 1) < 0 ? 79 : 81) else { return done(id, "rejected", "no_hotkey") }
         let was = readSpaces()?.current
