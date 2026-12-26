@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "hostName": "",
+  "autoSubmit": true,
+  "timing": { "lockMs": 1000, "longMs": 500, "doubleMs": 250, "quickDeleteMs": 2000 },
+  "agents": [
+    { "slot": 1, "name": "Claude", "icon": "claude", "kind": "app", "bundleId": "com.anthropic.claudefordesktop" },
+    { "slot": 2, "name": "Codex", "icon": "code", "kind": "app", "bundleId": "com.openai.codex" }
+  ],
+  "apps": [
+    { "slot": 1, "label": { "zh": "浏览器", "en": "Browser" }, "icon": "globe", "bundleIds": ["default-browser"] },
+    { "slot": 2, "label": { "zh": "访达", "en": "Finder" }, "icon": "folder", "bundleIds": ["com.apple.finder"] },
+    { "slot": 3, "label": { "zh": "终端", "en": "Terminal" }, "icon": "term", "bundleIds": ["com.googlecode.iterm2", "com.apple.Terminal"] },
+    { "slot": 4, "label": { "zh": "编辑器", "en": "Editor" }, "icon": "doc", "bundleIds": ["com.todesktop.230313mzl4w4u92", "com.microsoft.VSCode", "com.apple.TextEdit"] }
+  ],
+  "phrases": [
+    { "slot": 5, "label": { "zh": "同意", "en": "Agree" }, "icon": "yes", "text": "同意" },
+    { "slot": 6, "label": { "zh": "继续", "en": "Continue" }, "icon": "play", "text": "继续" },
+    { "slot": 7, "label": { "zh": "复查", "en": "Recheck" }, "icon": "reset", "text": "请重新检查一遍" },
+    { "slot": 8, "label": { "zh": "进度", "en": "Progress" }, "icon": "progress", "text": "总结当前进度" }
+  ],
+  "phraseApps": [],
+  "terminals": ["com.googlecode.iterm2", "com.apple.Terminal", "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm", "dev.warp.Warp-Stable"],
+  "dictate": { "mode": null, "hotkey": null, "stopHotkey": null }
+}

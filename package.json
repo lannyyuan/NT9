@@ -1,0 +1,20 @@
+{
+  "name": "virtual-nt9",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Virtual NT9 R1: an old phone as a Mac control keypad",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node bin/nt9.mjs start",
+    "test": "node --test 'test/unit/*.test.mjs'",
+    "test:server": "node --test 'test/server/*.test.mjs'",
+    "test:ui": "node --test --test-concurrency=1 'test/ui/*.test.mjs'",
+    "test:host": "node test/host/controlled.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.64.0"
+  }
+}
