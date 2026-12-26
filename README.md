@@ -1,0 +1,134 @@
+# Virtual NT9 R1
+
+把旧手机变成 Mac 的操作键盘。手机端是一份 HTML，Mac 端是一个本地服务。
+
+需要 macOS、Node 22 以上和 Xcode 命令行工具。无需安装依赖，无需联网。
+
+## 启动与停止
+
+```sh
+cd ~/work/NT9
+node bin/nt9.mjs doctor           # 检查权限、桌面、应用
+node bin/nt9.mjs start --dry-run  # 演练：连接和按键都真实，Mac 不执行动作
+node bin/nt9.mjs start            # 正式使用
+```
+
+首次启动会编译辅助进程，约半分钟。终端随后显示地址、二维码和配对码。
+
+在服务终端里输入：`p` 新配对码，`y` / `n` 回应配对，`s` 状态，`r` 撤销全部，`q` 停止。另开终端可用 `node bin/nt9.mjs stop`。
+
+## 手机接入
+
+默认只监听本机。手机有两种接入方式，任选一种。
+
+### Android，USB 转发（最简单）
+
+需要 Android platform-tools 里的 `adb`，本机目前没有安装。手机打开 USB 调试并连上 Mac：
+
+```sh
+adb reverse tcp:9909 tcp:9909
+```
+
+手机 Chrome 打开终端里的 `http://localhost:9909/#p=…`。服务仍然只监听本机，不需要证书。
+
+### 局域网，HTTPS（iPhone 必须用这种）
+
+```sh
+ipconfig getifaddr en0                    # 查本机私网 IP
+node bin/nt9.mjs cert 192.168.x.x         # 只生成文件，不安装
+node bin/nt9.mjs start --lan 192.168.x.x  # 只监听这个地址
+```
+
+把 `.nt9/tls/nt9-ca.crt` 传到手机并手动信任：
+
+- **Android**：设置里搜索“CA 证书”，选择安装，选中文件。
+- **iPhone**：用隔空投送接收，在“设置 > 通用 > VPN 与设备管理”安装，再到“设置 > 通用 > 关于本机 > 证书信任设置”打开开关。
+
+生成后签名私钥即被丢弃，这张 CA 无法再签发其他证书。IP 变化后需重新生成并重新信任。没有证书时，局域网模式拒绝启动。
+
+### 配对
+
+扫码或手动输入配对码。手机和终端会显示同一个 6 位数字，核对后在终端输入 `y`。配对码 120 秒内有效，只能用一次。之后打开同一地址会自动连接。
+
+手机地址变化（例如 IP 改变，或把页面添加到 iPhone 主屏幕）时需要重新配对。
+
+## 权限
+
+系统设置 > 隐私与安全性 > 辅助功能，允许你用来启动 NT9 的终端应用，然后重启 NT9。没有这项权限时，切换应用仍然可用，其他动作会拒绝并说明原因。
+
+## 配置
+
+```sh
+node bin/nt9.mjs config   # 生成并显示配置文件路径，保存后自动生效
+```
+
+配置有误时继续使用旧配置，并在终端说明问题。
+
+**Agent 槽位**，三种目标：
+
+```json
+{ "slot": 1, "name": "Claude", "icon": "claude", "kind": "app", "bundleId": "com.anthropic.claudefordesktop" }
+{ "slot": 3, "name": "NT9", "icon": "code", "kind": "window", "bundleId": "com.googlecode.iterm2", "window": "窗口标题的一部分" }
+{ "slot": 4, "name": "CC", "icon": "claude", "kind": "tmux", "target": "work:1.0", "command": ["claude"], "terminal": "com.googlecode.iterm2" }
+```
+
+目标没有运行时只提示，不会自动新开。确实要允许启动，给 `app` 加 `"launch": true`。tmux 的 `target` 与 `command` 用这条命令查看：
+
+```sh
+tmux list-panes -a -F '#{session_name}:#{window_index}.#{pane_index} #{pane_current_command}'
+```
+
+图标可用：`claude code pi agent globe folder term doc`。
+
+**短语**：改 `phrases` 里的 `text`。`autoSubmit` 设为 `false` 时只填入，不提交。默认没有授权任何目标，点短语只显示预览。授权方式：
+
+- 桌面应用：`"phraseApps": [{ "bundleId": "com.anthropic.claudefordesktop", "submit": "return" }]`
+- tmux 里的 Claude Code：给该槽位加 `"phrase": "claude-code"`
+
+只有输入框确认为空、焦点匹配时才会填入，填入内容核对一致后才提交。有草稿、密码框、审批提示、普通终端都会拒绝。授权前先用一个无关紧要的对话试一次。
+
+**听写**：`mode` 按听写软件的热键类型选择。
+
+| mode | 热键类型 | 行为 |
+|---|---|---|
+| `toggle` | 同一个热键开关 | 每按一次发一次。按住说话不可用 |
+| `startstop` | 开始、停止两个不同热键 | 短按保持，按住说话均可用 |
+| `hold` | 按住才听写 | 仅按住说话，松手即停 |
+
+```json
+"dictate": { "mode": "toggle", "hotkey": "alt+space", "stopHotkey": null }
+```
+
+热键写法：`cmd ctrl alt shift fn` 加一个键，或单独的 `fn`、`rightcmd`、`rightalt`、`f13`。
+
+**桌面**：`doctor` 会列出可直达的桌面。其余桌面在“系统设置 > 键盘 > 键盘快捷键 > 调度中心”启用“切换到桌面 N”。NT9 不修改系统快捷键。
+
+## 撤销、更换与回滚
+
+```sh
+node bin/nt9.mjs status            # 查看已配对设备的 id
+node bin/nt9.mjs revoke <id|all>   # 立即断开并失效
+node bin/nt9.mjs report            # 每日次数、错误、延迟
+```
+
+更换手机：撤销旧设备，再按 `p` 配对新手机。同一时间只有一台设备能控制。
+
+完全移除：停止服务，删除工程里的 `.nt9/` 目录，在手机上删除 NT9 证书，在辅助功能里取消终端授权。没有登录项或后台服务需要清理。
+
+代码回滚到实施前：`git switch main`。各阶段提交见 `git log --oneline`，可用 `git revert <提交>` 单独撤销。
+
+## 安全与隐私
+
+- 手机只发送动作名和槽号，不能发送文字、路径或命令。
+- 手机私钥由浏览器生成且不可导出，Mac 只保存公钥。登录采用一次性签名，长期凭证不经过网络。
+- 剪贴板、输入框内容和窗口标题不会发到手机，也不写入日志。
+- 试用记录只含动作、槽号、结果和耗时，位于 `.nt9/metrics.jsonl`。
+
+## 测试
+
+```sh
+npm test               # 单元
+npm run test:server    # 配对、去重、断线，仅回环
+npm install && npm run test:ui     # Chromium 与 WebKit，需要 Playwright 浏览器
+npm run test:host      # 弹出受控测试窗口约十秒，并短暂切到访达
+```
