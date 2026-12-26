@@ -1,0 +1,214 @@
+// One HTTP(S) page, one WebSocket, one active device.
+import http from 'node:http';
+import https from 'node:https';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { EventEmitter } from 'node:events';
+import { WebSocketServer } from './vendor/ws/wrapper.mjs';
+import { ROOT } from './config.mjs';
+import { parseKey, checkNumber } from './devices.mjs';
+import { wellFormed } from './actions.mjs';
+
+export const LIMITS = { authMs: 10_000, confirmMs: 60_000, staleMs: 1500, idleMs: 25_000, talkMs: 2000, maxOpen: 8, burst: 12, perSecond: 12, moveBurst: 60, movePerSecond: 140, lockEveryMs: 3000 };
+
+class Bucket {
+  constructor(size, rate, now) { Object.assign(this, { size, rate, now, left: size, at: now() }); }
+  take() { const t = this.now(); this.left = Math.min(this.size, this.left + (t - this.at) / 1000 * this.rate); this.at = t; return this.left >= 1 ? (this.left--, true) : false; }
+}
+const pageHeaders = (html, hosts, tls) => {
+  const hash = tag => [...html.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))].map(m => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
+  return {
+    'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
+    'cross-origin-opener-policy': 'same-origin', 'cross-origin-resource-policy': 'same-origin',
+    // Style attributes are not used; the timer width is set from script, which CSP allows.
+    'content-security-policy': `default-src 'none'; script-src ${hash('script')}; style-src ${hash('style')}; img-src data:; connect-src ${hosts.map(h => `${tls ? 'wss' : 'ws'}://${h}`).join(' ')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+  };
+};
+
+export class Gateway extends EventEmitter {
+  /** @param o {config, devices, actions, metrics?, tls?, now?, limits?} */
+  constructor(o) {
+    super();
+    Object.assign(this, { now: Date.now, ...o, limits: { ...LIMITS, ...o.limits } });
+    this.active = null; this.waiting = null; this.html = fs.readFileSync(path.join(ROOT, 'client', 'index.html'), 'utf8');
+  }
+  listen(port, address = '127.0.0.1') {
+    const loop = address === '127.0.0.1';
+    this.server = this.tls ? https.createServer({ ...this.tls, minVersion: 'TLSv1.2' }) : http.createServer();
+    if (!loop && !this.tls) throw new Error('非回环地址必须使用 HTTPS');
+    this.wss = new WebSocketServer({ noServer: true, maxPayload: 2048, perMessageDeflate: false, clientTracking: true });
+    this.server.on('request', (q, r) => this.page(q, r));
+    this.server.on('upgrade', (q, s, h) => this.upgrade(q, s, h));
+    this.server.headersTimeout = 5000; this.server.requestTimeout = 5000;
+    return new Promise((ok, fail) => this.server.once('error', fail).listen(port, address, () => {
+      this.port = this.server.address().port;
+      const names = loop ? ['127.0.0.1', 'localhost'] : [address];
+      this.hosts = names.map(n => `${n}:${this.port}`);
+      this.origins = this.hosts.map(h => `${this.tls ? 'https' : 'http'}://${h}`);
+      this.headers = pageHeaders(this.html, this.hosts, this.tls);
+      ok(this);
+    }));
+  }
+  page(q, r) {
+    q.resume();
+    if (!this.hosts.includes(q.headers.host)) { r.writeHead(421).end(); return; }
+    if (q.url !== '/') { r.writeHead(404, { 'content-type': 'text/plain' }).end('Not found'); return; }
+    if (q.method !== 'GET' && q.method !== 'HEAD') { r.writeHead(405).end(); return; }
+    r.writeHead(200, this.headers).end(q.method === 'GET' ? this.html : undefined);
+  }
+  upgrade(q, socket, head) {
+    const i = this.origins.indexOf(q.headers.origin);
+    const refuse = code => { socket.on('error', () => {}); socket.end(`HTTP/1.1 ${code}\r\nconnection: close\r\n\r\n`); };
+    if (q.url !== '/ws') return refuse('404 Not Found');
+    if (i < 0 || this.hosts[i] !== q.headers.host) return refuse('403 Forbidden');
+    if (this.wss.clients.size >= this.limits.maxOpen) return refuse('503 Service Unavailable');
+    this.wss.handleUpgrade(q, socket, head, ws => this.open(ws, q.headers.origin));
+  }
+
+  open(ws, origin) {
+    const c = { ws, origin, nonce: crypto.randomBytes(24).toString('base64url'), device: null, id: null, last: 0, seen: new Map(), chain: Promise.resolve(), depth: 0 };
+    ws.on('error', () => {});
+    ws.on('message', (data, binary) => {
+      let m; try { m = binary ? null : JSON.parse(data); } catch { m = null; }
+      if (!m || typeof m !== 'object' || m.v !== 1) return this.bye(c, 'protocol');
+      this.message(c, m);
+    });
+    ws.on('close', () => this.closed(c));
+    this.deadline(c, this.limits.authMs, 'auth_failed');
+    this.send(c, { type: 'challenge', nonce: c.nonce });
+  }
+  send(c, m) { if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ v: 1, ...m })); }
+  bye(c, reason) { clearTimeout(c.timer); this.send(c, { type: 'bye', reason }); this.closed(c); c.ws.close(4000, reason); setTimeout(() => c.ws.terminate(), 500).unref(); }
+  deadline(c, ms, reason) { clearTimeout(c.timer); c.timer = setTimeout(() => this.bye(c, reason), ms); }
+  /** Runs once per connection. Ends any held talk and drops whatever was still queued. */
+  closed(c) {
+    if (c.gone) return;
+    c.gone = true; clearTimeout(c.timer); clearTimeout(c.talkTimer);
+    if (this.waiting?.c === c) { this.waiting = null; this.emit('pair_gone'); }
+    if (this.active === c) { this.active = null; this.actions.linkLost(); this.emit('offline', c.device); }
+  }
+
+  message(c, m) {
+    if (c.gone) return;
+    if (c.device) {
+      if (m.type === 'req') return this.request(c, m);
+      if (m.type === 'ping') return this.ping(c, m);
+      if (m.type === 'unpair') { this.revoke(c.device.id); return; }
+      return this.bye(c, 'protocol');
+    }
+    if (m.type === 'pair' && !c.tried) return this.pair(c, m);
+    if (m.type === 'auth' && !c.waiting) return this.auth(c, m);
+    this.bye(c, 'protocol');
+  }
+  pair(c, m) {
+    c.tried = true;
+    if (!parseKey(m.key) || this.waiting || !this.devices.useCode(m.code)) return this.bye(c, 'bad_code');
+    const name = String(m.name ?? '').replace(/[^\p{L}\p{N} .·_-]/gu, '').slice(0, 40) || 'Device';
+    c.waiting = true;
+    this.waiting = { c, key: m.key, name, check: checkNumber(m.key, c.nonce) };
+    this.deadline(c, this.limits.confirmMs, 'pair_timeout');
+    this.send(c, { type: 'pair_wait' });
+    this.emit('pair_wait', { name, check: this.waiting.check });
+  }
+  /** The person at the Mac answers. */
+  confirm(yes) {
+    const w = this.waiting;
+    if (!w) return false;
+    this.waiting = null; w.c.waiting = false;
+    if (!yes) { this.bye(w.c, 'denied'); return true; }
+    const d = this.devices.add(w.key, w.name);
+    this.deadline(w.c, this.limits.authMs, 'auth_failed');
+    this.send(w.c, { type: 'paired', device: d.id });
+    this.emit('paired', d);
+    return true;
+  }
+  async auth(c, m) {
+    const d = typeof m.device === 'string' && this.devices.verify(m.device, m.sig, c.origin, c.nonce);
+    if (!d) return this.bye(c, 'auth_failed');
+    c.nonce = null; c.device = d; c.id = crypto.randomBytes(9).toString('base64url');
+    if (this.active) this.bye(this.active, 'superseded');
+    this.active = c;
+    c.rate = new Bucket(this.limits.burst, this.limits.perSecond, this.now); c.moves = new Bucket(this.limits.moveBurst, this.limits.movePerSecond, this.now);
+    c.skew = [Infinity, Infinity]; c.skewAt = this.now();
+    this.deadline(c, this.limits.idleMs, 'idle');
+    const state = await this.actions.state();
+    if (c.gone) return;
+    this.send(c, { type: 'ready', conn: c.id, host: this.config.hostName, timing: this.config.timing, state });
+    this.emit('online', d);
+  }
+  ping(c, m) {
+    this.deadline(c, this.limits.idleMs, 'idle');
+    this.late(c, m.t);
+    if (c.talkTimer) this.talkLease(c);
+    if (Array.isArray(m.lat)) for (const x of m.lat.slice(0, 40)) if (Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])) this.metrics?.latency(x[0], x[1]);
+    this.send(c, { type: 'pong' });
+  }
+  /**
+   * Delay of this message beyond the fastest recent one. Needs no clock agreement between phone and Mac.
+   * The baseline covers the last 5 to 10 minutes so clock drift cannot build up.
+   */
+  late(c, t) {
+    if (!Number.isFinite(t)) return Infinity;
+    const now = this.now(), d = now - t;
+    if (now - c.skewAt > 300_000) { c.skew = [c.skew[1], Infinity]; c.skewAt = now; }
+    c.skew[1] = Math.min(c.skew[1], d);
+    return d - Math.min(...c.skew);
+  }
+  /** While a finger is down on Dictate the phone reports twice a second; silence ends the talk. */
+  talkLease(c) { clearTimeout(c.talkTimer); c.talkTimer = setTimeout(() => { c.talkTimer = null; this.actions.linkLost(); }, this.limits.talkMs); }
+
+  request(c, m) {
+    const [conn, num] = String(m.id).split('.'), n = Number(num);
+    if (conn !== c.id || !/^[1-9]\d{0,9}$/.test(num) || !wellFormed(m)) return this.bye(c, 'protocol');
+    if (n <= c.last) { const old = c.seen.get(m.id); this.send(c, old ? { ...old, duplicate: true } : { type: 'ack', id: m.id, status: 'rejected', reason: 'duplicate', final: true }); return; }
+    c.last = n;
+    const move = m.action === 'pad.move', ending = m.action === 'dictate' && m.phase !== 'press', t0 = this.now();
+    const ack = (status, extra = {}) => {
+      const a = { type: 'ack', id: m.id, status, ...extra };
+      if (!move) { c.seen.set(m.id, a); if (c.seen.size > 64) c.seen.delete(c.seen.keys().next().value); }
+      if (!move || status === 'rejected') this.send(c, a);
+      if (extra.final && !move) this.metrics?.action(m.action, m.slot, status, extra.reason, this.now() - t0);
+    };
+    const refuse = reason => ack('rejected', { reason, final: true });
+    const late = this.late(c, m.t);
+    if (!ending) {
+      if (late > this.limits.staleMs) return refuse('expired');
+      if (!(move ? c.moves : c.rate).take()) return refuse('rate_limited');
+      if (m.action === 'lock' || (m.action === 'magic.trigger' && m.slot === 9)) { if (t0 - (this.lastLock ?? -Infinity) < this.limits.lockEveryMs) return refuse('rate_limited'); this.lastLock = t0; }
+    }
+    if (m.action === 'dictate') { if (m.phase === 'press') this.talkLease(c); else { clearTimeout(c.talkTimer); c.talkTimer = null; } }
+    if (!move) ack('accepted');
+    // One at a time, in order. Whatever waited too long, or outlived its link, is dropped.
+    c.chain = c.chain.then(async () => {
+      if (!ending && c.gone) return;
+      if (!ending && late + this.now() - t0 > this.limits.staleMs) return refuse('expired');
+      try {
+        const r = await this.actions.run(m, () => ack('dispatched'));
+        ack(r.status, { final: true, ...(r.reason ? { reason: r.reason } : {}), ...(r.detail ? { detail: r.detail } : {}) });
+        if (c.gone && m.action === 'dictate') await this.actions.linkLost();
+      } catch (e) { this.emit('fault', e); refuse('internal'); }
+    });
+  }
+
+  /** Coalesced push of the real host state. */
+  refresh() {
+    if (this.refreshing) { this.again = true; return; }
+    this.refreshing = true;
+    setTimeout(async () => {
+      try { const state = await this.actions.state(); if (this.active?.id) this.send(this.active, { type: 'state', state }); } catch (e) { this.emit('fault', e); }
+      this.refreshing = false; if (this.again) { this.again = false; this.refresh(); }
+    }, 60);
+  }
+  revoke(id) {
+    const gone = this.devices.revoke(id);
+    if (this.active && gone.includes(this.active.device.id)) this.bye(this.active, 'revoked');
+    return gone;
+  }
+  async close() {
+    for (const ws of this.wss.clients) if (ws !== this.active?.ws) ws.terminate();
+    if (this.active) this.bye(this.active, 'shutdown');
+    await this.actions.linkLost();
+    await new Promise(r => { this.server.close(r); setTimeout(() => { for (const ws of this.wss.clients) ws.terminate(); this.server.closeAllConnections(); }, 100); });
+  }
+}

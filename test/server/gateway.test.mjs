@@ -1,0 +1,114 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { DEFAULT_CONFIG } from '../../server/config.mjs';
+import { Devices } from '../../server/devices.mjs';
+import { Actions } from '../../server/actions.mjs';
+import { Gateway } from '../../server/gateway.mjs';
+import { FakeHelper } from '../fake-helper.mjs';
+import { Phone, keypair } from '../client.mjs';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function rig(t, { limits, tls, edit } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nt9-')), config = JSON.parse(fs.readFileSync(DEFAULT_CONFIG, 'utf8'));
+  config.dictate = { mode: 'startstop', hotkey: 'f5', stopHotkey: 'f6' }; edit?.(config);
+  const helper = new FakeHelper(), devices = new Devices(dir), actions = new Actions(config, helper);
+  const gw = await new Gateway({ config, devices, actions, limits, tls }).listen(0);
+  helper.on('event', () => gw.refresh()); t.after(() => gw.close());
+  const login = async () => { const p = new Phone(gw), id = await p.pair(gw, devices.newCode()); await p.auth(id); return { p, id }; };
+  return { gw, helper, devices, login };
+}
+const get = (gw, p, headers = {}, method = 'GET') => new Promise((ok, no) => http.request({ host: '127.0.0.1', port: gw.port, path: p, method, headers }, r => { let b = ''; r.on('data', d => b += d).on('end', () => ok({ code: r.statusCode, headers: r.headers, body: b })); }).on('error', no).end());
+
+test('serves the page only, on loopback, with a strict policy', async t => {
+  const { gw } = await rig(t);
+  assert.equal(gw.server.address().address, '127.0.0.1');
+  const r = await get(gw, '/'); assert.equal(r.code, 200); assert.match(r.headers['content-security-policy'], /default-src 'none'.*script-src 'sha256-/); assert(!/unsafe/.test(r.headers['content-security-policy']));
+  assert(!/https?:\/\/(?!www\.w3\.org)/.test(r.body), 'no external resources');
+  for (const p of ['/docs/', '/STATUS.md', '/config/default.json', '/../package.json', '/.nt9/devices.json', '/test/', '/index.html', '/?x']) assert.equal((await get(gw, p)).code, 404, p);
+  assert.equal((await get(gw, '/', { host: 'evil.example' })).code, 421); assert.equal((await get(gw, '/', {}, 'POST')).code, 405);
+});
+test('refuses wrong origin, wrong host and plain HTTP off loopback', async t => {
+  const { gw } = await rig(t);
+  for (const o of [{ origin: 'http://evil.example' }, { origin: 'null' }, { origin: `https://127.0.0.1:${gw.port}` }, { host: 'evil.example' }, { host: `localhost:${gw.port}` }, { path: '/other' }]) { const p = new Phone(gw, o); await assert.rejects(p.type('challenge'), /40[34]/, JSON.stringify(o)); }
+  assert.throws(() => new Gateway({ config: {}, devices: {}, actions: {} }).listen(0, '192.168.0.2'), /HTTPS/);
+});
+test('refuses unpaired, forged, reused and expired pairing', async t => {
+  const { gw, helper, devices } = await rig(t); const bye = async p => (await p.type('bye')).reason;
+  let p = new Phone(gw); await p.type('challenge'); p.send({ type: 'req', id: 'x.1', action: 'lock', t: Date.now() }); assert.equal(await bye(p), 'protocol');
+  p = new Phone(gw); await p.type('challenge'); p.send({ type: 'pair', code: 'AAAAAAAA', key: keypair().pub }); assert.equal(await bye(p), 'bad_code');
+  const code = devices.newCode(); p = new Phone(gw); const id = await p.pair(gw, code); await p.auth(id);
+  let q = new Phone(gw); await q.type('challenge'); q.send({ type: 'pair', code, key: keypair().pub }); assert.equal(await bye(q), 'bad_code');
+  q = new Phone(gw); await q.type('challenge'); q.send({ type: 'auth', device: id.device, sig: 'AAAA' }); assert.equal(await bye(q), 'auth_failed');
+  q = new Phone(gw); await q.type('challenge'); q.send({ type: 'pair', code: devices.newCode(), key: keypair().pub }); await q.type('pair_wait'); gw.confirm(false); assert.equal(await bye(q), 'denied'); assert.equal(devices.list.length, 1);
+  devices.newCode(); devices.code.expires = 0; q = new Phone(gw); await q.type('challenge'); q.send({ type: 'pair', code: 'AAAAAAAA', key: keypair().pub }); assert.equal(await bye(q), 'bad_code');
+  assert.deepEqual(helper.effects(), []);
+});
+test('acknowledges accepted, dispatched, final with the same id', async t => {
+  const { login } = await rig(t), { p } = await login(), id = p.req('ws.goto', { slot: 2 }), got = [];
+  while (got.at(-1) !== 'confirmed') got.push((await p.next(m => m.type === 'ack' && m.id === id)).status);
+  assert.deepEqual(got, ['accepted', 'dispatched', 'confirmed']);
+  assert.equal((await p.next(m => m.type === 'state')).state.workspace.current, 2);
+});
+test('a repeated id runs once', async t => {
+  const { login, helper } = await rig(t), { p } = await login(), id = p.req('agent.select', { slot: 1 }); await p.final(id);
+  const again = await p.do('agent.select', { slot: 1 }, id); assert.equal(again.duplicate, true); assert.equal(helper.effects().length, 1);
+  p.n = 100; await p.do('agent.select', { slot: 1 }); assert.equal((await p.do('agent.select', { slot: 1 }, `${p.conn}.50`)).reason, 'duplicate'); assert.equal(helper.effects().length, 2);
+});
+test('late requests and queued requests that waited too long are dropped', async t => {
+  const { login, helper } = await rig(t, { limits: { staleMs: 200 } }), { p } = await login();
+  p.send({ type: 'ping', t: Date.now() }); await p.type('pong');
+  const id = `${p.conn}.${++p.n}`; p.send({ type: 'req', id, action: 'del.char', t: Date.now() - 5000 }); assert.equal((await p.final(id)).reason, 'expired');
+  helper.delay = 350; const a = p.req('ws.goto', { slot: 1 }), b = p.req('ws.goto', { slot: 2 }); assert.equal((await p.final(a)).status, 'confirmed'); assert.equal((await p.final(b)).reason, 'expired'); assert.equal(helper.effects().length, 1);
+});
+test('a phone clock that is wrong by hours still works', async t => {
+  const { login } = await rig(t), { p } = await login(); p.send({ type: 'ping', t: Date.now() - 7.2e6 }); 
+  const { p: q } = await login(); const id = `${q.conn}.1`; q.send({ type: 'req', id, action: 'del.char', t: Date.now() + 7.2e6 }); assert.equal((await q.final(id)).status, 'confirmed');
+});
+test('rate limits: bursts are cut, lock is spaced out', async t => {
+  const { login, helper } = await rig(t), { p } = await login();
+  const r = await Promise.all(Array.from({ length: 30 }, () => p.do('del.char'))); assert(r.filter(x => x.reason === 'rate_limited').length >= 15);
+  await sleep(300); await p.do('lock'); assert.equal((await p.do('magic.trigger', { slot: 9 })).reason, 'rate_limited'); assert.equal(helper.effects().filter(e => e.cmd === 'lock').length, 1);
+});
+test('malformed or oversized messages close the link without effect', async t => {
+  const { login, helper } = await rig(t);
+  for (const raw of ['nope', '{"v":2}', JSON.stringify({ v: 1, type: 'req', id: 'other.1', action: 'lock', t: 1 }), 'x'.repeat(5000)]) { const { p } = await login(); p.ws.send(raw); await p.closed; }
+  assert.deepEqual(helper.effects(), []);
+});
+test('disconnect during a hold stops once; reconnect replays nothing', async t => {
+  const { login, helper, gw } = await rig(t), { p, id } = await login();
+  await p.do('dictate', { phase: 'press' }); p.ws.terminate(); await sleep(80); assert.deepEqual(helper.effects().map(e => e.key), ['f5', 'f6']);
+  const q = new Phone(gw), r = await q.auth(id); assert.equal(r.state.dictate.on, false); assert.notEqual(q.conn, p.conn); await sleep(80); assert.equal(helper.effects().length, 2);
+  q.send({ type: 'req', id: `${p.conn}.1`, action: 'lock', t: Date.now() }); assert.equal((await q.type('bye')).reason, 'protocol');
+});
+test('disconnect while the start is still in flight also ends it', async t => {
+  const { login, helper } = await rig(t), { p } = await login(); helper.delay = 120; p.req('dictate', { phase: 'press' }); await p.next(m => m.status === 'accepted'); p.ws.terminate(); await sleep(400); assert.deepEqual(helper.effects().map(e => e.key), ['f5', 'f6']);
+});
+test('a silent link (no close event) ends the hold by lease', async t => {
+  const { login, helper } = await rig(t, { limits: { talkMs: 150 } }), { p } = await login();
+  await p.do('dictate', { phase: 'press' }); await sleep(90); p.send({ type: 'ping', t: Date.now() }); await sleep(90); assert.equal(helper.effects().length, 1); await sleep(150); assert.deepEqual(helper.effects().map(e => e.key), ['f5', 'f6']);
+  await p.do('dictate', { phase: 'release_held' }); assert.equal(helper.effects().length, 2);
+});
+test('queued work dies with its link', async t => {
+  const { login, helper } = await rig(t), { p } = await login(); helper.delay = 150; p.req('ws.goto', { slot: 1 }); p.req('ws.goto', { slot: 2 }); p.req('lock'); await sleep(50); p.ws.terminate(); await sleep(400); assert.deepEqual(helper.effects().map(e => e.n), [1]);
+});
+test('one active device; revoking cuts it off at once', async t => {
+  const { login, gw, devices } = await rig(t), { p } = await login(), { p: q, id } = await login(); assert.equal((await p.type('bye')).reason, 'superseded');
+  gw.revoke(id.device); assert.equal((await q.type('bye')).reason, 'revoked'); await q.closed; assert.equal(devices.list.length, 1);
+  const r = new Phone(gw); await assert.rejects(r.auth(id)); assert.equal(r.inbox[0].reason, 'auth_failed');
+});
+test('fifty reconnects: no replay, no stuck hold', async t => {
+  const { login, helper, gw } = await rig(t), { id } = await login();
+  for (let i = 0; i < 50; i++) { const q = new Phone(gw); await q.auth(id); q.req('dictate', { phase: 'press' }); await q.next(m => m.status === 'dispatched'); q.ws.terminate(); await sleep(8); }
+  await sleep(100); const k = helper.effects().map(e => e.key); assert.equal(k.length, 100); assert(k.every((x, i) => x === (i % 2 ? 'f6' : 'f5')));
+});
+test('HTTPS and WSS work with a certificate the client trusts', async t => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nt9-')); execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-days', '2', '-subj', '/CN=nt9-test', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', d + '/k', '-out', d + '/c'], { stdio: 'ignore' });
+  const cert = fs.readFileSync(d + '/c'), { gw, devices } = await rig(t, { tls: { cert, key: fs.readFileSync(d + '/k') } });
+  const p = new Phone(gw, { ca: cert }), id = await p.pair(gw, devices.newCode()); await p.auth(id); assert.equal((await p.do('ws.back')).status, 'confirmed');
+  await assert.rejects(new Phone(gw).type('challenge'), /self.signed|certificate/i);
+});

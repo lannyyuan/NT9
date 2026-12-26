@@ -1,0 +1,156 @@
+// The action whitelist and its host-side state. Nothing here accepts text or paths from the phone.
+import * as tm from './tmux.mjs';
+
+const DEL = ['char', 'word', 'sentence', 'line', 'all'];
+export const ACTIONS = new Set(['agent.select', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.move', 'pad.tap', 'pad.copy', 'pad.paste', 'dictate']);
+const PHASES = ['press', 'release', 'release_held', 'cancel'];
+const isSlot = n => Number.isInteger(n) && n >= 1 && n <= 9;
+const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
+
+/** Exact shape check for one request. */
+export function wellFormed(m) {
+  if (!ACTIONS.has(m.action)) return false;
+  const extra = Object.keys(m).filter(k => !['v', 'type', 'id', 'action', 't'].includes(k)).sort().join();
+  if (['agent.select', 'magic.trigger', 'ws.goto'].includes(m.action)) return extra === 'slot' && isSlot(m.slot);
+  if (m.action === 'pad.move') return extra === 'dx,dy' && isDelta(m.dx) && isDelta(m.dy);
+  if (m.action === 'dictate') return extra === 'phase' && PHASES.includes(m.phase);
+  return extra === '';
+}
+const no = (reason, detail) => ({ status: 'rejected', reason, detail });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+export class Actions {
+  constructor(config, helper, tmuxApi = tm) {
+    this.config = config; this.helper = helper; this.tmux = tmuxApi;
+    this.talk = { on: false, momentary: false };
+  }
+
+  /** What the phone may show as available right now. Contains names from the host config only. */
+  async state() {
+    const c = this.config, h = this.helper;
+    const caps = (await h.call('caps')).detail;
+    const apps = c.agents.filter(a => a.kind !== 'tmux');
+    const items = (await h.call('resolve', { items: [...apps.map(a => [a.bundleId]), ...c.apps.map(a => a.bundleIds)] })).detail?.items ?? [];
+    const down = !caps, agents = [];
+    for (const a of c.agents) {
+      let target = '', reason = down ? 'helper_down' : null;
+      if (a.kind === 'tmux') { const r = await this.tmux.checkPane(a); target = r.pane?.name ?? a.target; reason ??= r.reason ?? null; }
+      else {
+        const app = items[apps.indexOf(a)];
+        target = a.kind === 'window' ? a.window : app?.name ?? '';
+        if (!down) reason = !app ? 'not_installed' : !app.running && !a.launch ? 'not_running' : null;
+      }
+      agents.push({ slot: a.slot, name: a.name, icon: a.icon ?? 'agent', target, enabled: !reason, reason });
+    }
+    const magic = [
+      ...c.apps.map((a, i) => { const r = down ? 'helper_down' : items[apps.length + i] ? null : 'not_installed'; return { slot: a.slot, kind: 'app', label: a.label, icon: a.icon, enabled: !r, reason: r }; }),
+      ...c.phrases.map(p => ({ slot: p.slot, kind: 'phrase', label: p.label, icon: p.icon, text: p.text, enabled: !down, reason: down ? 'helper_down' : null })),
+      { slot: 9, kind: 'lock', label: { zh: '锁屏', en: 'Lock' }, icon: 'lock', enabled: !down, reason: down ? 'helper_down' : null },
+    ];
+    const w = caps?.workspace;
+    return {
+      agents, magic, workspace: w ? { count: w.count || null, current: w.current, direct: w.direct, step: w.step } : null,
+      dictate: { mode: c.dictate.mode, on: c.dictate.mode === 'startstop' ? this.talk.on : null, reason: c.dictate.mode ? null : 'dictate_unset' },
+      autoSubmit: c.autoSubmit, locked: caps?.locked ?? false,
+    };
+  }
+
+  run(m, stage) {
+    const h = this.helper, c = this.config, [group, verb] = m.action.split('.');
+    if (m.action === 'agent.select') return this.agent(c.agents.find(a => a.slot === m.slot), stage);
+    if (m.action === 'magic.trigger') return this.magic(m.slot, stage);
+    if (m.action === 'lock') return h.call('lock', {}, stage);
+    if (m.action === 'dictate') return this.dictate(m.phase, stage);
+    if (group === 'ws') return verb === 'goto' ? h.call('goto', { n: m.slot }, stage) : verb === 'back' ? h.call('back', {}, stage) : h.call('step', { dir: verb === 'left' ? -1 : 1 }, stage);
+    if (group === 'del') return h.call('del', { unit: verb, terminals: c.terminals }, stage);
+    if (verb === 'move') return h.call('move', { dx: m.dx, dy: m.dy }, stage);
+    return h.call(verb, {}, stage);
+  }
+
+  async agent(a, stage) {
+    if (!a) return no('unbound');
+    if (a.kind !== 'tmux') return this.helper.call('app', { bundleIds: [a.bundleId], launch: a.launch === true, ...(a.kind === 'window' ? { window: a.window } : {}) }, stage);
+    const r = await this.tmux.checkPane(a);
+    if (r.reason) return no(r.reason);
+    // The terminal must already be open, and its check runs before any pane is switched.
+    const front = await this.helper.call('app', { bundleIds: [a.terminal], launch: false }, stage);
+    if (front.status !== 'confirmed') return front;
+    await this.tmux.tmux(['select-window', '-t', r.pane.id], a.socket);
+    await this.tmux.tmux(['select-pane', '-t', r.pane.id], a.socket);
+    const now = await this.tmux.checkPane(a);
+    return now.pane?.active ? { status: 'confirmed' } : { status: 'timeout', reason: now.reason ?? 'no_confirm' };
+  }
+
+  async magic(slot, stage) {
+    const c = this.config;
+    if (slot === 9) return this.helper.call('lock', {}, stage);
+    const app = c.apps.find(a => a.slot === slot);
+    if (app) return this.helper.call('app', { bundleIds: app.bundleIds, launch: true }, stage);
+    const p = c.phrases.find(x => x.slot === slot);
+    if (!p) return no('unbound');
+    const r = await this.phrase(p.text, stage);
+    return r.status === 'rejected' ? { ...r, detail: { preview: p.text } } : r;
+  }
+
+  async phrase(text, stage) {
+    const c = this.config, front = (await this.helper.call('front')).detail?.bundleId;
+    if (front && c.terminals.includes(front)) return this.phraseTmux(text, front, stage);
+    const submit = c.phraseApps.find(a => a.bundleId === front)?.submit;
+    return this.helper.call('phrase', { text, allowed: c.phraseApps.map(a => a.bundleId), terminals: c.terminals, ...(c.autoSubmit && submit ? { submit } : {}) }, stage);
+  }
+
+  /** Types into one verified pane by its id, so the text cannot land in another window or a shell. */
+  async phraseTmux(text, front, stage) {
+    const t = this.tmux, hits = [];
+    for (const a of this.config.agents.filter(x => x.kind === 'tmux' && x.phrase === 'claude-code' && x.terminal === front)) {
+      const r = await t.checkPane(a);
+      if (r.pane?.active && !r.pane.inMode) hits.push({ a, id: r.pane.id });
+    }
+    if (hits.length !== 1) return no('terminal');
+    const { a, id } = hits[0];
+    const idle = async want => t.readPrompt(await t.screenOf(id, a.socket)) === want;
+    const same = async () => { const r = await t.checkPane(a); return r.pane?.id === id && r.pane.active && !r.pane.inMode && (await this.helper.call('front')).detail?.bundleId === front; };
+    const box = t.readPrompt(await t.screenOf(id, a.socket));
+    if (box === null) return no('prompt_unclear');
+    if (box !== '') return no('has_draft');
+    const guard = await this.helper.call('guard');
+    if (guard.status !== 'ok') return guard;
+    if (!await same()) return no('target_changed');
+    await t.tmux(['send-keys', '-t', id, '-l', '--', text], a.socket);
+    stage?.({ status: 'dispatched' });
+    let there = false;
+    for (let i = 0; i < 12 && !(there = await idle(text)); i++) await sleep(50);
+    if (!there || !await same()) return { status: 'timeout', reason: 'insert_unverified' };
+    if (!this.config.autoSubmit) return { status: 'confirmed', detail: { submitted: false } };
+    await t.tmux(['send-keys', '-t', id, 'Enter'], a.socket);
+    for (let i = 0; i < 20; i++) { if (!await idle(text)) return { status: 'confirmed', detail: { submitted: true } }; await sleep(50); }
+    return { status: 'timeout', reason: 'submit_unverified' };
+  }
+
+  /**
+   * Dictation follows the host's record of what was sent.
+   * toggle: one shortcut flips an unknown state, so one press sends it once and a hold cannot be honoured.
+   * startstop: separate shortcuts. hold: the shortcut is held only while the key is down.
+   */
+  async dictate(phase, stage) {
+    const { mode, hotkey, stopHotkey } = this.config.dictate, h = this.helper, k = this.talk;
+    if (!mode) return no('dictate_unset', { phase });
+    const out = (r, sent, note) => ({ ...r, detail: { phase, ...(r.status === 'dispatched' || r.status === 'confirmed' ? { sent, note } : {}) } });
+    const idle = { status: 'dispatched', detail: { phase } };
+    const stop = async note => { k.on = k.momentary = false; return out(await h.call('hotkey', mode === 'hold' ? { key: hotkey, phase: 'up' } : { key: stopHotkey }, stage), 'stop', note); };
+    if (phase === 'press') {
+      if (mode === 'toggle') return out(await h.call('hotkey', { key: hotkey }, stage), 'toggle');
+      if (k.on) return stop();
+      const r = await h.call('hotkey', { key: hotkey, ...(mode === 'hold' ? { phase: 'down' } : {}) }, stage);
+      if (r.status === 'dispatched') k.on = k.momentary = true;
+      return out(r, 'start');
+    }
+    if (mode === 'toggle') return phase === 'release_held' ? { ...idle, detail: { phase, note: 'hold_unavailable' } } : idle;
+    if (!k.momentary) return idle;
+    if (mode === 'hold') return stop(phase === 'release' ? 'latch_unavailable' : undefined);
+    if (phase === 'release') { k.momentary = false; return idle; }
+    return stop();
+  }
+  /** Link lost, device revoked or service stopping: end a talk that depends on a finger being down. */
+  linkLost() { return this.talk.momentary ? this.dictate('cancel') : Promise.resolve(); }
+}
