@@ -18,7 +18,7 @@ test('start, pair, act, reload config, revoke, restart, stop', async t => {
   await boot(); const port = +/127\.0\.0\.1:(\d+)/.exec(out)[1], code = /#p=([A-Z2-9]{8})/.exec(out)[1]; assert.match(out, /█/, 'QR is drawn');
   const gw = { origins: [`http://localhost:${port}`], confirm: () => nt9('confirm') };
   const a = new Phone(gw), id = await a.pair(gw, code), ready = await a.auth(id); assert.equal(ready.state.magic.length, 9); assert(ready.state.workspace.count >= 1);
-  assert.equal((await a.do('lock')).reason, 'dry_run'); assert.equal((await a.do('agent.select', { slot: 9 })).reason, 'unbound');
+  assert.equal((await a.do('lock')).reason, 'dry_run'); assert.equal((await a.do('agent.select', { slot: 9 })).reason, 'session_unset'); assert.match((await a.do('agent.select', { slot: 4 })).reason, /^(dry_run|cwd_missing|cli_missing|no_tmux)$/);
   const ms = []; for (let i = 0; i < 100; i++) { const s = performance.now(); await a.do('pad.tap'); ms.push(performance.now() - s); await sleep(85); }
   ms.sort((x, y) => x - y); console.log(`loopback, dry-run round trip through the real helper, n=100: P50 ${ms[49].toFixed(1)} ms, P95 ${ms[94].toFixed(1)} ms. Not a LAN or phone figure.`);
   const f = nt9('config').trim(), c = JSON.parse(fs.readFileSync(DEFAULT_CONFIG)); c.phrases[0].text = '好的'; fs.writeFileSync(f, JSON.stringify(c)); assert.equal((await a.next(m => m.type === 'state' && m.state.magic[4].text === '好的')).state.magic[4].text, '好的');

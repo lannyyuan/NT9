@@ -16,6 +16,8 @@ export function ensureStateDir(dir = stateDir()) {
 
 const str = (v, max = 80) => typeof v === 'string' && v.length > 0 && v.length <= max;
 const strs = v => Array.isArray(v) && v.every(x => str(x, 200));
+const SESSION = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const TERMINALS = ['com.apple.Terminal', 'com.googlecode.iterm2'];
 const DICTATE = [null, 'toggle', 'startstop', 'hold'];
 
 /** Returns a list of problems in plain words; empty means valid. */
@@ -38,7 +40,16 @@ export function validate(c) {
   };
   for (const a of slots(c.agents, 1, 9, 'agents')) {
     need(str(a.name), `agents ${a.slot} 缺少 name`);
-    need(['app', 'window', 'tmux'].includes(a.kind), `agents ${a.slot} 的 kind 必须是 app、window 或 tmux`);
+    need(['app', 'window', 'tmux', 'cli'].includes(a.kind), `agents ${a.slot} 的 kind 必须是 cli、app、window 或 tmux`);
+    if (a.kind === 'cli') {
+      need(['claude', 'codex', 'pi'].includes(a.cli), `agents ${a.slot} 的 cli 必须是 claude、codex 或 pi`);
+      need(['activate', 'launch', 'resume'].includes(a.do), `agents ${a.slot} 的 do 必须是 activate、launch 或 resume`);
+      need(a.do !== 'launch' || (str(a.cwd, 300) && /^(~$|~\/|\/)/.test(a.cwd)), `agents ${a.slot} 的 cwd 必须是绝对路径或以 ~/ 开头`);
+      need(a.session == null || SESSION.test(a.session), `agents ${a.slot} 的 session 必须是完整的会话 UUID（小写）`);
+      need(Object.keys(a).every(k => ['slot', 'name', 'icon', 'kind', 'cli', 'do', 'cwd', 'session'].includes(k)), `agents ${a.slot} 含有不支持的字段，启动参数不可自定义`);
+      need(TERMINALS.includes(c.cliTerminal), `cliTerminal 必须是 ${TERMINALS.join(' 或 ')}`);
+      continue;
+    }
     if (a.kind === 'tmux') need(str(a.target) && !a.target.startsWith('-') && strs(a.command) && a.command.length && str(a.terminal), `agents ${a.slot} 需要 target、command 数组、terminal`);
     else need(str(a.bundleId), `agents ${a.slot} 缺少 bundleId`);
     if (a.kind === 'window') need(str(a.window), `agents ${a.slot} 缺少 window`);

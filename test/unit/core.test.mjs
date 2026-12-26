@@ -7,12 +7,13 @@ import path from 'node:path';
 import { DEFAULT_CONFIG, validate, loadConfig } from '../../server/config.mjs';
 import { Devices, PAIR_TTL, authMessage } from '../../server/devices.mjs';
 import { Actions, wellFormed } from '../../server/actions.mjs';
+import { cleanEnv } from '../../server/cli.mjs';
 import { readPrompt } from '../../server/tmux.mjs';
-import { FakeHelper } from '../fake-helper.mjs';
+import { FakeHelper, APPS } from '../fake-helper.mjs';
 
 const base = () => JSON.parse(fs.readFileSync(DEFAULT_CONFIG, 'utf8'));
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nt9-'));
-const setup = (edit = () => {}) => { const c = base(); edit(c); const h = new FakeHelper(); return { a: new Actions(c, h), h, c }; };
+const setup = (edit = () => {}) => { const c = base(); c.agents = structuredClone(APPS); edit(c); const h = new FakeHelper(); return { a: new Actions(c, h), h, c }; };
 
 test('default config is valid; mistakes are named', () => {
   assert.deepEqual(validate(base()), []);
@@ -43,6 +44,21 @@ test('device signature is bound to origin, nonce and device; only the public key
   assert.deepEqual(new Devices(dir).revoke('all'), [dev.id]); assert(!new Devices(dir).verify(dev.id, sig, 'http://a', 'n'));
 });
 
+test('command-line assistants: fixed programs and arguments only', () => {
+  const ok = base(); assert.deepEqual(validate(ok), []);
+  assert.deepEqual(ok.agents.map(a => `${a.cli} ${a.do}`), ['activate', 'launch', 'resume'].flatMap(d => ['claude', 'codex', 'pi'].map(c => `${c} ${d}`)));
+  assert(!JSON.stringify(ok).includes('com.openai.codex'), 'Codex no longer means the ChatGPT app');
+  for (const bad of [{ cli: 'bash' }, { do: 'exec' }, { args: ['--dangerously-skip-permissions'] }, { bin: '/bin/sh' }, { env: {} }, { session: '--last' }, { session: 'ABC' }, { do: 'launch', cwd: 'relative' }, { do: 'launch', cwd: undefined }]) {
+    const c = base(); Object.assign(c.agents[0], bad); assert(validate(c).length, JSON.stringify(bad));
+  }
+  const c = base(); c.cliTerminal = 'com.evil.app'; assert(validate(c).length);
+  assert(!wellFormed({ v: 1, type: 'req', id: 'a.1', t: 0, action: 'agent.select', slot: 1, session: 'x' }), 'the phone cannot name a session');
+});
+test('an assistant does not inherit the marks of the one that started NT9', () => {
+  const e = cleanEnv({ PATH: '/bin', CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'x', CLAUDE_PID: '1', CLAUDE_CONFIG_DIR: '/c', CODEX_HOME: '/h', CODEX_THREAD_ID: 't', TMUX: 'x', NT9_HOME: 'y', ANTHROPIC_API_KEY: 'k' });
+  assert.deepEqual(e, { PATH: '/bin', CLAUDE_CONFIG_DIR: '/c', CODEX_HOME: '/h', ANTHROPIC_API_KEY: 'k' });
+  assert.equal(cleanEnv({ CLAUDE_CODE_USE_BEDROCK: '1' }).CLAUDE_CODE_USE_BEDROCK, '1', 'the owner\'s own settings stay');
+});
 test('unbound slots and missing setup have no side effect', async () => {
   const { a, h } = setup();
   assert.equal((await a.run({ action: 'agent.select', slot: 9 })).reason, 'unbound');

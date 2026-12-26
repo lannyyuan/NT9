@@ -10,6 +10,7 @@ import { DEFAULT_CONFIG, ensureStateDir, loadConfig, userConfigPath } from '../s
 import { Devices, PAIR_TTL } from '../server/devices.mjs';
 import { Helper, buildHelper } from '../server/helper.mjs';
 import { Actions } from '../server/actions.mjs';
+import { Cli, CLIS } from '../server/cli.mjs';
 import { startBLE } from '../server/ble.mjs';
 import { Gateway } from '../server/gateway.mjs';
 import { Metrics, report } from '../server/metrics.mjs';
@@ -24,6 +25,7 @@ const HELP = `用法：node bin/nt9.mjs <命令>
   config            生成并显示可编辑的配置文件，保存后自动生效
   doctor            检查权限、桌面、应用与配置
   cert <私网 IP>    生成局域网 HTTPS 证书。不会安装证书，也不改系统信任
+  sessions          列出 NT9 启动的命令行助手：进程、pane、完整会话编号、目录
   report            试用统计
 演练：--dry-run 会完成全部检查，但 Mac 不执行任何动作。`;
 
@@ -151,7 +153,7 @@ async function doctor() {
   say(`桌面：${w.count || '读不到数量'}，当前 ${w.current ?? '无法确认'}，可直达 ${on.join(' ') || '无'}，左右切换${w.step ? '可用' : '不可用'}`);
   if (w.count > on.length) say('  其余桌面需在 系统设置 > 键盘 > 键盘快捷键 > 调度中心 中启用“切换到桌面 N”');
   const st = await new Actions(config, helper).state();
-  for (const a of st.agents) say(`Agent ${a.slot}：${a.name} → ${a.target}，${a.enabled ? '可用' : a.reason}`);
+  for (const a of st.agents) say(`Agent ${a.slot}：${a.name}${a.do ? { activate: ' 切换', launch: ' 新开', resume: ' 恢复' }[a.do] : '（桌面应用或窗口）'} → ${a.target || '无'}，${a.enabled ? '可用' : a.reason}`);
   for (const m of st.magic) if (m.kind === 'app') say(`Magic ${m.slot}：${m.label.zh}，${m.enabled ? '可用' : m.reason}`);
   const targets = [...config.phraseApps.map(a => a.bundleId), ...config.agents.filter(a => a.phrase).map(a => a.target)];
   say(`短语授权目标：${targets.join('、') || '无，短语只显示预览'}`);
@@ -166,6 +168,7 @@ const commands = {
   start, cert, doctor,
   help: () => say(HELP),
   report: () => say(report(dir)),
+  sessions: async () => { const l = await new Cli({ dir }).list(); say(l.length ? l.map(x => `${CLIS[x.cli].title}  pid ${x.pid}  pane ${x.pane}  ${x.session ?? '（空白会话，尚未保存）'}  ${x.cwd}`).join('\n') : '没有由 NT9 启动的命令行助手。'); },
   config: () => { const f = userConfigPath(dir); if (!fs.existsSync(f)) fs.copyFileSync(DEFAULT_CONFIG, f, fs.constants.COPYFILE_EXCL); say(f); },
   status: () => remote({ cmd: 'status' }, s => say(JSON.stringify(s, null, 2))),
   pair: () => remote({ cmd: 'pair' }, r => say(`${r.link}\n二维码显示在服务终端。`)),

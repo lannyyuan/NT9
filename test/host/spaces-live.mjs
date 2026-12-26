@@ -1,7 +1,7 @@
 // Supervised: really switches desktops through a private loopback service, then returns.
 // Usage: node test/host/spaces-live.mjs [other desktop, default 2]. Refuses unless the console has been idle.
 import assert from 'node:assert/strict';
-import { Probe, busy, loadConfig, service, sleep, tempHome, touched, BUILD } from './live.mjs';
+import { Probe, busy, rememberKeys, loadConfig, service, sleep, tempHome, touched, BUILD } from './live.mjs';
 import { Helper, buildHelper } from '../../server/helper.mjs';
 
 const home = tempHome(), other = Number(process.argv[2] ?? 2), probe = new Probe(home);
@@ -49,6 +49,7 @@ try {
   let end = await probe.read();
   if (end.current[0] !== start.current[0] && !stopped) { await outside.call('goto', { n: from }); await sleep(700); end = await probe.read(); }
   console.log(`end: desktop ${start.spaces.indexOf(end.current[0]) + 1}, front ${end.front}, top window ${end.windows[0]?.id === start.windows[0]?.id ? 'unchanged' : 'changed'}, front ${end.front === start.front ? 'unchanged' : 'changed'}, mouse ${touched(start, end, 1e9) ? 'used' : 'untouched'}, keys seen ${end.count.key - start.count.key} (sent at most ${keys})`);
+  if (!touched(start, end, keys)) rememberKeys(end);
   await s.close(); outside.stop(); probe.stop();
 }
 console.log(`${ok} steps ok, ${failed ? 1 : 0} failed`); process.exit(failed ? 1 : 0);

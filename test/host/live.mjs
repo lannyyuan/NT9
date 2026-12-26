@@ -14,6 +14,12 @@ import { Phone } from '../client.mjs';
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 export const tempHome = () => fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'nt9-live-'));
 
+/** Closes Terminal windows this test opened, by exact window number. */
+export function closeWindows(home, ids) {
+  const bin = path.join(BUILD(home), 'close');
+  if (!fs.existsSync(bin)) execFileSync('/usr/bin/swiftc', ['-swift-version', '5', '-module-cache-path', path.join(BUILD(home), 'mc'), path.join(ROOT, 'native', 'nt9-close-windows.swift'), '-o', bin]);
+  return execFileSync(bin, ids.map(String), { encoding: 'utf8' }).trim();
+}
 /** Compiled programs may be reused between runs: set NT9_BUILD to a scratch folder. */
 export const BUILD = home => process.env.NT9_BUILD || home;
 
@@ -27,9 +33,14 @@ export class Probe {
   read() { return new Promise(r => { this.q.push(r); this.p.stdin.write('\n'); }); }
   stop() { this.p.stdin.end(); }
 }
+const OWN = path.join(os.tmpdir(), 'nt9-live-own-keys');
+/** Call at the end of a run in which nobody else touched the console. */
+export const rememberKeys = s => fs.writeFileSync(OWN, String(s.count.key));
 /** Reasons not to touch the console now; empty means it is idle. */
-export function busy(s, minIdle = 120) {
-  const least = Math.min(...Object.values(s.idle));
+export function busy(s, minIdle = 300) {
+  // Keys sent by the previous live run are not the person: ignore them while the total has not moved since.
+  const idle = { ...s.idle }; try { if (fs.readFileSync(OWN, 'utf8') === String(s.count.key)) delete idle.key; } catch { }
+  const least = Math.min(...Object.values(idle));
   return [s.locked && 'locked', !s.onConsole && 'not on console', s.displayAsleep && 'display asleep', s.secureInput && 'password entry', !s.normalSpace && 'full-screen space', least < minIdle && `input ${Math.round(least)} s ago`].filter(Boolean);
 }
 /** The person did something since `a`. Keys may rise by the presses the test itself sent. */
@@ -42,6 +53,7 @@ export async function service(home, config, extra = {}) {
   const gw = new Gateway({ config, devices, actions });
   await gw.listen(0); helper.on('event', () => gw.refresh());
   const phone = new Phone(gw), ready = await phone.auth(await phone.pair(gw, devices.newCode()));
-  return { helper, devices, actions, gw, phone, ready, async close() { await gw.close(); helper.stop(); } };
+  const beat = setInterval(() => phone.send({ type: 'ping', t: Date.now() }), 5000); // as the page does
+  return { helper, devices, actions, gw, phone, ready, async close() { clearInterval(beat); await gw.close(); helper.stop(); } };
 }
 export { loadConfig };

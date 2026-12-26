@@ -147,6 +147,18 @@ const REASONS={
  tmux_missing:['tmux 目标不存在','The tmux pane is gone'],
  tmux_changed:['tmux pane 里不是指定的助手','The tmux pane is running something else'],
  tmux_detached:['tmux 会话没有打开的终端','No terminal is attached to that tmux session'],
+ cli_missing:['Mac 上没有安装这个命令行助手','This command-line assistant is not installed on the Mac'],
+ cli_none:['没有由 NT9 启动的会话。先用“新开”','Nothing started by NT9 is running. Use New first'],
+ cli_exited:['助手启动后立即退出。请在 Mac 终端里手动运行查看原因','The assistant quit at once. Run it in a terminal on the Mac to see why'],
+ cwd_missing:['工作目录不存在','The working folder does not exist'],
+ session_unset:['还没有指定要恢复的会话','No session chosen to resume'],
+ session_missing:['找不到这个会话的记录','No saved session with that ID'],
+ session_busy:['这个会话正在别处运行，未重复启动','That session is open elsewhere. No second copy was started'],
+ session_unsure:['同一目录有其他 Pi 在运行，无法确认会话是否已打开，未启动','Another Pi runs in the same folder and may have this session open. Not started'],
+ session_unverified:['已打开，但会话编号未能确认。请看 Mac','Opened, but the session ID was not confirmed. Check the Mac'],
+ terminal_missing:['Mac 上没有配置的终端应用','The chosen terminal app is not installed'],
+ terminal_failed:['终端窗口没有打开','The terminal window did not open'],
+ no_tmux:['Mac 上没有 tmux','tmux is not installed on the Mac'],
  no_accessibility:['Mac 未授权辅助功能。在系统设置里允许启动 NT9 的终端','Allow the terminal running NT9 in Accessibility settings'],
  no_post_access:['Mac 未授权发送按键。在系统设置的辅助功能里允许','Allow sending keys in Accessibility settings'],
  screen_locked:['Mac 已锁屏','The Mac is locked'],
@@ -209,9 +221,13 @@ function render(){
  if(mode==='del')$('#timer').style.animationDuration=T.quickDeleteMs+'ms';
 }
 const nine=f=>'<div class="grid">'+Array.from({length:9},(_,i)=>f(i+1)).join('')+'</div>';
+const verb=d=>({activate:t('切换','Switch to'),launch:t('新开','New'),resume:t('恢复','Resume')})[d];
+const short={cli_none:['无运行中','None running'],session_unset:['未指定会话','No session set'],cli_missing:['未安装','Not installed']};
+// A disabled cell keeps its verb, so the same assistant in three rows stays distinguishable.
+const agentNote=a=>!a.do?(a.enabled?a.target:why(a.reason)):verb(a.do)+' · '+(a.enabled?a.target+(a.session?' '+a.session:''):short[a.reason]?t(...short[a.reason]):why(a.reason));
 const glyph=k=>k==='pi'?'<b class="glyph">π</b>':ico(k);
 function agentView(){return nine(n=>{const a=S?.agents.find(x=>x.slot===n);
- return a?cell('data-act="agent.select" data-slot="'+n+'"',a.enabled?'':'off',glyph(a.icon)+'<span>'+esc(a.name)+'</span><small>'+esc(a.enabled?a.target:why(a.reason))+'</small>',n+' '+a.name)
+ return a?cell('data-act="agent.select" data-slot="'+n+'"',a.enabled?'':'off',glyph(a.icon)+'<span>'+esc(a.name)+'</span><small>'+esc(agentNote(a))+'</small>',n+' '+a.name+(a.do?' '+verb(a.do):''))
  :cell('data-act="agent.select" data-slot="'+n+'" data-no="unbound"','off','<b class="glyph">'+n+'</b><small>'+t('未配置','Not set')+'</small>',n+' '+t('未配置','Not set'))})}
 function magicView(){return nine(n=>{const m=S?.magic.find(x=>x.slot===n)||{kind:n===9?'lock':n>4?'phrase':'app',icon:n===9?'lock':'plus',label:{zh:n===9?'锁屏':'未配置',en:n===9?'Lock':'Not set'},enabled:n===9};
  const l=m.label[lang]||m.label.zh;
@@ -237,7 +253,7 @@ function send(action,extra,el){
  ws.send(JSON.stringify({v:1,type:'req',id,action,t:Date.now(),...extra}));
  if(action==='pad.move')return true;
  const p={action,slot:extra?.slot,t0:performance.now(),sel:el?.dataset?.act?'[data-act="'+el.dataset.act+'"]'+(el.dataset.slot?'[data-slot="'+el.dataset.slot+'"]':''):null};
- p.timer=setTimeout(()=>{pending.delete(id);mark(p,'fail');toast(why('no_confirm'),true)},5000);
+ p.timer=setTimeout(()=>{pending.delete(id);mark(p,'fail');toast(why('no_confirm'),true)},action==='agent.select'?40000:5000);
  pending.set(id,p);mark(p,'wait');return true;
 }
 function mark(p,cls){if(!p.sel)return;const el=panel.querySelector('.cell'+p.sel);if(!el)return;el.classList.remove('wait','sent','done','fail');el.classList.add(cls);if(cls!=='wait')setTimeout(()=>el.classList.remove(cls),1500)}
@@ -251,6 +267,7 @@ function onAck(m){
  if(p.action.startsWith('dictate'))return onDictate(m);
  if(m.status==='rejected'||m.status==='timeout'){mark(p,'fail');toast(why(m.reason)+(m.detail?.preview?' · '+m.detail.preview:''),true);return}
  mark(p,m.status==='confirmed'?'done':'sent');
+ if(m.detail?.did){toast({activated:t('已切到前台','In front now'),launched:t('已新开','Started'),resumed:t('已恢复','Resumed')}[m.detail.did]+(m.detail.session?' · '+m.detail.session:''));return}
  if(p.action!=='del.char')toast(m.status==='confirmed'?t('Mac 已确认','Confirmed by the Mac'):t('已发出','Sent'));
 }
 function onDictate(m){

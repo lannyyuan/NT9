@@ -344,6 +344,37 @@ func findWindow(_ pid: pid_t, _ part: String) -> AXUIElement? {
     let hits = (attr(a, kAXWindowsAttribute) as? [AXUIElement] ?? []).filter { (attr($0, kAXTitleAttribute) as? String)?.localizedCaseInsensitiveContains(part) ?? false }
     return hits.count == 1 ? hits[0] : nil
 }
+/// Raises the one window whose title contains `part` and proves it is the focused window of the front app.
+/// Windows on other desktops are absent from the accessibility list, but the app's own Window menu can reach them.
+func showWindow(_ id: Int, _ bundle: String, _ part: String) {
+    if locked { return done(id, "rejected", "screen_locked") }
+    if !AXIsProcessTrusted() { return done(id, "rejected", "no_accessibility") }
+    if dryRun { return done(id, "rejected", "dry_run") }
+    guard let run = running(bundle) else { return done(id, "rejected", "window_missing") }
+    let app = AXUIElementCreateApplication(run.processIdentifier)
+    AXUIElementSetMessagingTimeout(app, 0.6)
+    let isShown = { () -> Bool in
+        guard frontPid == run.processIdentifier, let w = attr(app, kAXFocusedWindowAttribute), CFGetTypeID(w) == AXUIElementGetTypeID() else { return false }
+        return (attr(w as! AXUIElement, kAXTitleAttribute) as? String)?.contains(part) ?? false
+    }
+    let kids = { (e: AXUIElement) -> [AXUIElement] in attr(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+    func menuItem() -> AXUIElement? {
+        guard let bar = attr(app, kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID() else { return nil }
+        let hits = kids(bar as! AXUIElement).dropFirst().flatMap { kids($0).flatMap(kids) }.filter { (attr($0, kAXTitleAttribute) as? String)?.contains(part) ?? false }
+        return hits.count == 1 ? hits[0] : nil
+    }
+    var win: AXUIElement?, item: AXUIElement?
+    wait(2500, every: 100, { win = findWindow(run.processIdentifier, part); if win == nil { item = menuItem() }; return win != nil || item != nil }) { found in
+        guard found else { return done(id, "rejected", "window_missing") }
+        if let win {
+            AXUIElementSetAttributeValue(win, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+            AXUIElementPerformAction(win, kAXRaiseAction as CFString); AXUIElementSetAttributeValue(win, kAXMainAttribute as CFString, kCFBooleanTrue)
+        } else if let item { AXUIElementPerformAction(item, kAXPressAction as CFString) }
+        AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        dispatched(id)
+        wait(2500, every: 40, isShown) { done(id, $0 ? "confirmed" : "timeout", $0 ? nil : "no_confirm") }
+    }
+}
 func openApp(_ id: Int, _ bundles: [String], launch: Bool, window: String?) {
     if locked { return done(id, "rejected", "screen_locked") }
     guard let (b, url) = resolve(bundles) else { return done(id, "rejected", "not_installed") }
@@ -426,6 +457,18 @@ func handle(_ m: Obj) {
     case "guard": // may anything be typed at all right now?
         let r = refuse() ?? (dryRun ? "dry_run" : nil)
         done(id, r == nil ? "ok" : "rejected", r)
+    case "gate": // may a window be opened and checked at all right now?
+        let r = locked ? "screen_locked" : !AXIsProcessTrusted() ? "no_accessibility" : resolve(m["bundleIds"] as? [String] ?? []) == nil ? "terminal_missing" : dryRun ? "dry_run" : nil
+        done(id, r == nil ? "ok" : "rejected", r)
+    case "openIn":
+        if locked { return done(id, "rejected", "screen_locked") }
+        if dryRun { return done(id, "rejected", "dry_run") }
+        guard let file = m["file"] as? String, let (_, app) = resolve([m["bundleId"] as? String ?? ""]) else { return done(id, "rejected", "terminal_missing") }
+        let c = NSWorkspace.OpenConfiguration(); c.activates = true; c.addsToRecentItems = false
+        NSWorkspace.shared.open([URL(fileURLWithPath: file)], withApplicationAt: app, configuration: c) { _, err in
+            DispatchQueue.main.async { done(id, err == nil ? "ok" : "rejected", err == nil ? nil : "terminal_failed") }
+        }
+    case "window": showWindow(id, m["bundleId"] as? String ?? "", m["window"] as? String ?? "")
     case "front": done(id, "ok", nil, ["bundleId": frontBundle ?? ""])
     case "app": openApp(id, m["bundleIds"] as? [String] ?? [], launch: m["launch"] as? Bool ?? false, window: m["window"] as? String)
     case "goto":

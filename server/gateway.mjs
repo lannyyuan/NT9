@@ -161,7 +161,7 @@ export class Gateway extends EventEmitter {
     if (c.talkTimer) this.talkLease(c);
     if (Array.isArray(m.lat)) for (const x of m.lat.slice(0, 40)) if (Array.isArray(x) && typeof x[0] === 'string' && Number.isFinite(x[1])) this.metrics?.latency(x[0], x[1]);
     this.send(c, { type: 'pong' });
-    this.actions.recheck?.(); // the phone pings every few seconds: catch host changes macOS does not announce
+    this.actions.recheck?.().then(changed => { if (changed) this.refresh(); }); // the phone pings every few seconds: catch host changes macOS does not announce
   }
   /**
    * Delay of this message beyond the fastest recent one. Needs no clock agreement between phone and Mac.
@@ -205,6 +205,7 @@ export class Gateway extends EventEmitter {
       try {
         const r = await this.actions.run(m, () => ack('dispatched'));
         ack(r.status, { final: true, ...(r.reason ? { reason: r.reason } : {}), ...(r.detail ? { detail: r.detail } : {}) });
+        if (m.action === 'agent.select' && r.status !== 'rejected') this.refresh();
         if (c.gone && m.action === 'dictate') await this.actions.linkLost();
       } catch (e) { this.emit('fault', e); refuse('internal'); }
     });

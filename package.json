@@ -12,7 +12,8 @@
     "test": "node --test 'test/unit/*.test.mjs'",
     "test:server": "node --test 'test/server/*.test.mjs'",
     "test:ui": "node --test --test-concurrency=1 'test/ui/*.test.mjs'",
-    "test:host": "node --test 'test/host/*.test.mjs' && node test/host/controlled.mjs"
+    "test:host": "node --test 'test/host/*.test.mjs' && node test/host/controlled.mjs",
+    "test:live": "node test/host/spaces-live.mjs && node test/host/agents-live.mjs && node test/host/page-live.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.64.0"

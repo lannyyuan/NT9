@@ -1,4 +1,5 @@
 # Virtual NT9 R1
+Updated 2026-12-26 18:50 UTC+8
 
 把旧手机变成 Mac 的操作键盘。手机端是一份 HTML，Mac 端是一个本地服务。
 
@@ -64,15 +65,33 @@ node bin/nt9.mjs config   # 生成并显示配置文件路径，保存后自动�
 
 配置有误时继续使用旧配置，并在终端说明问题。
 
-**Agent 槽位**，三种目标：
+**Agent 九格**：默认三列是 Claude Code、Codex CLI、Pi CLI，三行是切换、新开、恢复。
 
 ```json
-{ "slot": 1, "name": "Claude", "icon": "claude", "kind": "app", "bundleId": "com.anthropic.claudefordesktop" }
+{ "slot": 1, "name": "Claude Code", "icon": "claude", "kind": "cli", "cli": "claude", "do": "activate" }
+{ "slot": 4, "name": "Claude Code", "icon": "claude", "kind": "cli", "cli": "claude", "do": "launch", "cwd": "~/work/NT9" }
+{ "slot": 7, "name": "Claude Code", "icon": "claude", "kind": "cli", "cli": "claude", "do": "resume", "session": "完整的会话 UUID" }
+```
+
+- **切换**：把 NT9 启动过的那个会话窗口带到最前。有多个时选最近用过的，写了 `session` 就只认那一个。
+- **新开**：在 `cwd` 目录启动新会话。4 秒内重复点按只开一个。
+- **恢复**：打开指定会话。NT9 已开着就直接切过去；在别处开着就拒绝，不会启动第二份。
+- `cli` 只能是 `claude`、`codex`、`pi`，启动参数固定，不能自定义。
+- 会话编号用 `node bin/nt9.mjs sessions` 查看，或在助手里用 `/status`（Claude Code、Codex）、`/session`（Pi）。空白会话要有内容后才会保存，之后才能恢复。
+- 窗口用“终端”打开。改用 iTerm2：`"cliTerminal": "com.googlecode.iterm2"`（未实测，首次可能弹出确认）。
+- 助手运行在独立的 tmux socket `nt9-agents` 里。停止 NT9 或关掉窗口后助手继续运行，在助手里输入退出命令才会结束。
+- 首次在某个目录启动时，助手可能询问是否信任该目录，请在 Mac 上自己决定。
+
+也可以把任意一格改成桌面应用、指定窗口或现有的 tmux pane：
+
+```json
+{ "slot": 1, "name": "Claude 桌面版", "icon": "claude", "kind": "app", "bundleId": "com.anthropic.claudefordesktop" }
+{ "slot": 2, "name": "ChatGPT", "icon": "agent", "kind": "app", "bundleId": "com.openai.codex" }
 { "slot": 3, "name": "NT9", "icon": "code", "kind": "window", "bundleId": "com.googlecode.iterm2", "window": "窗口标题的一部分" }
 { "slot": 4, "name": "CC", "icon": "claude", "kind": "tmux", "target": "work:1.0", "command": ["claude"], "terminal": "com.googlecode.iterm2" }
 ```
 
-目标没有运行时只提示，不会自动新开。确实要允许启动，给 `app` 加 `"launch": true`。tmux 的 `target` 与 `command` 用这条命令查看：
+`com.openai.codex` 是 ChatGPT 桌面应用，不是 Codex CLI。桌面应用没有运行时只提示，要允许启动就加 `"launch": true`。tmux 的 `target` 与 `command` 用这条命令查看：
 
 ```sh
 tmux list-panes -a -F '#{session_name}:#{window_index}.#{pane_index} #{pane_current_command}'
@@ -101,7 +120,7 @@ tmux list-panes -a -F '#{session_name}:#{window_index}.#{pane_index} #{pane_curr
 
 热键写法：`cmd ctrl alt shift fn` 加一个键，或单独的 `fn`、`rightcmd`、`rightalt`、`f13`。
 
-**桌面**：`doctor` 会列出可直达的桌面。其余桌面在“系统设置 > 键盘 > 键盘快捷键 > 调度中心”启用“切换到桌面 N”。NT9 不修改系统快捷键。
+**桌面**：`doctor` 会列出可直达的桌面，桌面不足的编号显示为灰色。双击往返按桌面本身记录，重排或删除桌面后仍然有效。其余桌面在“系统设置 > 键盘 > 键盘快捷键 > 调度中心”启用“切换到桌面 N”。NT9 不修改系统快捷键。
 
 ## 撤销、更换与回滚
 
@@ -115,7 +134,9 @@ node bin/nt9.mjs report            # 每日次数、错误、延迟
 
 完全移除：停止服务，删除工程里的 `.nt9/` 目录，在手机上删除 NT9 证书，在辅助功能里取消终端授权。没有登录项或后台服务需要清理。
 
-代码回滚到实施前：`git switch main`。各阶段提交见 `git log --oneline`，可用 `git revert <提交>` 单独撤销。
+先结束 NT9 启动的助手：`tmux -L nt9-agents kill-server`（会关闭其中所有会话窗口）。
+
+代码回滚到实施前：`git switch main`；回到 R2：`git switch --detach 0963c9b`。各阶段提交见 `git log --oneline`，可用 `git revert <提交>` 单独撤销。
 
 ## 安全与隐私
 
@@ -131,4 +152,5 @@ npm test               # 单元
 npm run test:server    # 配对、去重、断线，仅回环
 npm install && npm run test:ui     # Chromium 与 WebKit，需要 Playwright 浏览器
 npm run test:host      # 弹出受控测试窗口约十秒，并短暂切到访达
+npm run test:live      # 真实切换桌面，真实启动三个助手。只在空闲 5 分钟后运行，检测到操作即停
 ```

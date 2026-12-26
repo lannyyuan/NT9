@@ -1,5 +1,6 @@
 // The action whitelist and its host-side state. Nothing here accepts text or paths from the phone.
 import * as tm from './tmux.mjs';
+import { Cli } from './cli.mjs';
 
 const DEL = ['char', 'word', 'sentence', 'line', 'all'];
 export const ACTIONS = new Set(['agent.select', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.move', 'pad.tap', 'pad.copy', 'pad.paste', 'dictate']);
@@ -20,8 +21,8 @@ const no = (reason, detail) => ({ status: 'rejected', reason, detail });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export class Actions {
-  constructor(config, helper, tmuxApi = tm) {
-    this.config = config; this.helper = helper; this.tmux = tmuxApi;
+  constructor(config, helper, tmuxApi = tm, cli = {}) {
+    this.config = config; this.helper = helper; this.tmux = tmuxApi; this.cli = new Cli({ helper, ...cli });
     this.talk = { on: false, momentary: false };
   }
 
@@ -29,18 +30,20 @@ export class Actions {
   async state() {
     const c = this.config, h = this.helper;
     const caps = (await h.call('caps')).detail;
-    const apps = c.agents.filter(a => a.kind !== 'tmux');
+    const apps = c.agents.filter(a => a.kind === 'app' || a.kind === 'window'), clis = c.agents.filter(a => a.kind === 'cli');
+    const cliState = clis.length ? await this.cli.state(clis) : [];
     const items = (await h.call('resolve', { items: [...apps.map(a => [a.bundleId]), ...c.apps.map(a => a.bundleIds)] })).detail?.items ?? [];
     const down = !caps, agents = [];
     for (const a of c.agents) {
       let target = '', reason = down ? 'helper_down' : null;
+      if (a.kind === 'cli') { const x = cliState[clis.indexOf(a)]; agents.push({ slot: a.slot, name: a.name, icon: a.icon ?? 'agent', kind: 'cli', ...x, target: x.folder, enabled: !(reason ??= x.reason), reason }); continue; }
       if (a.kind === 'tmux') { const r = await this.tmux.checkPane(a); target = r.pane?.name ?? a.target; reason ??= r.reason ?? null; }
       else {
         const app = items[apps.indexOf(a)];
         target = a.kind === 'window' ? a.window : app?.name ?? '';
         if (!down) reason = !app ? 'not_installed' : !app.running && !a.launch ? 'not_running' : null;
       }
-      agents.push({ slot: a.slot, name: a.name, icon: a.icon ?? 'agent', target, enabled: !reason, reason });
+      agents.push({ slot: a.slot, name: a.name, icon: a.icon ?? 'agent', kind: a.kind, target, enabled: !reason, reason });
     }
     const magic = [
       ...c.apps.map((a, i) => { const r = down ? 'helper_down' : items[apps.length + i] ? null : 'not_installed'; return { slot: a.slot, kind: 'app', label: a.label, icon: a.icon, enabled: !r, reason: r }; }),
@@ -55,7 +58,14 @@ export class Actions {
     };
   }
 
-  recheck() { this.helper.call('recheck'); }
+  /** Notices desktops and assistants that changed without any event. Returns true when the phone should be told. */
+  async recheck() {
+    this.helper.call('recheck');
+    if (!this.config.agents.some(a => a.kind === 'cli') || this.now() - (this.checked ?? 0) < 4000) return false;
+    this.checked = this.now();
+    const s = await this.cli.signature(), changed = this.panes !== undefined && s !== this.panes; this.panes = s; return changed;
+  }
+  now() { return Date.now(); }
 
   run(m, stage) {
     const h = this.helper, c = this.config, [group, verb] = m.action.split('.');
@@ -71,6 +81,7 @@ export class Actions {
 
   async agent(a, stage) {
     if (!a) return no('unbound');
+    if (a.kind === 'cli') return this.cli.run(a, this.config.cliTerminal, stage);
     if (a.kind !== 'tmux') return this.helper.call('app', { bundleIds: [a.bundleId], launch: a.launch === true, ...(a.kind === 'window' ? { window: a.window } : {}) }, stage);
     const r = await this.tmux.checkPane(a);
     if (r.reason) return no(r.reason);

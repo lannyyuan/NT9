@@ -4,9 +4,17 @@
   "autoSubmit": true,
   "timing": { "lockMs": 1000, "longMs": 500, "doubleMs": 250, "quickDeleteMs": 2000 },
   "agents": [
-    { "slot": 1, "name": "Claude", "icon": "claude", "kind": "app", "bundleId": "com.anthropic.claudefordesktop" },
-    { "slot": 2, "name": "Codex", "icon": "code", "kind": "app", "bundleId": "com.openai.codex" }
+    { "slot": 1, "name": "Claude Code", "icon": "claude", "kind": "cli", "cli": "claude", "do": "activate" },
+    { "slot": 2, "name": "Codex CLI", "icon": "code", "kind": "cli", "cli": "codex", "do": "activate" },
+    { "slot": 3, "name": "Pi CLI", "icon": "pi", "kind": "cli", "cli": "pi", "do": "activate" },
+    { "slot": 4, "name": "Claude Code", "icon": "claude", "kind": "cli", "cli": "claude", "do": "launch", "cwd": "~/work" },
+    { "slot": 5, "name": "Codex CLI", "icon": "code", "kind": "cli", "cli": "codex", "do": "launch", "cwd": "~/work" },
+    { "slot": 6, "name": "Pi CLI", "icon": "pi", "kind": "cli", "cli": "pi", "do": "launch", "cwd": "~/work" },
+    { "slot": 7, "name": "Claude Code", "icon": "claude", "kind": "cli", "cli": "claude", "do": "resume", "session": null },
+    { "slot": 8, "name": "Codex CLI", "icon": "code", "kind": "cli", "cli": "codex", "do": "resume", "session": null },
+    { "slot": 9, "name": "Pi CLI", "icon": "pi", "kind": "cli", "cli": "pi", "do": "resume", "session": null }
   ],
+  "cliTerminal": "com.apple.Terminal",
   "apps": [
     { "slot": 1, "label": { "zh": "浏览器", "en": "Browser" }, "icon": "globe", "bundleIds": ["default-browser"] },
     { "slot": 2, "label": { "zh": "访达", "en": "Finder" }, "icon": "folder", "bundleIds": ["com.apple.finder"] },

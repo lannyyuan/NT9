@@ -9,13 +9,13 @@ import { DEFAULT_CONFIG } from '../../server/config.mjs';
 import { Devices } from '../../server/devices.mjs';
 import { Actions } from '../../server/actions.mjs';
 import { Gateway } from '../../server/gateway.mjs';
-import { FakeHelper } from '../fake-helper.mjs';
+import { FakeHelper, APPS } from '../fake-helper.mjs';
 import { Phone, keypair } from '../client.mjs';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function rig(t, { limits, tls, edit } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nt9-')), config = JSON.parse(fs.readFileSync(DEFAULT_CONFIG, 'utf8'));
-  config.dictate = { mode: 'startstop', hotkey: 'f5', stopHotkey: 'f6' }; edit?.(config);
+  config.dictate = { mode: 'startstop', hotkey: 'f5', stopHotkey: 'f6' }; config.agents = structuredClone(APPS); edit?.(config);
   const helper = new FakeHelper(), devices = new Devices(dir), actions = new Actions(config, helper);
   const gw = await new Gateway({ config, devices, actions, limits, tls }).listen(0);
   helper.on('event', () => gw.refresh()); t.after(() => gw.close());
