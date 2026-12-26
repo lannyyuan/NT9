@@ -93,6 +93,16 @@ svg{width:1.6em;height:1.6em;flex:none}
  .cell svg,.cell .glyph{font-size:12px}
  .sheet,.sheet>div{gap:5px}
 }
+@media(max-height:370px),(max-width:370px){
+ .sheet,.sheet>div{gap:4px}
+ .sheet{padding-block:5px}
+ .sheet p{line-height:1.2;font-size:12px}
+ .sheet h1{font-size:16px}
+ .sheet button{padding:0 4px;font-size:13px}
+ #connections{position:absolute;right:max(14px,env(safe-area-inset-right));top:4px;min-height:36px}
+ .sheet>div:has(#connections){position:relative}
+ .sheet>div:has(#connections) h1{min-height:40px;display:flex;align-items:center}
+}
 @media(prefers-reduced-motion:no-preference){#timer{animation:drain linear forwards}}
 @keyframes drain{to{transform:scaleX(0)}}
 </style>
@@ -192,7 +202,7 @@ function render(){
  app.classList.toggle('live',live);
  $('#gear').innerHTML=ico('settings');$('#gear').setAttribute('aria-label',t('设置','Settings'));
  $('#mode').textContent={agent:'Agent',magic:'Magic Key',ws:'Workspace',del:t('快速删除','Quick delete'),pad:t('触控板','Trackpad'),dict:'Dictate'}[mode];
- $('#host').textContent=hostName;$('#link').textContent=live?t('已连接','Connected'):linkText||t('未连接','Offline');
+ $('#host').textContent=hostName;$('#link').textContent=live?mediumLabel()+' · '+t('已连接','Connected'):linkText||t('未连接','Offline');
  const active={agent:0,magic:1,ws:2,del:3,pad:3,dict:4}[mode];
  document.querySelectorAll('.key').forEach((k,i)=>{k.classList.toggle('on',i===active);k.setAttribute('aria-pressed',i===active);k.setAttribute('aria-disabled',!live)});
  panel.innerHTML=({agent:agentView,magic:magicView,ws:wsView,del:delView,pad:padView,dict:dictView})[mode]();
@@ -343,6 +353,96 @@ const te=new TextEncoder(),b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))
 function idb(kind,fn){return new Promise((ok,no)=>{const o=indexedDB.open('nt9',1);o.onupgradeneeded=()=>o.result.createObjectStore('k');o.onerror=()=>no(o.error);o.onsuccess=()=>{const db=o.result,tx=db.transaction('k',kind),r=fn(tx.objectStore('k'));tx.oncomplete=()=>{db.close();ok(r.result)};tx.onerror=tx.onabort=()=>{db.close();no(tx.error)}}})}
 const loadId=()=>idb('readonly',s=>s.get('id')).catch(()=>null),saveId=v=>idb('readwrite',s=>s.put(v,'id')),dropId=()=>idb('readwrite',s=>s.delete('id')).catch(()=>{});
 
+// UI lives at its bootstrap origin. BLE carries only newline-delimited protocol frames.
+const btID=n=>'7a2b110'+n+'-85fe-43a9-bbc4-1e1917499431';
+const localHost=['localhost','127.0.0.1'].includes(location.hostname);
+const network=localHost?'usb':'wifi', wifiURL=localHost?document.querySelector('meta[name=nt9-lan]')?.content:location.origin;
+let medium=network, btDevice=null, offlineUI=false;
+const mediumLabel=()=>medium==='ble'?'BLE':medium==='usb'?'USB-C':'Wi-Fi';
+async function cachePage(){
+ if(!navigator.serviceWorker)return;
+ try{
+  await navigator.serviceWorker.register('/nt9-sw.js');
+  await navigator.serviceWorker.ready;
+  offlineUI=!!(await caches.match('/'));
+ }catch{}
+}
+class BluetoothLink {
+ constructor(device){
+  this.readyState=0;this.device=device;this.queue=Promise.resolve();this.depth=0;
+  this.lost=()=>this.close();
+  device.addEventListener('gattserverdisconnected',this.lost);
+  this.start().catch(()=>this.close());
+ }
+ async start(){
+  const g=await this.device.gatt.connect();
+  if(this.readyState===3){g.disconnect();return}
+  const service=await g.getPrimaryService(btID(0));
+  this.rx=await service.getCharacteristic(btID(1));
+  this.tx=await service.getCharacteristic(btID(2));
+  const decoder=new TextDecoder();let text='';
+  this.receive=e=>{
+   text+=decoder.decode(e.target.value,{stream:true});
+   if(text.length>65536)return this.close();
+   let n;while((n=text.indexOf('\n'))>=0){
+    const data=text.slice(0,n);text=text.slice(n+1);this.onmessage?.({data});
+   }
+  };
+  this.tx.addEventListener('characteristicvaluechanged',this.receive);
+  await this.tx.startNotifications();
+  if(this.readyState===3)return;
+  this.readyState=1;this.send('NT9/1');
+ }
+ send(s){
+  if(this.depth>=24){this.close();return}
+  this.depth++;
+  const data=te.encode(s+'\n'),at=Date.now();
+  this.queue=this.queue.then(async()=>{
+   for(let i=0;i<data.length&&this.readyState===1;i+=20){
+    if(Date.now()-at>1500)return this.close();
+    await this.rx.writeValueWithResponse(data.slice(i,i+20));
+   }
+  }).catch(()=>this.close()).finally(()=>this.depth--);
+ }
+ close(){
+  if(this.readyState===3)return;
+  this.readyState=3;this.device.removeEventListener('gattserverdisconnected',this.lost);
+  if(this.tx&&this.receive)this.tx.removeEventListener('characteristicvaluechanged',this.receive);
+  this.device.gatt.disconnect();this.onclose?.();
+ }
+}
+function detach(){
+ parked=true;clearTimeout(retry);cancelAll();
+ const old=ws;ws=null;if(old){old.onclose=old.onmessage=null;old.close()}
+ goOffline();
+}
+function choices(){
+ const b=(id,label,ok=true)=>'<button data-path="'+id+'" class="'+(medium===id?'on':'')+'" '+(ok?'':'disabled')+'>'+label+'</button>';
+ return '<div class="opts">'+b('usb','USB-C')+b('ble',t('蓝牙','Bluetooth'),!!navigator.bluetooth)+b('wifi','Wi-Fi',!!wifiURL)+'</div>';
+}
+async function choose(id){
+ if(id==='ble'){
+  if(!ident){sheetPair(t('首次请插线初始化或先用 Wi-Fi 配对。','First pair via USB or Wi-Fi.'));return}
+  try{
+   const d=await navigator.bluetooth.requestDevice({filters:[{services:[btID(0)]}]});
+   detach();btDevice=d;medium='ble';closeSheet();connect();
+  }catch{connections(t('蓝牙未选择或权限不可用','Bluetooth selection cancelled or unavailable'))}
+  return;
+ }
+ if(id===network){
+  if(medium==='ble'||!live){detach();medium=network;if(ident){closeSheet();connect()}else sheetPair()}
+  else closeSheet();
+  return;
+ }
+ const address=id==='usb'?'http://localhost:'+location.port:wifiURL;
+ if(address){detach();location.assign(address+'/')}
+}
+const paths={'[data-path]':b=>choose(b.dataset.path)};
+function connections(msg=''){
+ openSheet('<h1>'+t('连接方式','Connection')+'</h1>'+choices()+'<p>'+esc(msg||t('USB-C 需先连接已授权的 Android 手机。蓝牙只传指令与状态。','USB-C requires an authorised Android phone. Bluetooth carries commands and status only.'))+'</p><p>'+t('本地界面','Local UI')+' · '+(offlineUI?t('已保存','Saved'):t('未确认缓存','Cache not confirmed'))+'</p><button id="return">'+t('返回','Back')+'</button>',{...paths,'#return':()=>ident?closeSheet():sheetPair()});
+}
+
+
 /* ---------- connection ---------- */
 let ident=null,tries=0,retry=0,beat=0,pongTimer=0,holdBeat=0,parked=false,wake=null;
 const send0=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({v:1,...o}))};
@@ -359,8 +459,8 @@ function again(){clearTimeout(retry);if(parked||document.hidden||!ident)return;r
 function connect(pair){
  clearTimeout(retry);if(ws){ws.onclose=null;try{ws.close()}catch{}}
  parked=false;let nonce='';
- const w=ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
- const auth=async()=>{const m='nt9-auth-v1|'+location.origin+'|'+nonce+'|'+ident.device;const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},ident.key,te.encode(m));if(w===ws)send0({type:'auth',device:ident.device,sig:b64(sig)})};
+ const w=ws=medium==='ble'?new BluetoothLink(btDevice):new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+ const auth=async()=>{const m='nt9-auth-v1|'+(medium==='ble'?'nt9:ble:v1':location.origin)+'|'+nonce+'|'+ident.device;const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},ident.key,te.encode(m));if(w===ws)send0({type:'auth',device:ident.device,sig:b64(sig)})};
  w.onmessage=async ev=>{if(w!==ws)return;let m;try{m=JSON.parse(ev.data)}catch{return}
   if(m.type==='challenge'){nonce=m.nonce;if(pair){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(pair.pub+'|'+nonce)));pair.check=String(((h[0]<<24|h[1]<<16|h[2]<<8|h[3])>>>0)%1e6).padStart(6,'0');if(w===ws)send0({type:'pair',code:pair.code,key:pair.pub,name:deviceName()})}else auth()}
   else if(m.type==='pair_wait')sheetCheck(pair.check);
@@ -376,7 +476,7 @@ function connect(pair){
    else if(m.reason==='shutdown'){parked=false;goOffline(t('Mac 已停止服务','Service stopped'));tries=3;again()}
    else{goOffline();sheetPair(PAIR_ERR[m.reason]?t(...PAIR_ERR[m.reason]):t('配对失败，请重试。','Pairing failed. Try again.'))}
   }};
- w.onclose=()=>{if(w!==ws)return;ws=null;if(pair){goOffline();sheetPair(t('连接中断。请在 Mac 上重新生成配对码。','Link lost. Create a new code on the Mac.'));return}goOffline(t('重连中','Reconnecting'));again()};
+ w.onclose=()=>{if(w!==ws)return;ws=null;if(medium==='ble'){parked=true;goOffline();connections(t('蓝牙已断开。可重新选择连接。','Bluetooth disconnected. Select a connection.'));return}if(pair){goOffline();sheetPair(t('连接中断。请在 Mac 上重新生成配对码。','Link lost. Create a new code on the Mac.'));return}goOffline(t('重连中','Reconnecting'));again()};
 }
 const PAIR_ERR={bad_code:['配对码不对或已过期。请在 Mac 上重新生成。','That code is wrong or expired. Create a new one on the Mac.'],denied:['Mac 拒绝了这次配对。','The Mac declined this device.'],pair_timeout:['Mac 没有及时确认。请重新生成配对码。','The Mac did not confirm in time. Create a new code.'],auth_failed:['凭证无效。请重新配对。','This pairing is no longer valid. Pair again.']};
 document.addEventListener('visibilitychange',()=>{
@@ -384,7 +484,7 @@ document.addEventListener('visibilitychange',()=>{
  else if(ident&&!ws&&!parked){tries=0;connect()}});
 addEventListener('pagehide',cancelAll);
 addEventListener('online',()=>{if(ident&&!ws&&!parked&&!document.hidden){tries=0;connect()}});
-addEventListener('offline',()=>{if(ws&&!/^(localhost|127\.)/.test(location.hostname))drop()});
+addEventListener('offline',()=>{if(medium!=='ble'&&ws&&!/^(localhost|127\.)/.test(location.hostname))drop()});
 
 /* ---------- optional device features ---------- */
 async function keepAwake(){if(store.get('wake','1')!=='1'||!navigator.wakeLock||wake)return;try{wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}catch{wake=null}}
@@ -406,8 +506,8 @@ const pick=(key,cur,list)=>'<div class="opts">'+list.map(([v,l])=>'<button data-
 const looks=()=>pick('lang',lang,[['zh','简体中文'],['en','English']])+pick('theme',theme,[['mono','Mono'],['cool','Cool'],['warm','Warm']]);
 const lookBind=again=>({'[data-lang]':b=>{store.set('lang',lang=b.dataset.lang);render();again()},'[data-theme]':b=>{store.set('theme',theme=b.dataset.theme);render();again()}});
 function sheetPair(msg){
- openSheet('<h1>'+t('连接 Mac','Connect to your Mac')+'</h1><p>'+esc(msg||t('在 Mac 上启动 NT9，用相机扫描二维码，或输入终端里显示的配对码。','Start NT9 on the Mac, then scan the QR code or type the pairing code shown in the terminal.'))+'</p><input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="'+t('配对码','Pairing code')+'"><button class="go" id="go">'+t('配对','Pair')+'</button>'+pick('lang',lang,[['zh','简体中文'],['en','English']]),
- {'#go':()=>startPair($('#code').value),'[data-lang]':b=>{store.set('lang',lang=b.dataset.lang);render();sheetPair()}});
+ openSheet('<h1>'+t('连接 Mac','Connect to your Mac')+'</h1>'+choices()+'<p>'+esc(msg||t('在 Mac 上启动 NT9，用相机扫描二维码，或输入终端里显示的配对码。','Start NT9 on the Mac, then scan the QR code or type the pairing code shown in the terminal.'))+'</p><input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="'+t('配对码','Pairing code')+'"><button class="go" id="go">'+t('配对','Pair')+'</button>'+pick('lang',lang,[['zh','简体中文'],['en','English']]),
+ {...paths,'#go':()=>startPair($('#code').value),'[data-lang]':b=>{store.set('lang',lang=b.dataset.lang);render();sheetPair()}});
 }
 async function startPair(raw){
  const code=raw.toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -418,15 +518,15 @@ async function startPair(raw){
  connect({code,key:k.privateKey,pub:b64(await crypto.subtle.exportKey('spki',k.publicKey))});
 }
 function sheetCheck(n){openSheet('<h1>'+t('在 Mac 上确认','Confirm on the Mac')+'</h1><p>'+t('核对终端里的数字与下面一致，再输入 y 确认。','Check that the terminal shows the same number, then type y.')+'</p><div id="check">'+esc(n)+'</div>')}
-function sheetWelcome(){openSheet('<h1>'+t('已连接 ','Connected to ')+esc(hostName)+'</h1><p>'+t('选择语言和主题，之后可在设置里修改。','Choose a language and theme. You can change them later in Settings.')+'</p>'+looks()+'<button class="go" id="done">'+t('开始使用','Start')+'</button>',{...lookBind(sheetWelcome),'#done':()=>{store.set('setup','1');closeSheet()}})}
+function sheetWelcome(){openSheet('<h1>'+t('已连接 ','Connected to ')+esc(hostName)+'</h1>'+choices()+'<p>'+t('选择语言和主题，之后可在设置里修改。','Choose a language and theme. You can change them later in Settings.')+'</p>'+looks()+'<button class="go" id="done">'+t('开始使用','Start')+'</button>',{...paths,...lookBind(sheetWelcome),'#done':()=>{store.set('setup','1');closeSheet()}})}
 function sheetTaken(){openSheet('<h1>'+t('已由另一台设备接管','Another device took over')+'</h1><p>'+t('同一时间只允许一台设备控制。','Only one device can control the Mac at a time.')+'</p><button class="go" id="back">'+t('在这台设备上继续','Use this device')+'</button>',{'#back':()=>{closeSheet();tries=0;connect()}})}
 let armed='';
 function sheetSettings(){
  const canFull=!!document.documentElement.requestFullscreen,canBuzz=!!navigator.vibrate,canWake=!!navigator.wakeLock;
  const tips=[!canWake&&t('常亮不可用：请在系统设置里延长自动锁定时间。','Keep awake is unavailable: extend auto-lock in system settings.'),!canFull&&t('全屏不可用：可从分享菜单添加到主屏幕，添加后需重新配对。','Full screen is unavailable: add to the Home Screen, then pair again.'),!canBuzz&&t('此浏览器不支持震动。','This browser has no vibration.')].filter(Boolean).join(' ');
  const tog=(k,ok,z,e)=>'<button data-tog="'+k+'" '+(ok?'':'disabled ')+'class="'+(ok&&store.get(k,'1')==='1'?'on':'')+'" aria-pressed="'+(ok&&store.get(k,'1')==='1')+'">'+t(z,e)+'</button>';
- openSheet('<h1>'+t('设置','Settings')+'</h1>'+looks()+'<div class="opts">'+tog('wake',canWake,'常亮','Keep awake')+tog('buzz',canBuzz,'震动','Vibrate')+'<button id="full" '+(canFull?'':'disabled')+'>'+t('全屏','Full screen')+'</button><button data-arm="unpair" '+(ident?'':'disabled')+'>'+(armed==='unpair'?t('再点确认','Tap again'):t('解除配对','Unpair'))+'</button><button data-arm="wipe">'+(armed==='wipe'?t('再点确认','Tap again'):t('清除偏好','Clear preferences'))+'</button><button class="go" id="close">'+t('完成','Done')+'</button></div>'+(tips?'<p>'+tips+'</p>':''),{
- ...lookBind(sheetSettings),
+ openSheet('<h1>'+t('设置','Settings')+'</h1><button id="connections">'+t('连接方式','Connection')+' · '+mediumLabel()+'</button>'+looks()+'<div class="opts">'+tog('wake',canWake,'常亮','Keep awake')+tog('buzz',canBuzz,'震动','Vibrate')+'<button id="full" '+(canFull?'':'disabled')+'>'+t('全屏','Full screen')+'</button><button data-arm="unpair" '+(ident?'':'disabled')+'>'+(armed==='unpair'?t('再点确认','Tap again'):t('解除配对','Unpair'))+'</button><button data-arm="wipe">'+(armed==='wipe'?t('再点确认','Tap again'):t('清除偏好','Clear preferences'))+'</button><button class="go" id="close">'+t('完成','Done')+'</button></div>'+(tips?'<p>'+tips+'</p>':''),{
+ ...lookBind(sheetSettings),'#connections':()=>connections(),
  '[data-tog]':b=>{const k=b.dataset.tog,on=store.get(k,'1')!=='1';store.set(k,on?'1':'0');if(k==='wake'){if(on)keepAwake();else wake?.release()}sheetSettings()},
  '#full':toggleFull,'#close':()=>{armed='';ident?closeSheet():sheetPair()},
  '[data-arm]':b=>{const k=b.dataset.arm;if(armed!==k){armed=k;sheetSettings();return}armed='';
@@ -436,6 +536,7 @@ function sheetSettings(){
 $('#gear').onclick=()=>{armed='';sheetSettings()};
 
 /* ---------- start ---------- */
+cachePage();
 (async()=>{
  render();
  const code=new URLSearchParams(location.hash.slice(1)).get('p');

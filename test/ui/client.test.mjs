@@ -37,6 +37,20 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     return { page, helper, gw, devices, ev, key, hold, mode, sent, errors, url, ctx, tick: ms => page.clock.runFor(ms), at: () => now, skip: ms => { now += ms; } };
   }
 
+  if(name==='chromium') await t.test('USB bootstrap caches the keyboard; offline opens without network',async st=>{
+    const {page,ctx}=await rig(st,{clock:false});
+    await page.waitForFunction(()=>offlineUI && !!navigator.serviceWorker.controller);
+    await page.click('#gear');await page.click('#connections');
+    assert.equal(await page.locator('[data-path]').count(),3);
+    await ctx.setOffline(true);
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.waitForSelector('#gear');
+    assert.equal(await page.locator('.key').count(),5);
+    assert.equal(await page.locator('#app.live').count(),0);
+    await page.click('#gear');await page.click('#connections');
+    assert.equal(await page.locator('[data-path="ble"]').count(),1);
+  });
+
   await t.test('no clipping or scrolling in any view, theme, language or panel', async st => {
     const { page, errors, key, hold } = await rig(st, { clock: false });
     fs.mkdirSync(shots, { recursive: true });

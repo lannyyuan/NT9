@@ -22,7 +22,7 @@ const pageHeaders = (html, hosts, tls) => {
     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
     'cross-origin-opener-policy': 'same-origin', 'cross-origin-resource-policy': 'same-origin',
     // Style attributes are not used; the timer width is set from script, which CSP allows.
-    'content-security-policy': `default-src 'none'; script-src ${hash('script')}; style-src ${hash('style')}; img-src data:; connect-src ${hosts.map(h => `${tls ? 'wss' : 'ws'}://${h}`).join(' ')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    'content-security-policy': `default-src 'none'; script-src ${hash('script')}; style-src ${hash('style')}; img-src data:; worker-src 'self'; connect-src ${hosts.map(h => `${tls ? 'wss' : 'ws'}://${h}`).join(' ')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
   };
 };
 
@@ -50,18 +50,36 @@ export class Gateway extends EventEmitter {
       ok(this);
     }));
   }
+  async enableUSB() {
+    if (!this.tls) return;
+    const hosts=['localhost','127.0.0.1'].map(n=>n+':'+this.port);
+    const origins=hosts.map(h=>'http://'+h);
+    // Different browser origins, one pairing registry and one active controller.
+    const html=this.html.replace('<head>', '<head><meta name="nt9-lan" content="'+this.origins[0]+'">');
+    const local={hosts,origins,html,headers:pageHeaders(html,hosts,false)};
+    const usb=http.createServer((q,r)=>this.page.call(local,q,r));
+    usb.on('upgrade',(q,s,h)=>this.upgrade(q,s,h,local));
+    await new Promise((ok,no)=>usb.once('error',no).listen(this.port,'127.0.0.1',ok));
+    this.usb=usb;
+  }
   page(q, r) {
     q.resume();
     if (!this.hosts.includes(q.headers.host)) { r.writeHead(421).end(); return; }
+    if (q.url === '/nt9-sw.js' && q.method==='GET') {
+      const version=crypto.createHash('sha256').update(this.html).digest('hex').slice(0,16);
+      const worker=fs.readFileSync(path.join(ROOT,'client','nt9-sw.js'),'utf8').replace('__VERSION__',version);
+      r.writeHead(200,{'content-type':'text/javascript','cache-control':'no-cache','x-content-type-options':'nosniff'}).end(worker);
+      return;
+    }
     if (q.url !== '/') { r.writeHead(404, { 'content-type': 'text/plain' }).end('Not found'); return; }
     if (q.method !== 'GET' && q.method !== 'HEAD') { r.writeHead(405).end(); return; }
     r.writeHead(200, this.headers).end(q.method === 'GET' ? this.html : undefined);
   }
-  upgrade(q, socket, head) {
-    const i = this.origins.indexOf(q.headers.origin);
+  upgrade(q, socket, head, endpoint=this) {
+    const i = endpoint.origins.indexOf(q.headers.origin);
     const refuse = code => { socket.on('error', () => {}); socket.end(`HTTP/1.1 ${code}\r\nconnection: close\r\n\r\n`); };
     if (q.url !== '/ws') return refuse('404 Not Found');
-    if (i < 0 || this.hosts[i] !== q.headers.host) return refuse('403 Forbidden');
+    if (i < 0 || endpoint.hosts[i] !== q.headers.host) return refuse('403 Forbidden');
     if (this.wss.clients.size >= this.limits.maxOpen) return refuse('503 Service Unavailable');
     this.wss.handleUpgrade(q, socket, head, ws => this.open(ws, q.headers.origin));
   }
@@ -206,6 +224,7 @@ export class Gateway extends EventEmitter {
     return gone;
   }
   async close() {
+    this.usb?.close(); this.usb?.closeAllConnections();
     for (const ws of this.wss.clients) if (ws !== this.active?.ws) ws.terminate();
     if (this.active) this.bye(this.active, 'shutdown');
     await this.actions.linkLost();

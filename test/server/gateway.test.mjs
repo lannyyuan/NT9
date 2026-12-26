@@ -24,11 +24,12 @@ async function rig(t, { limits, tls, edit } = {}) {
 }
 const get = (gw, p, headers = {}, method = 'GET') => new Promise((ok, no) => http.request({ host: '127.0.0.1', port: gw.port, path: p, method, headers }, r => { let b = ''; r.on('data', d => b += d).on('end', () => ok({ code: r.statusCode, headers: r.headers, body: b })); }).on('error', no).end());
 
-test('serves the page only, on loopback, with a strict policy', async t => {
+test('serves the page and offline worker only, on loopback, with a strict policy', async t => {
   const { gw } = await rig(t);
   assert.equal(gw.server.address().address, '127.0.0.1');
   const r = await get(gw, '/'); assert.equal(r.code, 200); assert.match(r.headers['content-security-policy'], /default-src 'none'.*script-src 'sha256-/); assert(!/unsafe/.test(r.headers['content-security-policy']));
-  assert(!/https?:\/\/(?!www\.w3\.org)/.test(r.body), 'no external resources');
+  assert(!/https?:\/\/(?!www\.w3\.org|localhost:)/.test(r.body), 'no external resources');
+  const sw=await get(gw,'/nt9-sw.js'); assert.equal(sw.code,200); assert.match(sw.body,/nt9-ui-[a-f0-9]{16}/); assert.equal((await get(gw,'/nt9-sw.js',{host:'evil.example'})).code,421);
   for (const p of ['/docs/', '/STATUS.md', '/config/default.json', '/../package.json', '/.nt9/devices.json', '/test/', '/index.html', '/?x']) assert.equal((await get(gw, p)).code, 404, p);
   assert.equal((await get(gw, '/', { host: 'evil.example' })).code, 421); assert.equal((await get(gw, '/', {}, 'POST')).code, 405);
 });
@@ -111,4 +112,39 @@ test('HTTPS and WSS work with a certificate the client trusts', async t => {
   const cert = fs.readFileSync(d + '/c'), { gw, devices } = await rig(t, { tls: { cert, key: fs.readFileSync(d + '/k') } });
   const p = new Phone(gw, { ca: cert }), id = await p.pair(gw, devices.newCode()); await p.auth(id); assert.equal((await p.do('ws.back')).status, 'confirmed');
   await assert.rejects(new Phone(gw).type('challenge'), /self.signed|certificate/i);
+});
+
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
+import { attachBLE } from '../../server/ble.mjs';
+import crypto from 'node:crypto';
+import { authMessage } from '../../server/devices.mjs';
+
+test('BLE uses the USB identity, never sends HTML, drops old sessions on disconnect', async t=>{
+ const {gw,devices,helper}=await rig(t);
+ const k=keypair(), d=devices.add(k.pub,'USB');
+ const child=Object.assign(new EventEmitter(),{stdin:new PassThrough(),stdout:new PassThrough(),kill(){}});
+ const sent=[];
+ child.stdin.on('data',b=>{
+   const [id,payload]=b.toString().trim().split(' ');
+   if(payload==='close')return;
+   const text=Buffer.from(payload,'base64').toString();
+   assert(!text.includes('<html'));
+   sent.push(JSON.parse(text));
+ });
+ const bridge=attachBLE(gw,child,()=>{});
+ const rx=m=>child.stdout.write('rx one '+Buffer.from(JSON.stringify({v:1,...m})).toString('base64')+'\n');
+ child.stdout.write('state advertising\nup one\n');
+ assert.equal(bridge.status,'advertising');
+ const nonce=sent[0].nonce;
+ rx({type:'auth',device:d.id,sig:crypto.sign('sha256',Buffer.from(authMessage('nt9:ble:v1',nonce,d.id)),{key:k.priv,dsaEncoding:'ieee-p1363'}).toString('base64')});
+ await sleep(60);
+ const ready=sent.find(m=>m.type==='ready'); assert(ready);
+ const req={type:'req',action:'pad.tap',id:ready.conn+'.1',t:Date.now()};
+ rx(req);rx(req);await sleep(50);
+ assert.equal(helper.effects().filter(x=>x.cmd==='tap').length,1);
+ child.stdout.write('down one\n');assert.equal(gw.active,null);
+ rx({...req,id:ready.conn+'.2'});await sleep(30);
+ assert.equal(helper.effects().filter(x=>x.cmd==='tap').length,1);
+ bridge.stop();
 });

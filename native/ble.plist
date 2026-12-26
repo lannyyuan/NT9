@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>local.nt9.ble</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>NT9 uses Bluetooth to receive paired keyboard actions and return their status.</string>
+<key>NSBluetoothPeripheralUsageDescription</key><string>Receive paired NT9 keyboard commands.</string>
+</dict></plist>

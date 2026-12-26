@@ -4,17 +4,18 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { DEFAULT_CONFIG, ensureStateDir, loadConfig, userConfigPath } from '../server/config.mjs';
 import { Devices, PAIR_TTL } from '../server/devices.mjs';
 import { Helper, buildHelper } from '../server/helper.mjs';
 import { Actions } from '../server/actions.mjs';
+import { startBLE } from '../server/ble.mjs';
 import { Gateway } from '../server/gateway.mjs';
 import { Metrics, report } from '../server/metrics.mjs';
 
 const HELP = `用法：node bin/nt9.mjs <命令>
-  start [--port 9909] [--lan <本机私网 IP>] [--dry-run]   启动服务，默认只监听本机
+  start [--setup-usb] [--usb] [--ble] [--port 9909] [--lan <本机私网 IP>] [--dry-run]   启动服务，默认只监听本机
   pair              生成新的配对码
   confirm | deny    回应正在等待的配对
   status            查看状态
@@ -26,7 +27,8 @@ const HELP = `用法：node bin/nt9.mjs <命令>
   report            试用统计
 演练：--dry-run 会完成全部检查，但 Mac 不执行任何动作。`;
 
-const { values: opt, positionals: [cmd = 'help', arg] } = parseArgs({ allowPositionals: true, options: { port: { type: 'string', default: '9909' }, lan: { type: 'string' }, 'dry-run': { type: 'boolean', default: false } } });
+const { values: opt, positionals: [cmd = 'help', arg] } = parseArgs({ allowPositionals: true, options: { 'setup-usb':{type:'boolean'}, usb:{type:'boolean'}, ble:{type:'boolean'}, port: { type: 'string', default: '9909' }, lan: { type: 'string' }, 'dry-run': { type: 'boolean', default: false } } });
+if(opt['setup-usb']){ if(!opt.lan)throw Error('--setup-usb needs --lan'); opt.usb=true; }
 const dir = ensureStateDir(), sock = path.join(dir, 'control.sock'), say = (...a) => console.log(...a);
 const die = msg => { console.error(msg); process.exit(1); };
 
@@ -57,6 +59,11 @@ async function start() {
   const devices = new Devices(dir), actions = new Actions(config, helper);
   const gw = new Gateway({ config, devices, actions, metrics: new Metrics(dir), tls });
   try { await gw.listen(port, address); } catch (e) { helper.stop(); die(e.code === 'EADDRINUSE' ? `端口 ${port} 已被占用。换一个：--port 9910` : e.message); }
+  if(opt.usb) {
+    try {await gw.enableUSB(); say('USB-C · http://localhost:'+gw.port+' · adb reverse tcp:'+gw.port+' tcp:'+gw.port)}
+    catch(e){await gw.close();helper.stop();die('USB loopback: '+e.message)}
+  }
+  const ble=opt.ble?startBLE(gw,dir,say):null;
   helper.on('event', () => gw.refresh());
 
   const url = opt.lan ? gw.origins[0] : `http://localhost:${gw.port}`;
@@ -72,17 +79,17 @@ async function start() {
     say(`配对地址  ${link}\n配对码    ${code}（${PAIR_TTL / 1000} 秒内有效，只能用一次）`);
     return { link, code };
   }
-  const status = () => ({ url, lan: !!opt.lan, dryRun: opt['dry-run'], active: gw.active?.device?.name ?? null, waiting: gw.waiting && { name: gw.waiting.name, check: gw.waiting.check }, devices: devices.list.map(({ id, name, paired }) => ({ id, name, paired })) });
+  const status = () => ({ url, usb:!!opt.usb, bluetooth:ble?.status??'off', transport:gw.active?.ws.transport??(gw.active?(gw.active.origin.startsWith('https:')?'lan':'loopback'):null), lan: !!opt.lan, dryRun: opt['dry-run'], active: gw.active?.device?.name ?? null, waiting: gw.waiting && { name: gw.waiting.name, check: gw.waiting.check }, devices: devices.list.map(({ id, name, paired }) => ({ id, name, paired })) });
   const show = s => { say(`地址 ${s.url}${s.dryRun ? '（演练模式）' : ''}\n当前连接：${s.active ?? '无'}`); if (s.waiting) say(`等待确认：${s.waiting.name}，核对数字 ${s.waiting.check}`); for (const d of s.devices) say(`  已配对 ${d.id}  ${d.name}  ${d.paired}`); };
   let stopping = false;
-  async function stop() { if (stopping) return; stopping = true; say('正在停止…'); await gw.close(); helper.stop(); ctl.close(); fs.rmSync(sock, { force: true }); setTimeout(() => process.exit(0), 150); }
+  async function stop() { if (stopping) return; stopping = true; say('正在停止…'); ble?.stop(); await gw.close(); helper.stop(); ctl.close(); fs.rmSync(sock, { force: true }); setTimeout(() => process.exit(0), 150); }
 
   fs.rmSync(sock, { force: true });
   const ctl = net.createServer({ allowHalfOpen: true }, s => {
     let buf = '';
     s.on('error', () => {}).on('data', d => { buf += d; if (buf.length > 1000) s.destroy(); }).on('end', async () => {
       let m; try { m = JSON.parse(buf); } catch { return s.destroy(); }
-      const r = m.cmd === 'status' ? status() : m.cmd === 'pair' ? await pairing() : m.cmd === 'confirm' ? { ok: gw.confirm(true) } : m.cmd === 'deny' ? { ok: gw.confirm(false) }
+      const r = m.cmd === 'status' ? status() : m.cmd === 'pair' ? await pairing() : m.cmd === 'confirm-usb' ? {ok:!!(opt.usb && m.check && gw.waiting?.check===m.check && gw.confirm(true))} : m.cmd === 'confirm' ? { ok: gw.confirm(true) } : m.cmd === 'deny' ? { ok: gw.confirm(false) }
         : m.cmd === 'revoke' ? { revoked: gw.revoke(String(m.id)) } : m.cmd === 'stop' ? { ok: true } : { error: '未知命令' };
       s.end(JSON.stringify(r)); if (m.cmd === 'stop') stop();
     });
@@ -102,6 +109,10 @@ async function start() {
   if (!helper.up) say('辅助进程未就绪，动作暂不可用。运行 doctor 查看原因。');
   if (devices.list.length) say(`已配对 ${devices.list.length} 台设备，可直接连接。`); else await pairing();
   say('\n命令：p 新配对码，y/n 回应配对，s 状态，r 撤销全部，q 停止');
+  if(opt['setup-usb']){
+    const setup=spawn(process.execPath,[path.join(path.dirname(process.argv[1]),'setup-usb.mjs')],{stdio:['ignore','inherit','inherit']});
+    setup.on('exit',code=>say(code===0?'USB setup complete':'USB setup incomplete'));
+  }
   if (process.stdin.isTTY) readline.createInterface({ input: process.stdin }).on('line', l => {
     const k = l.trim().toLowerCase();
     if (k === 'p') pairing(); else if (k === 's') show(status()); else if (k === 'q') stop();
@@ -158,6 +169,7 @@ const commands = {
   config: () => { const f = userConfigPath(dir); if (!fs.existsSync(f)) fs.copyFileSync(DEFAULT_CONFIG, f, fs.constants.COPYFILE_EXCL); say(f); },
   status: () => remote({ cmd: 'status' }, s => say(JSON.stringify(s, null, 2))),
   pair: () => remote({ cmd: 'pair' }, r => say(`${r.link}\n二维码显示在服务终端。`)),
+  'confirm-usb': () => remote({cmd:'confirm-usb', check:arg}, r=>{if(!r.ok)die('USB check expired')}),
   confirm: () => remote({ cmd: 'confirm' }, r => say(r.ok ? '已确认。' : '没有等待确认的设备。')),
   deny: () => remote({ cmd: 'deny' }, r => say(r.ok ? '已拒绝。' : '没有等待确认的设备。')),
   revoke: () => arg ? remote({ cmd: 'revoke', id: arg }, r => say(`已撤销 ${r.revoked.length} 台设备。`)) : die('请给出设备 id 或 all。'),
