@@ -71,12 +71,28 @@ svg{width:1.6em;height:1.6em;flex:none}
 .sheet input{min-height:48px;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--tile);padding:0 12px;font-size:20px;letter-spacing:.2em;text-transform:uppercase;-webkit-user-select:text;user-select:text}
 .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #check{font-size:34px;font-weight:700;letter-spacing:.12em;color:var(--a);font-variant-numeric:tabular-nums}
-@media(orientation:portrait){
- #main{grid-template:minmax(0,1fr) 84px/minmax(0,1fr)}
- #keys{grid-template:minmax(0,1fr)/repeat(5,minmax(0,1fr));gap:4px}
- .key{flex-direction:column;justify-content:center;gap:5px;padding:0;font-size:clamp(10px,3.15vw,14px);letter-spacing:-.025em}
+/* The same landscape surface in a browser tab, in fullscreen and with OS rotation disabled. */
+@media (orientation:portrait){
+ #app,.sheet{
+  inset:0 auto auto 0;width:100vh;width:100dvh;height:100vw;height:100dvw;
+  transform-origin:0 0;transform:translateX(100vw) rotate(90deg);transform:translateX(100dvw) rotate(90deg)
+ }
+ #app{padding:env(safe-area-inset-right) max(var(--gap),env(safe-area-inset-bottom)) max(var(--gap),env(safe-area-inset-left)) max(var(--gap),env(safe-area-inset-top))}
+ .sheet{padding:max(12px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-top))}
 }
-@media(orientation:landscape) and (max-width:700px){.key{padding:0 6px;gap:6px;font-size:13px}}
+@media (orientation:landscape) and (max-width:700px),(orientation:portrait) and (max-height:700px){
+ .key{padding:0 6px;gap:6px;font-size:13px}
+}
+/* With browser bars visible, keep all five targets at least 44px high. */
+@media (orientation:landscape) and (max-height:300px),(orientation:portrait) and (max-width:300px){
+ #app{--gap:3px;grid-template-columns:minmax(0,3fr) minmax(0,1fr);column-gap:10px}
+ #main{display:contents}
+ #keys{grid-column:2;grid-row:1/3}
+ #panel{grid-column:1;grid-row:2}
+ .cell{gap:1px;font-size:13px}
+ .cell svg,.cell .glyph{font-size:12px}
+ .sheet,.sheet>div{gap:5px}
+}
 @media(prefers-reduced-motion:no-preference){#timer{animation:drain linear forwards}}
 @keyframes drain{to{transform:scaleX(0)}}
 </style>
@@ -302,7 +318,8 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('pointermove',e=>{
  if(!pad||e.pointerId!==pad.id)return;
  const dx=e.clientX-pad.x,dy=e.clientY-pad.y;pad.x=e.clientX;pad.y=e.clientY;pad.far+=Math.hypot(dx,dy);if(pad.far<6)return;
- const g=1.4+Math.min(2.6,Math.hypot(dx,dy)/9);pad.dx+=dx*g;pad.dy+=dy*g;
+ const g=1.4+Math.min(2.6,Math.hypot(dx,dy)/9);// Undo the clockwise CSS rotation for relative motion. Hit testing uses viewport coordinates.
+ pad.dx+=(wide?dx:dy)*g;pad.dy+=(wide?dy:-dx)*g;
  if(!pad.raf)pad.raf=requestAnimationFrame(()=>{if(!pad)return;pad.raf=0;const x=Math.round(pad.dx),y=Math.round(pad.dy);pad.dx-=x;pad.dy-=y;if(x||y)send('pad.move',{dx:x,dy:y})});
 });
 document.addEventListener('pointerup',e=>{
@@ -371,6 +388,13 @@ addEventListener('offline',()=>{if(ws&&!/^(localhost|127\.)/.test(location.hostn
 
 /* ---------- optional device features ---------- */
 async function keepAwake(){if(store.get('wake','1')!=='1'||!navigator.wakeLock||wake)return;try{wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}catch{wake=null}}
+// The page still renders sideways if the browser declines the native lock.
+document.addEventListener('fullscreenchange',async()=>{
+ cancelAll();
+ if(document.fullscreenElement){
+  try{await screen.orientation?.lock?.('landscape')}catch{}
+ }
+});
 async function toggleFull(){try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch{toast(t('浏览器拒绝了全屏','The browser refused full screen'),true)}}
 function deviceName(){const u=navigator.userAgent;const os=/Android/.test(u)?'Android':/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Mac/.test(u)?'Mac':'Device';return os+' · '+(/Edg/.test(u)?'Edge':/Firefox|FxiOS/.test(u)?'Firefox':/Chrome|CriOS/.test(u)?'Chrome':'Safari')}
 

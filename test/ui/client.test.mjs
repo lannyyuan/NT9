@@ -48,7 +48,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
           const bad = await page.evaluate(m => { dictNote = t('已发出开始，再按停止', 'Start sent. Press again to stop'); mode = m; render(); const out = [], W = innerWidth, H = innerHeight;
             if (document.scrollingElement.scrollHeight > H || document.scrollingElement.scrollWidth > W) out.push('page scrolls');
             for (const el of document.querySelectorAll('button,#pad,.center,#bar')) { const r = el.getBoundingClientRect(); if (!r.width) continue; const n = (el.dataset.act || el.dataset.key || el.id || el.className) + (el.dataset.slot || ''); if (r.left < 0 || r.top < 0 || r.right > W + .5 || r.bottom > H + .5) out.push(n + ' outside'); if (el.tagName === 'BUTTON' && (r.width < 44 || r.height < 44)) out.push(n + ` ${r.width}x${r.height}`); if (el.scrollHeight > el.clientHeight + 1) out.push(n + ' content too tall'); }
-            for (const el of document.querySelectorAll('.key span,.cell span,.act,#mode')) if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' || el.getBoundingClientRect().width > el.parentElement.clientWidth) out.push('text cut: ' + el.textContent);
+            for (const el of document.querySelectorAll('.key span,.cell span,.act,#mode')) if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' || el.offsetWidth > el.parentElement.clientWidth) out.push('text cut: ' + el.textContent);
             return out; }, m);
           assert.deepEqual(bad, [], `${w}x${h} ${theme} ${lang} ${m}`);
         }
@@ -58,6 +58,39 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     }
     for (const [w, h] of VIEWS) { await page.setViewportSize({ width: w, height: h }); await page.click('#gear'); const over = await page.evaluate(() => { const s = document.querySelector('#sheet'); return [s.scrollWidth > s.clientWidth, s.scrollHeight > s.clientHeight]; }); assert.deepEqual(over, [false, false], `settings ${w}x${h}`); await page.click('#close'); }
     assert.deepEqual(errors, []);
+  });
+
+  await t.test('landscape keyboard stays on the right, including portrait viewports', async st => {
+    const r = await rig(st);
+    for (const [width, height] of [...VIEWS, [720, 264], [360, 686]]) {
+      await r.page.setViewportSize({ width, height });
+      const layout = await r.page.evaluate(() => {
+        const panel = document.querySelector('#panel'), keys = [...document.querySelectorAll('.key')];
+        const panelRect = panel.getBoundingClientRect(), portrait = innerHeight >= innerWidth;
+        return {
+          count: keys.length,
+          right: keys.every((el, i) => {
+            const b = el.getBoundingClientRect(), prev = keys[i - 1]?.getBoundingClientRect();
+            return b.width >= 44 && b.height >= 44 && b.x >= 0 && b.y >= 0 &&
+              b.bottom <= innerHeight + .5 && b.right <= innerWidth + .5 &&
+              (portrait ? b.top > panelRect.bottom && (!prev || prev.left > b.right)
+                        : b.left > panelRect.right && (!prev || prev.bottom < b.top));
+          }),
+          wide: panel.clientWidth > panel.clientHeight
+        };
+      });
+      assert.deepEqual(layout, {count:5, right:true, wide:true}, width+'x'+height);
+    }
+    await r.page.tap(r.key(1));
+    assert.equal(await r.mode(), 'Magic Key');
+    await r.hold(r.key(3), 510);
+    await r.ev('#pad','down',r.at());
+    await r.ev('#pad','move',r.at()+20,{x:-12,y:24});
+    await r.tick(50); await sleep(70);
+    await r.ev('#pad','up',r.at()+90,{x:-12,y:24});
+    const m = r.helper.effects().find(e=>e.cmd==='move');
+    assert(m && m.dx > m.dy && m.dy > 0, JSON.stringify(m));
+    assert.deepEqual(r.errors, []);
   });
 
   await t.test('Magic Key: 999 ms shows the panel, 1000 ms locks exactly once', async st => {
