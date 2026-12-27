@@ -1,5 +1,5 @@
 # Virtual NT9 R1
-Updated 2026-12-26 18:40 UTC+8
+Updated 2026-12-27 12:18 UTC+8
 
 把旧手机变成 Mac 的操作键盘。手机端是一份 HTML，Mac 端是一个本地服务。
 
@@ -65,7 +65,29 @@ node bin/nt9.mjs config   # 生成并显示配置文件路径，保存后自动�
 
 配置有误时继续使用旧配置，并在终端说明问题。
 
-**Agent 九格**：默认三列是 Claude Code、Codex CLI、Pi CLI，三行是切换、新开、恢复。
+**Agent 九格**：顶行是 Claude Code、Codex、Pi，显示点一下会去哪个项目。
+
+- 点顶行：立即回到该助手最近用过、且不是当前的位置。1.6 秒内继续点同一格，会按本轮开始时的顺序逐个往回走，走完再循环。
+- 点下两行的项目名：直接到那个位置。
+- 按住顶行半秒后松开，或点右上“全部位置”：查看该助手的所有位置，并恢复已退出的会话或新开。新开和恢复只在这里出现。
+- 手动切换窗口、按其他键或停顿超过 1.6 秒，都会结束本轮。
+
+不是 NT9 启动的助手也会记录，前提是能确认焦点就在它的终端里：
+
+| 终端情况 | 能否识别 |
+|---|---|
+| NT9 新开的会话 | 能，窗口标题唯一 |
+| tmux，开启 `set-titles` 且使用默认标题格式 | 能 |
+| tmux，开启 `focus-events` | 能，但要先离开该窗口一次 |
+| “终端”应用，标题含目录与程序名，且同目录只有一个该助手 | 能 |
+| 标题里显示 tty 的终端 | 能 |
+| 其他情况，包括后台标签页 | 不确定时不记录，手机显示“当前位置未确认” |
+
+想让 tmux 会话都能识别，在 `~/.tmux.conf` 自行加入 `set -g set-titles on` 和 `set -g focus-events on`。NT9 不会改这个文件。
+
+历史保存在 `.nt9/recall.json`，只含项目名、会话编号、窗口号、桌面 ID、tty 和 tmux 位置，不含对话、标题或完整路径。删除该文件即可清空。
+
+新开目录取 `agents` 里 `"do": "launch"` 那一项的 `cwd`。要改回 R3 的固定九格，设 `"agentView": "slots"`，格式如下：
 
 ```json
 { "slot": 1, "name": "Claude Code", "icon": "claude", "kind": "cli", "cli": "claude", "do": "activate" }
@@ -73,16 +95,13 @@ node bin/nt9.mjs config   # 生成并显示配置文件路径，保存后自动�
 { "slot": 7, "name": "Claude Code", "icon": "claude", "kind": "cli", "cli": "claude", "do": "resume", "session": "完整的会话 UUID" }
 ```
 
-- **切换**：把 NT9 启动过的那个会话窗口带到最前。有多个时选最近用过的，写了 `session` 就只认那一个。
-- **新开**：在 `cwd` 目录启动新会话。4 秒内重复点按只开一个。
-- **恢复**：打开指定会话。NT9 已开着就直接切过去；在别处开着就拒绝，不会启动第二份。
 - `cli` 只能是 `claude`、`codex`、`pi`，启动参数固定，不能自定义。
 - 会话编号用 `node bin/nt9.mjs sessions` 查看，或在助手里用 `/status`（Claude Code、Codex）、`/session`（Pi）。空白会话要有内容后才会保存，之后才能恢复。
 - 窗口用“终端”打开。改用 iTerm2：`"cliTerminal": "com.googlecode.iterm2"`（未实测，首次可能弹出确认）。
 - 助手运行在独立的 tmux socket `nt9-agents` 里。停止 NT9 或关掉窗口后助手继续运行，在助手里输入退出命令才会结束。
 - 首次在某个目录启动时，助手可能询问是否信任该目录，请在 Mac 上自己决定。
 
-也可以把任意一格改成桌面应用、指定窗口或现有的 tmux pane：
+固定九格模式下，也可以把任意一格改成桌面应用、指定窗口或现有的 tmux pane：
 
 ```json
 { "slot": 1, "name": "Claude 桌面版", "icon": "claude", "kind": "app", "bundleId": "com.anthropic.claudefordesktop" }
