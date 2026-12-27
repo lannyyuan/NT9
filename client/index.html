@@ -651,6 +651,11 @@ function keyDown(i,el,e){
  if(i===1)armLong(T.lockMs,lockNow);
  if(i===3){press.x=e.clientX;press.y=e.clientY;armLong(T.longMs,enterPad)}
  if(i===4){
+  if(store.get('phoneMic')==='1'){
+   press.phone=true;
+   if(mic){micStop(t('已停止手机采音','Phone mic stopped'));return}
+   micStart(false);press.session=mic;return
+  }
   if(!S?.dictate?.mode){toast(why(S?.dictate?.reason||'dictate_unset'),true);return}
   if(S.dictate.mode==='dual'){
    press.dual=true;
@@ -671,6 +676,10 @@ function release(e){
   if(at>=0&&!p.el.dataset.place){const now=panel.querySelectorAll('.agents>*')[at];if(!now||['act','cli','place','window'].some(k=>now.dataset[k]!==p.el.dataset[k]))return}
  }
  if(p.kind==='cell'){if(!inside){if(mode==='del'||padQuick)armQuick();return}if(p.el.dataset.act==='recall.next'&&(p.fired||held>=T.longMs))showAll(p.el.dataset.cli);else tapCell(p.el);return}
+ if(p.i===4&&p.phone){
+  if(mic&&mic===p.session&&(held>=T.longMs||!inside))micStop(t('已停止手机采音','Phone mic stopped'));
+  return
+ }
  if(p.i===4&&p.dual){
   keepAlive(false);
   if(p.talk)send('dictate',{phase:'release_held'});
@@ -757,7 +766,7 @@ function padUp(e){
  if(!p.moved&&!p.drag&&e.timeStamp-p.t<300&&send('pad.tap',{})&&!p.second)
   lastPadTap={t:e.timeStamp,x:e.clientX,y:e.clientY}
 }
-function cancelAll(){stopGlide();lastPadTap=null;focusAction++;padQuick=false;
+function cancelAll(){micStop();stopGlide();lastPadTap=null;focusAction++;padQuick=false;
  if(press){const p=end();if(p.talk&&live)send('dictate',{phase:'cancel'});keepAlive(false)}
  finishPad(true);lastWs=-1e9;clearTimeout(quickTimer);if(mode==='del')setMode(base);else if(mode==='pad')render();
 }
@@ -813,6 +822,7 @@ document.addEventListener('click',e=>{ // keyboard and switch access: no pointer
  if(e.detail!==0||e.pointerType||!live||!$('#sheet').hidden)return;
  const k=e.target.closest('.key'),c=e.target.closest('.cell,.act');
  if(k&&+k.dataset.key<4)tapKey(+k.dataset.key,e.timeStamp,e.timeStamp);
+ else if(k&&store.get('phoneMic')==='1'){if(mic)micStop();else micStart(false)}
  else if(k&&S?.dictate?.mode==='dual')send('dictate',{phase:'toggle'});
  else if(k&&S?.dictate?.mode){send('dictate',{phase:'press'});send('dictate',{phase:'release'})}
  else if(c)tapCell(c)});
@@ -826,7 +836,7 @@ const loadId=()=>idb('readonly',s=>s.get('id')).catch(()=>null),saveId=v=>idb('r
 
 // UI lives at its bootstrap origin. BLE carries only newline-delimited protocol frames.
 const btID=n=>'7a2b110'+n+'-85fe-43a9-bbc4-1e1917499431';
-const localHost=['localhost','127.0.0.1'].includes(location.hostname);
+const localHost=location.protocol==='http:'&&['localhost','127.0.0.1'].includes(location.hostname);
 const network=localHost?'usb':'wifi', wifiURL=localHost?document.querySelector('meta[name=nt9-lan]')?.content:location.origin;
 let medium=network, btDevice=null, offlineUI=false;
 const mediumLabel=()=>medium==='ble'?'BLE':medium==='usb'?'USB-C':'Wi-Fi';
@@ -907,10 +917,13 @@ class BluetoothLink {
   if(this.depth>=24){this.close();return}
   this.depth++;
   const data=te.encode(s+'\n'),at=Date.now();
+  const audio=s.includes('"type":"mic"')&&s.includes('"op":"data"');
+  const size=audio?220:20;
   this.queue=this.queue.then(async()=>{
-   for(let i=0;i<data.length&&this.readyState===1;i+=20){
+   if(audio&&Date.now()-at>200)return;
+   for(let i=0;i<data.length&&this.readyState===1;i+=size){
     if(Date.now()-at>1500)return this.close();
-    await this.rx.writeValueWithResponse(data.slice(i,i+20));
+    await this.rx.writeValueWithResponse(data.slice(i,i+size));
    }
   }).catch(()=>this.close()).finally(()=>this.depth--);
  }
@@ -993,6 +1006,7 @@ function connect(pair){
  if(medium==='ble')bluetoothProgress(w);
  const auth=async()=>{const m='nt9-auth-v1|'+(medium==='ble'?'nt9:ble:v1':location.origin)+'|'+nonce+'|'+ident.device;const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},ident.key,te.encode(m));if(w===ws)send0({type:'auth',device:ident.device,sig:b64(sig)})};
  w.onmessage=async ev=>{if(w!==ws)return;let m;try{m=JSON.parse(ev.data)}catch{return}
+  if(m.type==='mic'){micReply(m);return}
   if(m.type==='challenge'){nonce=m.nonce;if(pair){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(pair.pub+'|'+nonce)));pair.check=String(((h[0]<<24|h[1]<<16|h[2]<<8|h[3])>>>0)%1e6).padStart(6,'0');if(w===ws)send0({type:'pair',code:pair.code,key:pair.pub,name:deviceName()})}else auth()}
   else if(m.type==='pair_wait')sheetCheck(pair.check);
   else if(m.type==='paired'){ident={device:m.device,key:pair.key};try{await saveId(ident)}catch{toast(t('浏览器不允许保存配对，关闭后需重新配对','This browser cannot save the pairing'),true)}pair=null;auth()}
@@ -1063,12 +1077,91 @@ function laneSettings(draft=[...pinOrder()],pos=0){
   '#savePins':()=>{store.set('laneOrder',JSON.stringify(draft));allOf=null;stamps=[];armed='';closeSheet()}
  });
 }
+// The phone mic is opt-in. A reconnect never reopens it.
+let mic=null;
+function micNote(msg){
+ const el=$('#micInfo');if(el)el.textContent=msg;else toast(msg)
+}
+function micStop(reason='',notify=true){
+ const m=mic;if(!m)return;
+ mic=null;clearTimeout(m.timer);clearTimeout(m.wait);
+ if(notify&&m.sent&&ws===m.ws&&live)send0({type:'mic',op:'stop',conn});
+ m.stream?.getTracks().forEach(t=>t.stop());
+ if(m.node){m.node.onaudioprocess=null;m.node.disconnect()}
+ try{m.encoder?.close()}catch{}
+ m.ctx?.close().catch(()=>{});
+ document.querySelector('[data-key="4"]')?.style.removeProperty('box-shadow');
+ if($('#micTest'))$('#micTest').textContent=t('试音 5 秒','Test 5s');
+ if(reason)micNote(reason)
+}
+async function micStart(test){
+ if(mic||!live||document.hidden)return;
+ if(!navigator.mediaDevices?.getUserMedia||!window.AudioEncoder||!window.AudioData)return micNote(t('请用安全连接及支持 Opus 的 Chrome','Use Chrome with Opus on a secure origin'));
+ const m=mic={ws,test,seq:0,frames:[],peak:0};
+ const fail=()=>{if(mic===m)micStop(t('采音失败，请检查麦克风权限或编码支持','Check microphone permission or Opus support'))};
+ try{
+  m.ctx=new AudioContext({sampleRate:48000});m.ctx.resume().catch(fail);
+  micNote(t('正在请求手机麦克风','Requesting phone microphone'));
+  m.wait=setTimeout(fail,25000);
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true},video:false});
+  if(mic!==m){stream.getTracks().forEach(t=>t.stop());return}
+  m.stream=stream;stream.getAudioTracks()[0].onended=fail;
+  m.encoder=new AudioEncoder({error:fail,output:chunk=>{
+   if(mic!==m||!m.ready)return;
+   const bytes=new Uint8Array(chunk.byteLength);chunk.copyTo(bytes);
+   m.frames.push(b64(bytes));if(m.frames.length<2)return;
+   const a=m.frames.splice(0);m.seq++;
+   if(m.ws!==ws||!live||ws.bufferedAmount>16384||ws.depth>3)return;
+   send0({type:'mic',conn,op:'data',i:m.seq,a})
+  }});
+  m.encoder.configure({codec:'opus',sampleRate:48000,numberOfChannels:1,bitrate:medium==='ble'?6800:24000,bitrateMode:'constant',opus:{frameDuration:medium==='ble'?60000:20000}});
+  const src=m.ctx.createMediaStreamSource(stream),node=m.node=m.ctx.createScriptProcessor(2048,1,1);
+  let samples=0;
+  node.onaudioprocess=e=>{
+   if(mic!==m||!m.ready||m.encoder.encodeQueueSize>4)return;
+   const data=e.inputBuffer.getChannelData(0);
+   try{
+    const f=new AudioData({format:'f32',numberOfChannels:1,numberOfFrames:data.length,sampleRate:48000,timestamp:Math.round(samples*1e6/48000),data});
+    samples+=data.length;m.encoder.encode(f);f.close()
+   }catch{fail()}
+  };
+  src.connect(node);node.connect(m.ctx.destination);
+  clearTimeout(m.wait);m.wait=setTimeout(fail,3500);
+  m.sent=true;send0({type:'mic',op:'start',conn,test});
+  document.querySelector('[data-key="4"]').style.boxShadow='inset 0 0 0 3px #ff8676';
+  if($('#micTest'))$('#micTest').textContent=t('停止试音','Stop test')
+ }catch{fail()}
+}
+function micReply(x){
+ if(x.event==='route'&&$('#phoneMic')){
+  if(x.ok){store.set('phoneMic','1');sheetSettings()}
+  else micNote(t('Mac 未就绪 · 需 BlackHole 2ch 和豆包双模式。仍可试音。','Need BlackHole 2ch and dual mode. You can still test.'))
+  return
+ }
+ const m=mic;if(!m)return;
+ if(x.event==='ready'){
+  m.ready=true;clearTimeout(m.wait);
+  micNote(t('手机采音中 · ','Phone mic · ')+mediumLabel());
+  m.timer=setTimeout(()=>micStop(m.test?t('试音结束 · Mac 收到 ','Test complete · Mac received ')+(m.n||0)+t(' 帧 · 峰值 ',' frames · peak ')+m.peak+'%':t('已到单次时限','Time limit')),m.test?5000:149000)
+ }else if(x.event==='level'){
+  m.peak=Math.max(m.peak,x.peak);m.n=x.n;
+  if(m.test)micNote(mediumLabel()+' · Mac '+x.n+t(' 帧 · 电平 ',' frames · level ')+x.peak+'%')
+ }else micStop(x.event==='driver'?t('请先配置 BlackHole 2ch 和豆包','Set up BlackHole 2ch and Doubao first'):t('采音已停止 · ','Mic stopped · ')+x.event,false)
+}
+function micSettings(){
+ micStop();
+ openSheet('<h1>'+t('听写麦克风','Dictation microphone')+'</h1><div class="opts"><button id="hostMic">Mac</button><button id="phoneMic">'+t('手机 → BlackHole 2ch','Phone → BlackHole 2ch')+'</button></div><p id="micInfo" role="status">'+mediumLabel()+t(' · 试音只显示 Mac 收到的电平，不保存、不送豆包。手机听写需在豆包选择 BlackHole 2ch。',' · Test only measures incoming audio. Select BlackHole 2ch in Doubao for dictation.')+'</p><div class="opts"><button id="micTest">'+t('试音 5 秒','Test 5s')+'</button><button id="micBack">'+t('返回','Back')+'</button></div>',{
+ '#micTest':()=>mic?micStop(t('已停止','Stopped')):micStart(true),'#micBack':()=>{micStop();sheetSettings()},
+ '#hostMic':()=>{micStop();store.set('phoneMic','0');sheetSettings()},
+ '#phoneMic':()=>{micStop();send0({type:'mic',op:'probe',conn})}
+ })
+}
 function sheetSettings(){
  const canFull=!!document.documentElement.requestFullscreen,canBuzz=!!navigator.vibrate,canWake=!!navigator.wakeLock;
  const tips=[!canWake&&t('常亮不可用：请在系统设置里延长自动锁定时间。','Keep awake is unavailable: extend auto-lock in system settings.'),!canFull&&t('全屏不可用：可从分享菜单添加到主屏幕，添加后需重新配对。','Full screen is unavailable: add to the Home Screen, then pair again.'),!canBuzz&&t('此浏览器不支持震动。','This browser has no vibration.')].filter(Boolean).join(' ');
  const tog=(k,ok,z,e)=>'<button data-tog="'+k+'" '+(ok?'':'disabled ')+'class="'+(ok&&store.get(k,'1')==='1'?'on':'')+'" aria-pressed="'+(ok&&store.get(k,'1')==='1')+'">'+t(z,e)+'</button>';
- openSheet('<h1>'+t('设置','Settings')+'</h1><div class="opts"><button id="cursorStyle">'+t('远程光标','Cursor')+' · '+({arrow:t('红箭头','Arrow'),ring:t('红圈','Ring'),off:t('关','Off')})[pointerStyle()]+'</button><button id="laneConfig">'+t('固定前三列','Pin first 3')+'</button><button id="connections">'+t('连接方式','Connection')+' · '+mediumLabel()+'</button></div>'+looks()+'<div class="opts">'+tog('wake',canWake,'常亮','Keep awake')+tog('buzz',canBuzz,'震动','Vibrate')+'<button id="full" '+(canFull?'':'disabled')+'>'+t('全屏','Full screen')+'</button><button data-arm="unpair" '+(ident?'':'disabled')+'>'+(armed==='unpair'?t('再点确认','Tap again'):t('解除配对','Unpair'))+'</button><button data-arm="wipe">'+(armed==='wipe'?t('再点确认','Tap again'):t('清除偏好','Clear preferences'))+'</button><button class="go" id="close">'+t('完成','Done')+'</button></div>'+(tips?'<p>'+tips+'</p>':''),{
- '#cursorStyle':()=>{const style=pointerStyles[(pointerStyles.indexOf(pointerStyle())+1)%3];store.set('cursor',style);if(live)send('pad.cursorHide',{});sheetSettings()},
+ openSheet('<h1>'+t('设置','Settings')+'</h1><div class="opts"><button id="micSource">'+t('麦克风','Mic')+' · '+(store.get('phoneMic')==='1'?t('手机','Phone'):'Mac')+'</button><button id="cursorStyle">'+t('远程光标','Cursor')+' · '+({arrow:t('红箭头','Arrow'),ring:t('红圈','Ring'),off:t('关','Off')})[pointerStyle()]+'</button><button id="laneConfig">'+t('固定前三列','Pin first 3')+'</button><button id="connections">'+t('连接方式','Connection')+' · '+mediumLabel()+'</button></div>'+looks()+'<div class="opts">'+tog('wake',canWake,'常亮','Keep awake')+tog('buzz',canBuzz,'震动','Vibrate')+'<button id="full" '+(canFull?'':'disabled')+'>'+t('全屏','Full screen')+'</button><button data-arm="unpair" '+(ident?'':'disabled')+'>'+(armed==='unpair'?t('再点确认','Tap again'):t('解除配对','Unpair'))+'</button><button data-arm="wipe">'+(armed==='wipe'?t('再点确认','Tap again'):t('清除偏好','Clear preferences'))+'</button><button class="go" id="close">'+t('完成','Done')+'</button></div>'+(tips?'<p>'+tips+'</p>':''),{
+ '#micSource':micSettings,'#cursorStyle':()=>{const style=pointerStyles[(pointerStyles.indexOf(pointerStyle())+1)%3];store.set('cursor',style);if(live)send('pad.cursorHide',{});sheetSettings()},
  ...lookBind(sheetSettings),'#connections':()=>connections(),'#laneConfig':()=>laneSettings(),
  '[data-tog]':b=>{const k=b.dataset.tog,on=store.get(k,'1')!=='1';store.set(k,on?'1':'0');if(k==='wake'){if(on)keepAwake();else wake?.release()}sheetSettings()},
  '#full':toggleFull,'#close':()=>{armed='';ident?closeSheet():sheetPair()},

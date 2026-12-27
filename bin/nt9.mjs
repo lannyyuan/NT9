@@ -13,6 +13,7 @@ import { Helper, buildHelper } from '../server/helper.mjs';
 import { Actions } from '../server/actions.mjs';
 import { Cli, CLIS } from '../server/cli.mjs';
 import { startBLE } from '../server/ble.mjs';
+import { buildMic } from '../server/mic.mjs';
 import { Gateway } from '../server/gateway.mjs';
 import { Metrics, report } from '../server/metrics.mjs';
 
@@ -60,7 +61,7 @@ async function start() {
   const up = new Promise(r => { const t = setTimeout(r, 5000); helper.on('event', e => { if (e === 'up') { clearTimeout(t); r(); } }); });
   helper.start(); await up;
   const devices = new Devices(dir), actions = new Actions(config, helper, undefined, { dir }, { file: path.join(dir, 'recall.json') });
-  const gw = new Gateway({ config, devices, actions, metrics: new Metrics(dir), tls });
+  const gw = new Gateway({ config, devices, actions, micBin:opt['dry-run']?null:buildMic(dir), metrics: new Metrics(dir), tls });
   try { await gw.listen(port, address); } catch (e) { helper.stop(); die(e.code === 'EADDRINUSE' ? `端口 ${port} 已被占用。换一个：--port 9910` : e.message); }
   if(opt.usb) {
     try {await gw.enableUSB(); say('USB-C · http://localhost:'+gw.port+' · adb reverse tcp:'+gw.port+' tcp:'+gw.port)}

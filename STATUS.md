@@ -74,3 +74,7 @@ R2 见 `reports/R2-CONNECTIONS.md`。以下为 R1 记录。
 
 - 已部署到 Mac 当前 NT9 实例及小米 8 原页面，保持 USB 在线，蓝牙仍广播。仅本机 .nt9/config.json 启用 dual，通用安装默认关闭。
 - 19 个核心用例和 4 个双浏览器听写用例通过。Swift 隔离拦截验证右 Option 61、Space 49 按下和松开、右 Option 释放，以及右 Command 54 按下释放。未启动真实语音或向前台输入，豆包实听待 Owner 验收。
+
+## 2026-12-27 · 手机麦克风
+复用经认证的 USB、Wi-Fi、BLE 连接传送 Opus。先以合成信号验证，保留 Mac 麦克风。
+- USB、WSS、加密 GATT 已用小米 8 发送合成音并在 Mac 解码。试音及设备要求见 reports/PHONE-MIC.md。真实麦克风和豆包识别待验，默认保留原有 Mac 采音。

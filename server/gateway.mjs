@@ -1,4 +1,5 @@
 // One HTTP(S) page, one WebSocket, one active device.
+import {microphone} from './mic.mjs';
 import http from 'node:http';
 import https from 'node:https';
 import crypto from 'node:crypto';
@@ -32,6 +33,7 @@ export class Gateway extends EventEmitter {
     super();
     Object.assign(this, { now: Date.now, ...o, limits: { ...LIMITS, ...o.limits } });
     this.actions.recall?.on('change', recall => { if (this.active?.id) this.send(this.active, { type: 'recall', recall }); }).on('fault', e => this.emit('fault', e));
+    this.audio=microphone(o.micBin,this.actions,(c,m)=>this.send(c,m));
     this.active = null; this.waiting = null; this.html = fs.readFileSync(path.join(ROOT, 'client', 'index.html'), 'utf8');
   }
   listen(port, address = '127.0.0.1') {
@@ -103,7 +105,7 @@ export class Gateway extends EventEmitter {
   /** Runs once per connection. Ends any held talk and drops whatever was still queued. */
   closed(c) {
     if (c.gone) return;
-    c.gone = true; clearTimeout(c.timer); clearTimeout(c.talkTimer);
+    c.gone = true; this.audio?.stop(c); clearTimeout(c.timer); clearTimeout(c.talkTimer);
     if (this.waiting?.c === c) { this.waiting = null; this.emit('pair_gone'); }
     if (this.active === c) { this.active = null; this.actions.recall?.interrupt(); this.actions.linkLost(); this.emit('offline', c.device); }
   }
@@ -111,6 +113,10 @@ export class Gateway extends EventEmitter {
   message(c, m) {
     if (c.gone) return;
     if (c.device) {
+      if (m.type === 'mic' && this.active===c && m.conn===c.id){
+        if(!this.audio)return this.send(c,{type:'mic',event:'unavailable'});
+        return this.audio.message(c,m);
+      }
       if (m.type === 'req') return this.request(c, m);
       if (m.type === 'ble_setup' && this.active === c && c.origin !== 'nt9:ble:v1') { this.emit('ble_setup'); return; }
       if (m.type === 'ping') return this.ping(c, m);
@@ -192,6 +198,7 @@ export class Gateway extends EventEmitter {
       if (extra.final && !move) this.metrics?.action(m.action, m.slot, status, extra.reason, this.now() - t0);
     };
     const refuse = reason => ack('rejected', { reason, final: true });
+    if(c.mic&&!c.mic.test&&!ending)return refuse('unavailable');
     const late = this.late(c, m.t);
     if (!ending) {
       if (late > this.limits.staleMs) return refuse('expired');
