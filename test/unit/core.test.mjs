@@ -143,3 +143,18 @@ test('desktop targets require verified windows and never accept unbound Pi', asy
   assert.equal(r.status,'timeout'); assert.equal(r.reason,'window_unverified');
   assert(calls.includes('raise'));
 });
+
+test('desktop card targets only a current window in the named app',async()=>{
+ const m={action:'desktop.open',cli:'codex',window:42};
+ assert(wellFormed(m));
+ for(const window of [0,-1,1.5,'42',null])assert(!wellFormed({...m,window}));
+ const calls=[];let active=41;
+ const helper={call:async(cmd,args)=>{
+   if(cmd==='desktopInventory')return {detail:{apps:{'com.openai.codex':{running:true,windows:[41,42].map(id=>({id,desktop:id-40,active:id===active}))}}}};
+   calls.push(cmd);active=args.window;return {status:'confirmed'};
+ }};
+ const a=new Actions(JSON.parse(fs.readFileSync(DEFAULT_CONFIG)),helper);
+ assert.equal((await a.desktopStatus()).codex.windows.length,2);
+ assert.equal((await a.run({...m,window:77})).reason,'window_missing');
+ assert.equal((await a.run(m)).status,'confirmed');assert.equal(active,42);assert.deepEqual(calls,['raise']);
+});

@@ -17,7 +17,7 @@ export function wellFormed(m) {
   if (!ACTIONS.has(m.action)) return false;
   const extra = Object.keys(m).filter(k => !['v', 'type', 'id', 'action', 't'].includes(k)).sort().join();
   if (['agent.select', 'magic.trigger', 'ws.goto'].includes(m.action)) return extra === 'slot' && isSlot(m.slot);
-  if (m.action === 'desktop.open') return extra === 'cli' && DESKTOP.has(m.cli);
+  if (m.action === 'desktop.open') return DESKTOP.has(m.cli) && (extra === 'cli'||(extra==='cli,window'&&Number.isSafeInteger(m.window)&&m.window>0));
   if (m.action === 'recall.next' || m.action === 'recall.new') return extra === 'cli' && CLI_NAMES.includes(m.cli);
   if (m.action === 'recall.go' || m.action === 'recall.resume') return extra === 'place' && typeof m.place === 'string' && PLACE_ID.test(m.place);
   if (m.action === 'pad.move') return extra === 'dx,dy' && isDelta(m.dx) && isDelta(m.dy);
@@ -47,12 +47,12 @@ export class Actions {
     return Object.fromEntries([...this.desktopApps].map(([cli, id]) => {
       const app = apps?.[id], wins = app?.windows ?? [];
       const first = wins.find(w => w.active) ?? wins[0];
-      return [cli, { count:wins.length, active:!!first?.active, desktop:first?.desktop ?? null,
+      return [cli, { count:wins.length, windows:wins.map(({id,desktop,active})=>({id,desktop,active})).sort((a,b)=>a.id-b.id), active:!!first?.active, desktop:first?.desktop ?? null,
         running:!!app?.running, reason:!id ? 'desktop_unset' : !apps ? 'helper_down' : !app ? 'not_installed' : null }];
     }));
   }
 
-  async desktopOpen(cli, stage) {
+  async desktopOpen(cli, stage, id) {
     const bundleId = this.desktopApps.get(cli);
     if (!bundleId) return no('desktop_unset');
     const apps = await this.inventory();
@@ -62,17 +62,18 @@ export class Actions {
     const wins = app.windows, at = wins.findIndex(w => w.active);
     // Walk a stable sequence even though macOS reorders windows on activation.
     const ordered = [...wins].sort((a,b) => a.id-b.id);
-    const target = at < 0 ? wins[0] : ordered[(ordered.findIndex(w=>w.active)+1)%ordered.length];
+    const target = id!=null ? wins.find(w=>w.id===id) : at < 0 ? wins[0] : ordered[(ordered.findIndex(w=>w.active)+1)%ordered.length];
+    if(id!=null&&!target)return no('window_missing');
     const raise = () => this.helper.call('raise', {bundleId,window:target.id}, stage);
     const activate = () => this.helper.call('app',{bundleIds:[bundleId],launch:true},stage);
     let result = target ? await raise() : await activate();
-    if (target && ['window_hidden','no_hotkey','window_missing'].includes(result.reason)) result = await activate();
+    if (id==null && target && ['window_hidden','no_hotkey','window_missing'].includes(result.reason)) result = await activate();
     if (result.status === 'rejected') return result;
     let last;
     for (let i=0;i<16;i++) {
       const now = (await this.inventory())?.[bundleId]?.windows ?? [];
       const front = now.find(w=>w.active);
-      if (front && (!target || front.id===target.id || !now.some(w=>w.id===target.id))) {
+      if (front && (!target || front.id===target.id || (id==null && !now.some(w=>w.id===target.id)))) {
         if (last===front.id) return {status:'confirmed',detail:{did:'activated',desktop:front.desktop,gui:cli}};
         last=front.id;
       } else last=null;
@@ -134,7 +135,7 @@ export class Actions {
 
   run(m, stage) {
     const h = this.helper, c = this.config, [group, verb] = m.action.split('.');
-    if (m.action === 'desktop.open') return this.desktopOpen(m.cli, stage);
+    if (m.action === 'desktop.open') return this.desktopOpen(m.cli, stage, m.window);
     if (group === 'recall') return verb === 'next' ? this.recall.next(m.cli, stage) : verb === 'new' ? this.recall.launch(m.cli, stage) : verb === 'go' ? this.recall.go(m.place, stage) : this.recall.resume(m.place, stage);
     if (m.action === 'agent.select') return this.agent(c.agents.find(a => a.slot === m.slot), stage);
     if (m.action === 'magic.trigger') return this.magic(m.slot, stage);
