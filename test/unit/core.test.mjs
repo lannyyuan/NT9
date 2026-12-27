@@ -186,3 +186,20 @@ test('App decks accept named shortcuts only and resolve the target on the host',
   }
   for(const action of ['editor.closeDoc','editor.newTab','browser.newline','browser.save'])assert(!wellFormed({action}));
 });
+
+test('Settings validate IDs, keep edits local and persist by language',async()=>{
+ const {Preferences}=await import('../../server/preferences.mjs');
+ const {a,h}=setup(),dir=tmp();
+ let answer='next';
+ a.prefs=new Preferences(dir,async()=>answer);
+ const edit={action:'prefs.edit',slot:6,lang:'en'},bind={action:'prefs.bind',slot:4,choice:'textedit'};
+ assert(wellFormed(edit)&&wellFormed(bind));
+ for(const bad of [{...edit,text:'x'},{...edit,slot:4},{...bind,choice:'chrome'},{...bind,path:'x'}])assert(!wellFormed(bad));
+ assert.equal((await a.run(bind)).status,'confirmed');
+ assert.equal((await a.run(edit)).status,'confirmed');
+ assert.equal(new Preferences(dir).text(6,'en','continue'),'next');
+ assert.equal(a.prefs.text(6,'zh','继续'),'继续');
+ assert.equal(a.prefs.app({slot:4}).bundleIds[0],'com.apple.TextEdit');
+ answer='bad\ntext';assert.equal((await a.run(edit)).status,'rejected');
+ answer='';await a.run(edit);assert.equal(a.prefs.text(6,'en','continue'),'continue');
+});

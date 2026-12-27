@@ -130,6 +130,31 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.equal(await page.locator('[data-path="ble"]').count(),1);
   });
 
+  await t.test('Settings tiles, navigation and bindings stay inside the screen', async st => {
+    const r=await rig(st,{clock:false,places:MANY}), p=r.page;
+    p.setDefaultTimeout(3500);
+    await p.click('#gear');
+    assert.equal(await p.locator('.tiles button').count(),6);
+    const check=async()=>assert.equal(await p.evaluate(()=>{
+      const s=document.querySelector('#sheet'),k=document.querySelector('#keys');
+      return s.scrollHeight<=s.clientHeight+1 && s.scrollWidth<=s.clientWidth+1 && s.getBoundingClientRect().right<=k.getBoundingClientRect().left+1;
+    }),true);
+    await check();
+    await p.click('#bindings');await p.click('#bindBrowser');await p.click('#bind_chrome');
+    await p.waitForSelector('#bindBrowser');assert.match(await p.textContent('#bindBrowser'),/Chrome/);
+    await p.click('#editPhrases');assert.equal(await p.locator('.matrix button').count(),6);
+    assert.match(await p.textContent('#phrase6'),/继续/);
+    for(const width of [800,640]){
+      await p.setViewportSize({width,height:width/2});
+      for(const cat of ['sound','link','cursor','keys','general']){
+        await p.click('#tab_'+cat);await check();
+      }
+      await p.click('[data-lang="en"]');await check();
+    }
+    await p.click('#prefBack');await p.click('#advancedPrefs');await p.waitForSelector('#manage');
+    await p.click(r.key(2));assert(await p.isHidden('#sheet'));
+  });
+
   await t.test('no clipping or scrolling in any view, theme, language or panel', async st => {
     const { page, errors, key, hold, recall } = await rig(st, { clock: false, places: MANY }); recall.places.find(p => p.project === 'InkMesh').lost = 'place_moved'; recall.unsure = true; recall.changed();
     fs.mkdirSync(shots, { recursive: true });

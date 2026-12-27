@@ -80,7 +80,7 @@ for(const pathName of ['USB','Wi-Fi','BLE'])test('Synthetic Opus over '+pathName
    osc.connect(dest);osc.start();window.fake=dest.stream;return dest.stream
   }});
  });
- await page.click('#gear');await page.click('#micSource');await page.click('#micTest');
+ await page.click('#gear');await page.click('#soundDetails');await page.click('#micTest');
  await page.waitForTimeout(2000);
  const stats=await page.evaluate(()=>[mic?.n,mic?.peak,document.querySelector('#micInfo')?.innerText]);
  console.log(pathName,stats);assert(stats[2].startsWith(pathName));assert(stats[0]>=(pathName==='BLE'?20:45)&&stats[1]>0);

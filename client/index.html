@@ -234,6 +234,29 @@ svg{width:1.6em;height:1.6em;flex:none}
 .mouseDeck .deck .act{padding:0 2px;flex:1 1 0;font-size:clamp(11px,1.65vmax,16px)}
 .mouseDeck .deck .act.symbol{font-size:clamp(19px,3vmax,26px)}
 .mouseDeck .deck .held{color:var(--a);background:var(--key);border-color:var(--a)}
+#app>.prefs{position:relative;grid-area:1/1/3/2;inset:auto;transform:none;width:100%;height:100%;padding:0;min-height:0;min-width:0}
+#app>.prefs>div{margin:0;max-width:none;height:100%;gap:6px}
+.prefs header,.prefs .opts,.prefs .pair{display:flex;gap:5px;align-items:stretch;flex-wrap:nowrap}
+.prefs header{align-items:center;color:var(--a);height:42px}
+.prefs header strong{flex:1}
+.prefs header button{min-width:56px}
+.prefs button{padding:2px 5px;min-height:39px;font-size:clamp(12px,3.8vmin,17px);overflow-wrap:anywhere}
+.prefs .opts button,.prefs .pair button{flex:1;min-width:0}
+.prefs .tiles,.prefs .split,.prefs .matrix{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;flex:1;min-height:0}
+.prefs .tiles button{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;padding:clamp(6px,2.6vmin,14px);font-size:clamp(14px,4.4vmin,21px)}
+.prefs .tiles span,.prefs header small{color:var(--sub);font-size:clamp(11px,3.4vmin,15px);font-weight:500}
+.prefs .tiles b{line-height:1.18}
+.prefs .tiles #micSource{color:var(--a)}
+.prefs .tiles #advancedPrefs{border-color:var(--a);color:var(--a)}
+.prefs .split{grid-template-columns:24% minmax(0,1fr);gap:10px}
+.prefs nav,.prefs article{display:flex;flex-direction:column;gap:5px;min-width:0}
+.prefs nav button,.prefs article>.pair,.prefs article>.opts,.prefs article>button{flex:1}
+.prefs article p{line-height:1.25;font-size:clamp(11px,3.6vmin,15px)}
+.prefs article{justify-content:center}
+.prefs .matrix{grid-template-columns:1fr 1fr}
+.prefs [data-arm].on{color:#ffa78c;border-color:currentColor}
+@media(max-height:325px),(orientation:portrait) and (max-width:325px){.prefs button{min-height:34px}.prefs nav,.prefs article{gap:3px}.prefs .tiles button{padding:6px}}
+
 </style>
 </head>
 <body>
@@ -606,7 +629,7 @@ function send(action,extra,el){
  ws.send(JSON.stringify({v:1,type:'req',id,action,t:Date.now(),...extra}));
  if(['pad.move','pad.scroll','pad.nav','pad.cursorHide'].includes(action))return true;
  const p={action,epoch:focusAction,slot:extra?.slot,t0:performance.now(),sel:el?.dataset?.act?['act','slot','cli','place','window'].filter(k=>el.dataset[k]).map(k=>'[data-'+k+'="'+CSS.escape(el.dataset[k])+'"]').join(''):null};
- p.timer=setTimeout(()=>{pending.delete(id);mark(p,'fail');toast(why('no_confirm'),true)},/^(agent\.select|recall\.(resume|new))$/.test(action)?40000:(action.startsWith('recall.')||action==='desktop.open')?18000:action==='magic.trigger'?8500:5000);
+ p.timer=setTimeout(()=>{pending.delete(id);mark(p,'fail');toast(why('no_confirm'),true)},/^(agent\.select|recall\.(resume|new))$/.test(action)?40000:(action.startsWith('recall.')||action==='desktop.open')?18000:action==='prefs.edit'?55000:action==='magic.trigger'?8500:5000);
  pending.set(id,p);mark(p,'wait');return true;
 }
 function mark(p,cls){p.cls=cls;if(!p.sel)return;const el=panel.querySelector('.cell'+p.sel);if(!el)return;el.classList.remove('wait','sent','done','fail');el.classList.add(cls);if(cls!=='wait')setTimeout(()=>el.classList.remove(cls),1500)}
@@ -618,6 +641,7 @@ function onAck(m){
  clearTimeout(p.timer);pending.delete(m.id);
  if(m.reason==='superseded'){const el=p.sel&&panel.querySelector('.cell'+p.sel);el?.classList.remove('wait','sent');return} // a newer press took over
  if(m.detail?.units&&(mode==='del'||padQuick)){units=m.detail.units;const c=panel.querySelectorAll('[data-act^="del."]');['word','sentence','line','all'].forEach((u,i)=>{const ok=units.includes(u);c[i]?.classList.toggle('off',!ok);if(ok)delete c[i]?.dataset.no;else if(c[i])c[i].dataset.no='range_unsupported'})}
+ if(p.action.startsWith('prefs.'))return prefsReply(m,p);
  if(p.action.startsWith('dictate'))return onDictate(m);
  if(m.status==='rejected'||m.status==='timeout'){mark(p,'fail');toast(why(m.reason)+(m.detail?.preview?' · '+m.detail.preview:''),true);return}
  mark(p,m.status==='confirmed'?'done':'sent');
@@ -1013,7 +1037,7 @@ async function choose(id,force=false){
 }
 const paths={'[data-path]':b=>choose(b.dataset.path)};
 function connections(msg=''){
- openSheet('<h1>'+t('连接方式','Connection')+'</h1>'+choices()+'<p>'+esc(msg||t('USB-C 需先连接已授权的 Android 手机。蓝牙只传指令与状态。','USB-C requires an authorised Android phone. Bluetooth carries commands and status only.'))+'</p><p>'+t('本地界面','Local UI')+' · '+(offlineUI?t('已保存','Saved'):t('未确认缓存','Cache not confirmed'))+'</p><button id="return">'+t('返回','Back')+'</button>',{...paths,'#return':()=>ident?closeSheet():sheetPair()});
+ openSheet('<h1>'+t('连接方式','Connection')+'</h1>'+choices()+'<p>'+esc(msg||t('USB-C 需先连接已授权的 Android 手机。蓝牙使用已缓存的界面。','USB-C requires an authorised Android phone. Bluetooth uses the cached interface.'))+'</p><p>'+t('本地界面','Local UI')+' · '+(offlineUI?t('已保存','Saved'):t('未确认缓存','Cache not confirmed'))+'</p><button id="return">'+t('返回','Back')+'</button>',{...paths,'#return':()=>ident?closeSheet():sheetPair()});
 }
 
 
@@ -1091,8 +1115,8 @@ function deviceName(){const u=navigator.userAgent;const os=/Android/.test(u)?'An
 
 /* ---------- sheets ---------- */
 const sheet=$('#sheet');
-function openSheet(html,bind){cancelAll();sheet.innerHTML='<div>'+html+'</div>';sheet.hidden=false;for(const [s,f] of Object.entries(bind||{}))sheet.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b))}
-function closeSheet(){sheet.hidden=true;sheet.innerHTML='';render()}
+function openSheet(html,bind){detachPrefs();cancelAll();sheet.innerHTML='<div>'+html+'</div>';sheet.hidden=false;for(const [s,f] of Object.entries(bind||{}))sheet.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b))}
+function closeSheet(){detachPrefs();sheet.hidden=true;sheet.innerHTML='';render()}
 const pick=(key,cur,list)=>'<div class="opts">'+list.map(([v,l])=>'<button data-'+key+'="'+v+'" class="'+(v===cur?'on':'')+'" aria-pressed="'+(v===cur)+'">'+l+'</button>').join('')+'</div>';
 const looks=()=>pick('lang',lang,[['zh','简体中文'],['en','English']])+pick('theme',theme,[['mono','Mono'],['cool','Cool'],['warm','Warm']]);
 const lookBind=again=>({'[data-lang]':b=>{store.set('lang',lang=b.dataset.lang);render();again()},'[data-theme]':b=>{store.set('theme',theme=b.dataset.theme);render();again()}});
@@ -1133,7 +1157,7 @@ function laneSettings(draft=[...pinOrder()],pos=0){
  const list=channels().map(x=>x.cli);
  const positions=draft.map((c,i)=>'<button data-pos="'+i+'" class="'+(i===pos?'on':'')+'">'+(i+1)+' · '+esc(nick(c))+'</button>').join('');
  const choices=list.map(c=>'<button data-pin="'+esc(c)+'" class="'+(draft[pos]===c?'on':'')+'">'+esc(nick(c))+'</button>').join('');
- openSheet('<h1>'+t('固定前三列','Pin first 3')+'</h1><div class="opts">'+positions+'</div><p>'+t('先点列号，再选 Agent。已固定的会交换位置，其余共用第四列。','Choose a column, then an agent. Pinned agents swap positions. Others share column 4.')+'</p><div id="pinSet">'+choices+'</div><div class="opts"><button id="cancelPins">'+t('取消','Cancel')+'</button><button id="defaults">'+t('恢复默认','Defaults')+'</button><button class="go" id="savePins">'+t('保存','Save')+'</button></div>',{
+ prefsOpen('<h1>'+t('固定前三列','Pin first 3')+'</h1><div class="opts">'+positions+'</div><p>'+t('先点列号，再选智能体。已固定的会交换位置，其余共用第四列。','Choose a column, then an agent. Pinned agents swap positions. Others share column 4.')+'</p><div id="pinSet">'+choices+'</div><div class="opts"><button id="cancelPins">'+t('取消','Cancel')+'</button><button id="defaults">'+t('恢复默认','Defaults')+'</button><button class="go" id="savePins">'+t('保存','Save')+'</button></div>',{
   '[data-pos]':b=>laneSettings(draft,+b.dataset.pos),
   '[data-pin]':b=>{const c=b.dataset.pin,i=draft.indexOf(c);if(i>=0)draft[i]=draft[pos];draft[pos]=c;laneSettings(draft,(pos+1)%3)},
   '#cancelPins':sheetSettings,'#defaults':()=>laneSettings([...FIXED],0),
@@ -1201,7 +1225,8 @@ function micReply(x){
   else{$('#done').disabled=false;micNote(t('手机采音需要 BlackHole 2ch 和豆包双模式，可先选 Mac 麦克风。','Phone requires BlackHole 2ch and Doubao dual mode. You can select Mac mic.'))}
   return
  }
- if(x.event==='route'&&$('#phoneMic')){
+ if(x.event==='route'&&($('#phoneMic')||$('#micSource')?.dataset.probing)){
+  if(!x.ok&&$('#micSource'))advanced('sound');
   if(x.ok){store.set('phoneMic','1');sheetSettings()}
   else micNote(t('Mac 未就绪 · 需 BlackHole 2ch 和豆包双模式。仍可试音。','Need BlackHole 2ch and dual mode. You can still test.'))
   return
@@ -1216,24 +1241,100 @@ function micReply(x){
   if(m.test)micNote(mediumLabel()+' · Mac '+x.n+t(' 帧 · 电平 ',' frames · level ')+x.peak+'%')
  }else micStop(x.event==='driver'?t('请先配置 BlackHole 2ch 和豆包','Set up BlackHole 2ch and Doubao first'):t('采音已停止 · ','Mic stopped · ')+x.event,false)
 }
-function micSettings(){
- micStop();
- openSheet('<h1>'+t('听写麦克风','Dictation microphone')+'</h1><div class="opts"><button id="hostMic">Mac</button><button id="phoneMic">'+t('手机 → BlackHole 2ch','Phone → BlackHole 2ch')+'</button></div><p id="micInfo" role="status">'+mediumLabel()+t(' · 试音只显示 Mac 收到的电平，不保存、不送豆包。手机听写需在豆包选择 BlackHole 2ch。',' · Test only measures incoming audio. Select BlackHole 2ch in Doubao for dictation.')+'</p><div class="opts"><button id="micTest">'+t('试音 5 秒','Test 5s')+'</button><button id="micBack">'+t('返回','Back')+'</button></div>',{
- '#micTest':()=>mic?micStop(t('已停止','Stopped')):micStart(true),'#micBack':()=>{micStop();sheetSettings()},
- '#hostMic':()=>{micStop();store.set('phoneMic','0');sheetSettings()},
- '#phoneMic':()=>{micStop();send0({type:'mic',op:'probe',conn})}
- })
+function prefsReply(m,p){
+ const sub=sheet.querySelector('article')?.dataset.sub;
+ if(m.status!=='confirmed'){const msg=m.reason==='cancelled'?t('已取消','Cancelled'):t('操作未完成，请检查 Mac','Check Mac and retry');if(sub&&sub!=='manage')advanced('keys',sub,msg);else toast(msg,true);return}
+ if(S&&m.detail?.prefs)S.prefs=m.detail.prefs;
+ if(m.detail?.installed)availableApps=m.detail.installed;
+ if(p.action==='prefs.edit'){if(sub==='phrases')advanced('keys',sub,t('已保存','Saved'));return}
+ if(sub==='1'||sub==='4')advanced('keys',p.action==='prefs.bind'&&+sub===p.slot?'':sub)
+}
+function detachPrefs(){
+ if(!sheet.classList.contains('prefs'))return;
+ sheet.classList.remove('prefs');document.body.append(sheet);
+ panel.inert=$('#bar').inert=false;
+}
+function prefsOpen(html,handlers){
+ openSheet(html,handlers);app.append(sheet);sheet.classList.add('prefs');
+ panel.inert=$('#bar').inert=true;sheet.scrollTop=0
+}
+function leavePrefs(){armed='';micStop();ident?closeSheet():sheetPair()}
+$('#keys').addEventListener('click',e=>{
+ if(!sheet.classList.contains('prefs'))return;
+ e.stopPropagation();leavePrefs()
+});
+const cursorNames=()=>({arrow:t('红箭头','Arrow'),ring:t('红圈','Ring'),off:t('关','Off')});
+function changeCursor(v){store.set('cursor',v);if(live)send('pad.cursorHide',{})}
+function prefTitle(name,back=false){
+ return '<header>'+(back?'<button id="prefBack">‹ '+t('返回','Back')+'</button>':'')+'<strong>'+name+'</strong><small>'+esc(live?mediumLabel():t('离线','Offline'))+'</small>'+(back?'':'<button id="soundDetails">'+t('试音','Test mic')+'</button>')+'<button id="close" class="go">'+t('完成','Done')+'</button></header>'
 }
 function sheetSettings(){
- const canFull=!!document.documentElement.requestFullscreen,canBuzz=!!navigator.vibrate,canWake=!!navigator.wakeLock;
- const tips=[!canWake&&t('常亮不可用：请在系统设置里延长自动锁定时间。','Keep awake is unavailable: extend auto-lock in system settings.'),!canFull&&t('全屏不可用：可从分享菜单添加到主屏幕，添加后需重新配对。','Full screen is unavailable: add to the Home Screen, then pair again.'),!canBuzz&&t('此浏览器不支持震动。','This browser has no vibration.')].filter(Boolean).join(' ');
- const tog=(k,ok,z,e)=>'<button data-tog="'+k+'" '+(ok?'':'disabled ')+'class="'+(ok&&store.get(k,'1')==='1'?'on':'')+'" aria-pressed="'+(ok&&store.get(k,'1')==='1')+'">'+t(z,e)+'</button>';
- openSheet('<h1>'+t('设置','Settings')+'</h1><div class="opts"><button id="micSource">'+t('麦克风','Mic')+' · '+(store.get('phoneMic')==='1'?t('手机','Phone'):'Mac')+'</button><button id="cursorStyle">'+t('远程光标','Cursor')+' · '+({arrow:t('红箭头','Arrow'),ring:t('红圈','Ring'),off:t('关','Off')})[pointerStyle()]+'</button><button id="laneConfig">'+t('固定前三列','Pin first 3')+'</button><button id="connections">'+t('连接方式','Connection')+' · '+mediumLabel()+'</button></div>'+looks()+'<div class="opts">'+tog('wake',canWake,'常亮','Keep awake')+tog('buzz',canBuzz,'震动','Vibrate')+'<button id="full" '+(canFull?'':'disabled')+'>'+t('全屏','Full screen')+'</button><button data-arm="unpair" '+(ident?'':'disabled')+'>'+(armed==='unpair'?t('再点确认','Tap again'):t('解除配对','Unpair'))+'</button><button data-arm="wipe">'+(armed==='wipe'?t('再点确认','Tap again'):t('清除偏好','Clear preferences'))+'</button><button class="go" id="close">'+t('完成','Done')+'</button></div>'+(tips?'<p>'+tips+'</p>':''),{
- '#micSource':micSettings,'#cursorStyle':()=>{const style=pointerStyles[(pointerStyles.indexOf(pointerStyle())+1)%3];store.set('cursor',style);if(live)send('pad.cursorHide',{});sheetSettings()},
- ...lookBind(sheetSettings),'#connections':()=>connections(),'#laneConfig':()=>laneSettings(),
- '[data-tog]':b=>{const k=b.dataset.tog,on=store.get(k,'1')!=='1';store.set(k,on?'1':'0');if(k==='wake'){if(on)keepAwake();else wake?.release()}sheetSettings()},
- '#full':toggleFull,'#close':()=>{armed='';ident?closeSheet():sheetPair()},
- '[data-arm]':b=>{const k=b.dataset.arm;if(armed!==k){armed=k;sheetSettings();return}armed='';
+ armed='';
+ const tile=(id,k,v)=>'<button id="'+id+'"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></button>';
+ prefsOpen(prefTitle(t('设置','Settings'))+'<div class="tiles">'+
+ tile('micSource',t('麦克风','Microphone'),store.get('phoneMic')==='1'?t('手机','Phone'):'Mac')+
+ tile('connections',t('连接','Connection'),live?mediumLabel():t('重新连接','Reconnect'))+
+ tile('cursorStyle',t('远程光标','Remote cursor'),cursorNames()[pointerStyle()])+
+ tile('laneConfig',t('固定前三列','Pinned agents'),pinOrder().map(x=>nick(x)).join(' · '))+
+ tile('bindings',t('快捷键','Magic Key'),t('应用与常用语','Apps & phrases'))+
+ tile('advancedPrefs',t('更多','More'),t('高级设置 ›','Advanced ›'))+'</div>',{
+ '#soundDetails':()=>advanced('sound'),
+ '#micSource':b=>{
+   if(store.get('phoneMic')==='1'){store.set('phoneMic','0');sheetSettings();return}
+   if(!live){advanced('sound');return}
+   b.disabled=true;b.dataset.probing='1';b.querySelector('b').textContent=t('检查中…','Checking…');
+   send0({type:'mic',op:'probe',conn});
+   setTimeout(()=>{if(b.isConnected&&b.disabled){advanced('sound');micNote(t('未收到回复，请重试。','No response. Try again.'))}},4000)
+ },'#connections':()=>advanced('link'),
+ '#cursorStyle':()=>{changeCursor(pointerStyles[(pointerStyles.indexOf(pointerStyle())+1)%3]);sheetSettings()},
+ '#laneConfig':()=>laneSettings(),'#bindings':()=>advanced('keys'),
+ '#advancedPrefs':()=>advanced(live?store.get('lastCategory','general'):'link'),'#close':leavePrefs})
+}
+const appNames={safari:'Safari',chrome:'Chrome',firefox:'Firefox',edge:'Edge',sublime:'Sublime Text',textedit:'TextEdit'};
+let availableApps=[];
+function advanced(cat,sub='',note=''){
+ const sections={sound:t('声音','Sound'),link:t('连接','Connection'),cursor:t('光标','Cursor'),keys:t('按键','Keys'),general:t('通用','General')};
+ if(!Object.hasOwn(sections,cat))cat='general';
+ store.set('lastCategory',cat);
+ if(sub!=='manage')armed='';
+ const button=(id,label,on=false,ok=true)=>'<button id="'+id+'" class="'+(on?'on':'')+'" '+(ok?'':'disabled')+'>'+esc(label)+'</button>';
+ const row=(...items)=>'<div class="pair">'+items.join('')+'</div>';
+ const phone=store.get('phoneMic')==='1',prefs=S?.prefs,appName=i=>appNames[prefs?.apps[i]]||t('默认','Default');
+ let body='';
+ if(cat==='sound')body=row(button('hostMic','Mac',!phone),button('phoneMic',t('手机','Phone'),phone,live))+
+ '<p id="micInfo" role="status">'+t('手机听写需在豆包选择 BlackHole 2ch。试音仅检测手机电平。','Select BlackHole 2ch in Doubao for phone dictation. Test measures phone audio only.')+'</p>'+button('micTest',t('手机试音 5 秒','Test phone mic · 5s'),false,live);
+ if(cat==='link')body='<p>'+t('当前连接','Current link')+' · '+esc(live?mediumLabel():t('离线','Offline'))+'</p>'+choices()+'<p>'+t('首次连接建议使用数据线。蓝牙可能需要选择设备。','Use a cable for first setup. Bluetooth may ask you to select a device.')+'</p>';
+ if(cat==='cursor')body='<p>'+t('远程光标样式','Remote cursor style')+'</p>'+pick('style',pointerStyle(),Object.entries(cursorNames()));
+ if(cat==='keys'){
+  if(sub==='phrases')body='<p id="phraseNote" role="status">'+esc(note||t('点选后在 Mac 编辑中文常用语。圆点表示已修改。','Tap to edit English text on Mac. A dot marks customized phrases.'))+'</p><div class="matrix">'+[11,8,10,5,7,6].map(n=>button('phrase'+n,(S?.magic?.find(x=>x.slot===n)?.label[lang]||String(n))+(prefs?.custom.includes(lang+n)?' •':''),false,live)).join('')+'</div>';
+  else if(sub==='1'||sub==='4'){
+   const slot=+sub;
+   body='<p id="appNote">'+esc(note||(slot===1?t('浏览器','Browser'):t('编辑器','Editor')))+'</p><div class="matrix">'+['default',...availableApps.filter(k=>(slot===1?['safari','chrome','firefox','edge']:['sublime','textedit']).includes(k))].map(k=>button('bind_'+k,appNames[k]||t('默认','Default'),prefs?.apps[slot===1?0:1]===k,live)).join('')+'</div>';
+  }else body=button('bindBrowser',t('浏览器','Browser')+' · '+appName(0),false,live)+button('bindEditor',t('编辑器','Editor')+' · '+appName(1),false,live)+button('editPhrases',t('六个常用语','Six phrases'),false,live)+button('laneConfig',t('固定前三列','Pin first 3'));
+ }
+ if(cat==='general'){
+  const arm=(id,name)=>'<button data-arm="'+id+'" class="'+(armed===id?'on':'')+'">'+(armed===id?t('再点确认','Tap to confirm'):name)+'</button>';
+  body=sub==='manage'?'<p>'+t('重置仅清除本机偏好，保留 Mac 上的应用与常用语。','Reset clears local preferences only. Mac apps and phrases are kept.')+'</p>'+arm('wipe',t('重置本机偏好','Reset local preferences'))+arm('unpair',t('解除配对','Unpair')):
+   pick('lang',lang,[['zh','简体中文'],['en','English']])+pick('theme',theme,[['mono',t('单色','Mono')],['cool',t('冷色','Cool')],['warm',t('暖色','Warm')]])+
+   row(button('wakeOpt',t('常亮','Keep awake'),!!navigator.wakeLock&&store.get('wake','1')==='1',!!navigator.wakeLock),button('buzzOpt',t('震动','Vibrate'),!!navigator.vibrate&&store.get('buzz','1')==='1',!!navigator.vibrate))+
+   row(button('full',t('全屏','Full screen'),!!document.fullscreenElement,!!document.documentElement.requestFullscreen),button('manage',t('设备管理','Device')))
+ }
+ prefsOpen(prefTitle(t('高级设置','Advanced'),true)+'<div class="split"><nav>'+Object.entries(sections).map(([k,v])=>button('tab_'+k,v,k===cat)).join('')+'</nav><article data-sub="'+sub+'">'+body+'</article></div>',{
+ '#prefBack':()=>sub?advanced(cat):sheetSettings(),'#close':leavePrefs,
+ 'nav button':b=>advanced(b.id.slice(4)),...paths,...lookBind(()=>advanced(cat)),
+ '#micTest':()=>mic?micStop(t('已停止','Stopped')):micStart(true),
+ '#hostMic':()=>{store.set('phoneMic','0');sheetSettings()},
+ '#phoneMic':()=>{micStop();send0({type:'mic',op:'probe',conn})},
+ '[data-style]':b=>{changeCursor(b.dataset.style);advanced(cat)},
+ '#laneConfig':()=>laneSettings(),
+ '#bindBrowser,#bindEditor':b=>{availableApps=[];advanced(cat,b.id==='bindBrowser'?'1':'4',t('正在检查应用…','Checking apps…'));send('prefs.list',{})},
+ '[id^="bind_"]':b=>send('prefs.bind',{slot:+sub,choice:b.id.slice(5)}),
+ '#editPhrases':()=>advanced(cat,'phrases'),
+ 'button[id^="phrase"]':b=>{if(send('prefs.edit',{slot:+b.id.slice(6),lang}))$('#phraseNote').textContent=t('请在 Mac 上编辑并保存。','Edit and save on Mac.')},
+ '#wakeOpt,#buzzOpt':b=>{const k=b.id.slice(0,4),on=store.get(k,'1')!=='1';store.set(k,on?'1':'0');if(k==='wake'){if(on)keepAwake();else wake?.release()}advanced(cat)},
+ '#full':toggleFull,'#manage':()=>advanced(cat,'manage'),
+ '[data-arm]':b=>{const k=b.dataset.arm;if(armed!==k){armed=k;advanced(cat,'manage');return}armed='';
+
   if(k==='wipe'){seats.clear();store.clear();tail='dsh-tui';lang='zh';theme='cool';base=mode='agent';store.set('setup','1');render();sheetSettings()}
   else{send0({type:'unpair'});ident=null;dropId();parked=true;const w=ws;ws=null;if(w){w.onclose=w.onmessage=null;setTimeout(()=>w.close(),150)}goOffline();sheetPair(t('已解除配对。','Unpaired.'))}}});
 }

@@ -800,12 +800,12 @@ func deckKey(_ id: Int, _ op: String, _ bundles: [String]) {
         "paste": (9,cmd), "save": (1,cmd), "newline": (36,[])
     ]
     if op == "newline" {
-        guard target == "com.sublimetext.4", let w = focusedWindow(pid),
+        guard ["com.sublimetext.4","com.apple.TextEdit"].contains(target), let w = focusedWindow(pid),
               attr(w,kAXSubroleAttribute) as? String == "AXStandardWindow",
               (attr(w,"AXSheets") as? [AXUIElement] ?? []).isEmpty,
               (attr(w,"AXModal") as? Bool) != true else { return done(id,"rejected","target_changed") }
     }
-    let map = bundles.contains("default-browser") ? browser : editor
+    let map = bundles.contains("default-browser") || ["com.apple.Safari","com.google.Chrome","org.mozilla.firefox","com.microsoft.edgemac"].contains(target) ? browser : editor
     guard let (code,flags) = map[op], frontPid == pid, frontBundle == target else {
         return done(id, "rejected", "target_changed")
     }

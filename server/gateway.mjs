@@ -212,16 +212,18 @@ export class Gateway extends EventEmitter {
     const act = async () => {
       if (recall && c.keys !== keys) return refuse('superseded'); // another key arrived right behind it
       if (!ending && c.gone) return;
+      if (!ending && this.actions.prefs?.editing && !m.action.startsWith('prefs.')) return refuse('busy');
       if (!ending && late + this.now() - t0 > this.limits.staleMs) return refuse('expired');
       try {
-        const r = await this.actions.run(m, () => ack('dispatched'));
+        const r = await this.actions.run(m, () => ack('dispatched'),()=>!c.gone&&this.active===c);
         ack(r.status, { final: true, ...(r.reason ? { reason: r.reason } : {}), ...(r.detail ? { detail: r.detail } : {}) });
-        if (['agent.select','desktop.open'].includes(m.action) && r.status !== 'rejected') this.refresh();
+        if (['agent.select','desktop.open','prefs.bind','prefs.edit'].includes(m.action) && r.status !== 'rejected') this.refresh();
         if (c.gone && ['dictate','pad.dragStart'].includes(m.action)) await this.actions.linkLost();
       } catch (e) { this.emit('fault', e); refuse('internal'); }
     };
     // Recall presses go straight in: it runs one switch at a time itself and keeps only the last intent.
     // They still wait for earlier keys, and later keys end the walk and wait for the switch under way.
+    if(m.action==='prefs.edit'){void act();return}
     if (recall) c.chain = Promise.all([c.chain, c.solid.then(act)]);
     else { this.actions.recall?.interrupt(); c.solid = c.chain = c.chain.then(act); }
   }

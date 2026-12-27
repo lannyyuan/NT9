@@ -1,4 +1,5 @@
 // The action whitelist and its host-side state. Nothing here accepts text or paths from the phone.
+import {Preferences,prefActions,validPref} from './preferences.mjs';
 import * as tm from './tmux.mjs';
 import { Cli, expand } from './cli.mjs';
 import { CLI_NAMES, PLACE_ID, Recall } from './recall.mjs';
@@ -18,7 +19,7 @@ const deckSlots = new Map([
   ...['back','forward','reload','address','newTab','closeTab','prevTab','nextTab','hardReload','copyURL','newWindow','restoreTab'].map(op=>['browser.'+op,1]),
   ...['undo','selectAll','copy','paste','newline','save'].map(op=>['editor.'+op,4])
 ]);
-export const ACTIONS = new Set([...deckSlots.keys(),'desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.cursorHide', 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
+export const ACTIONS = new Set([...prefActions,...deckSlots.keys(),'desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.cursorHide', 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
 const PHASES = ['toggle', 'press', 'release', 'release_held', 'cancel'];
 const isSlot = n => Number.isInteger(n) && n >= 1 && n <= 9;
 const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
@@ -27,6 +28,7 @@ const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
 export function wellFormed(m) {
   if (!ACTIONS.has(m.action)) return false;
   const extra = Object.keys(m).filter(k => !['v', 'type', 'id', 'action', 't'].includes(k)).sort().join();
+  if(prefActions.includes(m.action))return validPref(m,extra);
   if (m.action === 'magic.trigger') return (extra==='slot' || (extra==='lang,slot' && englishPhrases.has(m.slot) && ['zh','en'].includes(m.lang))) && [1,4,5,6,7,8,10,11].includes(m.slot);
   if (['agent.select', 'ws.goto'].includes(m.action)) return extra === 'slot' && isSlot(m.slot);
   if (m.action === 'desktop.open') return DESKTOP.has(m.cli) && (extra === 'cli'||(extra==='cli,window'&&Number.isSafeInteger(m.window)&&m.window>0));
@@ -45,6 +47,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export class Actions {
   constructor(config, helper, tmuxApi = tm, cli = {}, recall = {}) {
+    this.prefs=new Preferences(cli.dir);
     this.config = config; this.helper = helper; this.tmux = tmuxApi; this.cli = new Cli({ helper, ...cli });
     this.recall = new Recall({ mac: new MacPlaces({ helper, cli: this.cli, config: () => this.config }), disabled: () => this.config.agentView === 'slots', ...recall });
     this.desktopApps = new Map(DESKTOP);
@@ -104,7 +107,7 @@ export class Actions {
     const caps = (await h.call('caps')).detail;
     const apps = c.agents.filter(a => a.kind === 'app' || a.kind === 'window'), clis = c.agents.filter(a => a.kind === 'cli');
     const cliState = c.agentView === 'slots' && clis.length ? await this.cli.state(clis) : [];
-    const items = (await h.call('resolve', { items: [...apps.map(a => [a.bundleId]), ...c.apps.map(a => a.bundleIds)] })).detail?.items ?? [];
+    const items = (await h.call('resolve', { items: [...apps.map(a => [a.bundleId]), ...c.apps.map(a => this.prefs.app(a).bundleIds)] })).detail?.items ?? [];
     const down = !caps, agents = [], slots = c.agentView === 'slots';
     for (const a of slots ? c.agents : []) {
       let target = '', reason = down ? 'helper_down' : null;
@@ -124,7 +127,7 @@ export class Actions {
     const w = caps?.workspace;
     return {
       ...(slots ? {} : { recall: this.recall.view(), desktops: await this.desktopStatus(), fresh: CLI_NAMES.map(cli => this.fresh(cli)) }),
-      agents, magic, workspace: w ? { count: w.count || null, current: w.current, direct: w.direct, step: w.step } : null,
+      agents, magic, prefs:this.prefs.info(), workspace: w ? { count: w.count || null, current: w.current, direct: w.direct, step: w.step } : null,
       dictate: { mode: c.dictate.mode, on: c.dictate.mode === 'startstop' ? this.talk.on : null, reason: c.dictate.mode ? null : 'dictate_unset' },
       autoSubmit: false, locked: caps?.locked ?? false,
     };
@@ -148,12 +151,16 @@ export class Actions {
   }
   now() { return Date.now(); }
 
-  run(m, stage) {
+  run(m, stage, alive=()=>true) {
     const h = this.helper, c = this.config, [group, verb] = m.action.split('.');
+    if(prefActions.includes(m.action)){
+      const base=m.lang==='en'?englishPhrases.get(m.slot):magicPhrases(c).find(p=>p.slot===m.slot)?.label.zh;
+      return this.prefs.run(m,h,base,alive);
+    }
     if (deckSlots.has(m.action)) {
       const app=c.apps.find(x=>x.slot===deckSlots.get(m.action));
       if(!app || this.dragging)return no('target_changed');
-      return h.call('deck',{op:verb,bundleIds:app.bundleIds},stage);
+      return h.call('deck',{op:verb,bundleIds:this.prefs.app(app).bundleIds},stage);
     }
     if (m.action === 'desktop.open') return this.desktopOpen(m.cli, stage, m.window);
     if (group === 'recall') return verb === 'next' ? this.recall.next(m.cli, stage) : verb === 'new' ? this.recall.launch(m.cli, stage) : verb === 'go' ? this.recall.go(m.place, stage) : this.recall.resume(m.place, stage);
@@ -195,12 +202,12 @@ export class Actions {
     const c = this.config;
     if (![1,4,5,6,7,8,10,11].includes(slot)) return no('unbound');
     const app = c.apps.find(a => a.slot === slot);
-    if (app) return this.helper.call('app', { bundleIds: app.bundleIds, launch: true }, stage);
+    if (app) return this.helper.call('app', { bundleIds: this.prefs.app(app).bundleIds, launch: true }, stage);
     const p = magicPhrases(c).find(x => x.slot === slot);
     if (!p) return no('unbound');
-    const text=lang==='en' ? englishPhrases.get(slot) : p.label.zh;
+    const text=this.prefs.text(slot,lang,lang==='en'?englishPhrases.get(slot):p.label.zh);
     const r=await this.helper.call('phrase',{text},stage);
-    return r.status==='rejected' ? {...r,detail:{preview:text}} : r;
+    return r.status==='rejected' ? {...r,detail:{preview:lang==='en'?englishPhrases.get(slot):p.label.zh}} : r;
   }
 
   /**
