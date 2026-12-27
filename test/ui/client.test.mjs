@@ -272,11 +272,30 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.equal(r.sent().at(-1),'del.word');await r.tick(10100);assert.equal(await r.page.locator('#pad').count(),1);
     assert.equal(await r.page.locator('[data-act="del.word"]').count(),0);await r.hold(r.key(3),550);assert.equal(await r.mode(),'智能体');assert.deepEqual(r.errors,[])
   });
+  await t.test('App decks: release, hold, cancel, drag out, quick delete and exit',async st=>{
+    const r=await rig(st),p=r.page;
+    const effects=()=>r.helper.effects().filter(e=>e.cmd==='deck').map(e=>e.op);
+    const btn=i=>'.deck button:nth-child('+i+')';
+    await r.hold(r.key(2),40);await r.hold('[data-slot="1"]',40);
+    assert.deepEqual(await p.locator('.deck .act').allTextContents(),['←','→','↻','地址栏','＋','×']);
+    await r.hold(btn(6),520,'cancel');await r.hold(btn(6),50,'up',{x:400});assert.deepEqual(effects(),[]);
+    for(let i=1;i<=6;i++){await r.hold(btn(i),60);await r.hold(btn(i),510)}
+    assert.deepEqual(effects(),['back','prevTab','forward','nextTab','reload','hardReload','address','copyURL','newTab','newWindow','closeTab','restoreTab']);
+    await r.hold(r.key(3),30);await r.tick(10100);assert.equal(await p.locator('.deck .act').count(),6);
+    await r.hold(r.key(2),50);await r.hold('[data-slot="4"]',40);
+    assert.deepEqual(await p.locator('.deck .act').allTextContents(),['撤销','全选','复制','粘贴','换行','保存']);
+    for(let i=1;i<=6;i++)await r.hold(btn(i),50);
+    assert.deepEqual(effects().slice(-6),['undo','selectAll','copy','paste','newline','save']);
+    await p.evaluate(()=>{lang='en';render()});
+    assert.deepEqual(await p.locator('.deck .act').allTextContents(),['Undo','All','Copy','Paste','Enter','Save']);
+    await r.hold(r.key(3),550);assert.equal(await r.mode(),'Magic Key');
+    await r.hold(r.key(3),550);assert.equal(await p.locator('.acts .act').count(),4);assert.deepEqual(r.errors,[]);
+  });
   await t.test('Keypad B: only confirmed Browser and Editor enter Mouse',async st=>{
     const r=await rig(st);
     for(const i of [1,4,10,11]){
       await r.hold(r.key(2),40);await r.hold('[data-slot="'+i+'"]',40);await sleep(90);
-      assert.equal(await r.mode(),[1,4].includes(i)?'触控板':'魔法键')
+      assert.equal(await r.mode(),i===1?'浏览器':i===4?'编辑器':'魔法键')
     }
     await r.tick(900);r.helper.reply.app={status:'rejected',reason:'not_installed'};await r.hold('[data-slot="1"]',30);
     assert.equal(await r.mode(),'魔法键');assert.deepEqual(r.errors,[])

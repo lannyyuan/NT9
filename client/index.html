@@ -231,6 +231,9 @@ svg{width:1.6em;height:1.6em;flex:none}
 .magicC1 .phrases{grid-template:repeat(3,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
 .magicC1 .cell{font-size:clamp(14px,2vmax,23px);font-weight:600;min-width:0}
 .magicC1 .ph:not(.down){background:color-mix(in srgb,var(--a) 10%,var(--bg));border-color:color-mix(in srgb,var(--a) 29%,var(--bg));color:var(--a)}
+.mouseDeck .deck .act{padding:0 2px;flex:1 1 0;font-size:clamp(11px,1.65vmax,16px)}
+.mouseDeck .deck .act.symbol{font-size:clamp(19px,3vmax,26px)}
+.mouseDeck .deck .held{color:var(--a);background:var(--key);border-color:var(--a)}
 </style>
 </head>
 <body>
@@ -350,7 +353,7 @@ function render(){
  app.classList.toggle('live',live);
  $('#gear').innerHTML=ico('settings');$('#gear').setAttribute('aria-label',t('设置','Settings'));
  if(allOf&&!channels().some(x=>x.cli===allOf))allOf=null; // it left while its places were open
- $('#mode').textContent={agent:allOf?meta(allOf)[0]:t('智能体','Agent'),magic:t('魔法键','Magic Key'),ws:t('工作区','Workspace'),del:t('快速删除','Quick delete'),pad:t('触控板','Trackpad'),dict:t('听写','Dictate')}[mode];
+ $('#mode').textContent={agent:allOf?meta(allOf)[0]:t('智能体','Agent'),magic:t('魔法键','Magic Key'),ws:t('工作区','Workspace'),del:t('快速删除','Quick delete'),pad:deck==='browser'?t('浏览器','Browser'):deck==='editor'?t('编辑器','Editor'):t('触控板','Trackpad'),dict:t('听写','Dictate')}[mode];
  const recall=mode==='agent'&&S?.recall;$('#host').textContent=hostName+(recall&&recall.unsure?' · '+t('当前位置未确认','Current place unknown'):'');
  drawTabs();
  app.classList.toggle('mouseDeck',mode==='pad');
@@ -545,19 +548,38 @@ function wsView(){const w=S?.workspace;
  return cell('data-act="ws.goto" data-slot="'+n+'"'+(ok?'':' data-no="'+no+'"'),(ok?'':'off')+(w&&w.current===n?' cur':''),'<b class="glyph">'+n+'</b><small>'+(ok||!w?t('桌面','Desktop'):no==='no_space'?t('无','None'):t('无快捷键','No shortcut'))+'</small>',t('桌面 ','Desktop ')+n)})}
 function delView(){return '<div class="grid two">'+[['word','删词','Word'],['sentence','删句','Sentence'],['line','删行','Line'],['all','清空输入','Clear input']].map(([u,z,e])=>{const ok=!units||units.includes(u);
  return cell('data-act="del.'+u+'"'+(ok?'':' data-no="range_unsupported"'),ok?'':'off',ico('del')+'<span>'+t(z,e)+'</span>',t(z,e))}).join('')+'</div><div id="timer"></div>'}
+let deck='';
+const decks={
+ browser:[
+  ['back','←','←','prevTab','上一标签','Previous tab','后退','Back'],
+  ['forward','→','→','nextTab','下一标签','Next tab','前进','Forward'],
+  ['reload','↻','↻','hardReload','强制刷新','Hard reload','刷新','Reload'],
+  ['address','地址栏','Address','copyURL','复制网址','Copy URL'],
+  ['newTab','＋','＋','newWindow','新建窗口','New window','新标签','New tab'],
+  ['closeTab','×','×','restoreTab','恢复标签','Reopen tab','关闭标签','Close tab']
+ ],
+ editor:[['undo','撤销','Undo'],['selectAll','全选','All'],['copy','复制','Copy'],['paste','粘贴','Paste'],['newline','换行','Enter'],['save','保存','Save']]
+};
+function deckBar(){
+ return '<div class="acts deck">'+decks[deck].map(([op,z,en,alt,az,ae,lz,le])=>{
+  const hint=alt?' data-hold="'+deck+'.'+alt+'" data-hint="'+t(az,ae)+'"':'';
+  return '<button class="act'+(lz?' symbol':'')+'" data-act="'+deck+'.'+op+'"'+hint+' aria-label="'+t(lz||z,le||en)+'">'+t(z,en)+'</button>'
+ }).join('')+'</div>'
+}
 let padQuick=false,glide=0,focusAction=0;
 function padView(){
  const tools=padQuick?[['del.word','删词','Word'],['del.sentence','删句','Sent.'],['del.line','删行','Line'],['del.all','清空','Clear']]:
   [['pad.undo','撤销','Undo'],['pad.rightClick','右键','Right'],['pad.paste','粘贴','Paste'],['pad.copy','复制','Copy']];
+ const surface='<div id="surface"><div id="pad">'+t('单指移动　长按拖选　双指滚动','Move · Hold to drag · Two fingers to scroll')+'</div></div>';
+ if(deck&&!padQuick)return deckBar()+surface;
  return '<div class="acts">'+tools.map(([a,z,e])=>{
   const disabled=a.startsWith('del.')&&units&&!units.includes(a.slice(4));
   return '<button class="act'+(disabled?' off" data-no="range_unsupported':'')+'" data-act="'+a+'">'+t(z,e)+'</button>'
- }).join('')+'</div>'+(padQuick?'<div id="timer"></div>':'')+
- '<div id="surface"><div id="pad">'+t('单指移动　长按拖选　双指滚动','Move · Hold to drag · Two fingers to scroll')+'</div></div>';
+ }).join('')+'</div>'+(padQuick?'<div id="timer"></div>':'')+ surface;
 }
 function dictView(){return '<div class="center">'+ico('mic')+'<b>'+esc(dictNote)+'</b><p>'+t('手机不采音。是否在录音，以 Mac 上的听写软件为准。','The phone does not record. Check the dictation app on the Mac for its real state.')+'</p></div>'}
 
-function setMode(m){stopGlide();focusAction++;padQuick=false;allOf=null;stamps=[];clearTimeout(quickTimer);if(m!=='dict')clearTimeout(dictTimer);mode=m;if(BASES.includes(m)){base=m;store.set('panel',m)}render()}
+function setMode(m,appDeck=''){deck=m==='pad'?appDeck:'';stopGlide();focusAction++;padQuick=false;allOf=null;stamps=[];clearTimeout(quickTimer);if(m!=='dict')clearTimeout(dictTimer);mode=m;if(BASES.includes(m)){base=m;store.set('panel',m)}render()}
 function openQuick(){units=null;if(mode==='pad'){padQuick=true;render()}else setMode('del');armQuick()}
 function armQuick(){
  clearTimeout(quickTimer);
@@ -599,7 +621,7 @@ function onAck(m){
  if(p.action.startsWith('dictate'))return onDictate(m);
  if(m.status==='rejected'||m.status==='timeout'){mark(p,'fail');toast(why(m.reason)+(m.detail?.preview?' · '+m.detail.preview:''),true);return}
  mark(p,m.status==='confirmed'?'done':'sent');
- if(p.action==='magic.trigger'&&[1,4].includes(p.slot)&&m.status==='confirmed'&&mode==='magic'&&p.epoch===focusAction&&!press&&!document.hidden&&$('#sheet').hidden){setMode('pad')}
+ if(p.action==='magic.trigger'&&[1,4].includes(p.slot)&&m.status==='confirmed'&&mode==='magic'&&p.epoch===focusAction&&!press&&!document.hidden&&$('#sheet').hidden){setMode('pad',p.slot===1?'browser':'editor')}
  if(m.detail?.gui){toast(nick(m.detail.gui)+' · '+desk(m.detail));return}
  if(m.detail?.project){toast((m.detail.desktop?t('已到 ','Now at ')+m.detail.project+' · '+desk(m.detail):t('已到 ','Now at ')+m.detail.project));return}
  if(m.detail?.did){toast({activated:t('已切到前台','In front now'),launched:t('已新开','Started'),resumed:t('已恢复','Resumed')}[m.detail.did]+(m.detail.session?' · '+m.detail.session:''));return}
@@ -647,7 +669,7 @@ function coast(speed){
  glide=requestAnimationFrame(frame)
 }
 document.addEventListener('pointermove',e=>{
- if(press?.id===e.pointerId&&press.el.dataset.act==='magic.trigger'&&!press.el.contains(document.elementFromPoint(e.clientX,e.clientY)))press.left=true
+ if(press?.id===e.pointerId&&(press.el.dataset.act==='magic.trigger'||press.el.closest('.deck'))&&!press.el.contains(document.elementFromPoint(e.clientX,e.clientY)))press.left=true
 },true);
 function navSlide(e){
  const p=press;if(!p||p.i!==3||p.id!==e.pointerId||p.fired)return;
@@ -689,12 +711,12 @@ function keyDown(i,el,e){
 }
 function release(e){
  if(!press||e.pointerId!==press.id)return;
- navSlide(e);const p=end(),held=e.timeStamp-p.t,inside=p.el.dataset.act==='magic.trigger'?(!p.left&&p.el.contains(document.elementFromPoint(e.clientX,e.clientY))):near(p.el,e);
+ navSlide(e);const p=end(),held=e.timeStamp-p.t,inside=(p.el.dataset.act==='magic.trigger'||p.el.closest('.deck'))?(!p.left&&p.el.contains(document.elementFromPoint(e.clientX,e.clientY))):near(p.el,e);
  if(dirty&&mode!=='del'){
   const at=[...panel.querySelectorAll('.agents>*')].indexOf(p.el);render();
   if(at>=0&&!p.el.dataset.place){const now=panel.querySelectorAll('.agents>*')[at];if(!now||['act','cli','place','window'].some(k=>now.dataset[k]!==p.el.dataset[k]))return}
  }
- if(p.kind==='cell'){if(!inside){if(mode==='del'||padQuick)armQuick();return}if(p.el.dataset.act==='recall.next'&&(p.fired||held>=T.longMs))showAll(p.el.dataset.cli);else tapCell(p.el);return}
+ if(p.kind==='cell'){if(!inside){if(mode==='del'||padQuick)armQuick();return}if(p.el.dataset.hold&&(p.fired||held>=T.longMs)){send(p.el.dataset.hold,{},p.el);return}if(p.el.dataset.act==='recall.next'&&(p.fired||held>=T.longMs))showAll(p.el.dataset.cli);else tapCell(p.el);return}
  if(p.i===4&&p.phone){
   if(mic&&mic===p.session&&(held>=T.longMs||!inside))micStop(t('已停止手机采音','Phone mic stopped'));
   return
@@ -808,7 +830,7 @@ document.addEventListener('pointerdown',e=>{
  if(c){if(press||pad)return;if(!live&&c.dataset.act!=='exit'){toast(why('offline'),true);return}
   if(tailBusy(c)||(c.dataset.act==='desktop.open'||/^recall\.(go|resume|new)$/.test(c.dataset.act))&&!settled(c)){toast(why('just_changed'),true);return}
   if((mode==='del'||padQuick)&&c.dataset.act?.startsWith('del.')){clearTimeout(quickTimer);const bar=$('#timer');if(bar)bar.style.animationPlayState='paused'}
-  begin(c,e,'cell');if(c.dataset.act==='recall.next')armLong(T.longMs,holdHint);return}
+  begin(c,e,'cell');if(c.dataset.hold)armLong(T.longMs,()=>{if(!press.left){buzz();toast(c.dataset.hint)}});if(c.dataset.act==='recall.next')armLong(T.longMs,holdHint);return}
 });
 function padMotion(e){
  const p=pad,pt=p?.points.get(e.pointerId);if(!pt)return;

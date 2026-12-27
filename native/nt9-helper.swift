@@ -796,6 +796,58 @@ func capabilities() -> Obj {
             "workspace": ["count": s?.ids.count ?? 0, "current": s.flatMap { x in x.current.flatMap { x.ids.firstIndex(of: $0) }.map { $0 + 1 } } as Any? ?? NSNull(),
                           "direct": direct, "step": symbolicHotkey(79) != nil && symbolicHotkey(81) != nil] as Obj]
 }
+// The phone selects a named action only. Resolve the configured app again at dispatch.
+func deckKey(_ id: Int, _ op: String, _ bundles: [String]) {
+    guard let (target, _) = resolve(bundles), let pid = frontPid, target == frontBundle,
+          !dragging, held == nil else { return done(id, "rejected", "target_changed") }
+    if let reason = refuse() { return done(id, "rejected", reason) }
+    guard !dryRun else { return done(id, "rejected", "dry_run") }
+    let cmd = CGEventFlags.maskCommand, shift = cmd.union(.maskShift)
+    let safari = target == "com.apple.Safari" || target == "com.apple.SafariTechnologyPreview"
+    let browser: [String:(CGKeyCode, CGEventFlags)] = [
+        "back": (33,cmd), "forward": (30,cmd), "reload": (15,cmd), "address": (37,cmd),
+        "newTab": (17,cmd), "closeTab": (13,cmd), "prevTab": (48,[.maskControl,.maskShift]),
+        "nextTab": (48,.maskControl), "hardReload": (15,safari ? cmd.union(.maskAlternate) : shift),
+        "copyURL": (37,cmd), "newWindow": (45,cmd), "restoreTab": (17,shift)
+    ]
+    let editor: [String:(CGKeyCode, CGEventFlags)] = [
+        "undo": (6,cmd), "selectAll": (0,cmd), "copy": (8,cmd),
+        "paste": (9,cmd), "save": (1,cmd), "newline": (36,[])
+    ]
+    if op == "newline" {
+        guard target == "com.sublimetext.4", let w = focusedWindow(pid),
+              attr(w,kAXSubroleAttribute) as? String == "AXStandardWindow",
+              (attr(w,"AXSheets") as? [AXUIElement] ?? []).isEmpty,
+              (attr(w,"AXModal") as? Bool) != true else { return done(id,"rejected","target_changed") }
+    }
+    let map = bundles.contains("default-browser") ? browser : editor
+    guard let (code,flags) = map[op], frontPid == pid, frontBundle == target else {
+        return done(id, "rejected", "target_changed")
+    }
+    let board = NSPasteboard.general
+    let before = board.changeCount
+    tapKey(code,flags,toPid:pid)
+    dispatched(id)
+    func verifyCopy() {
+        wait(550, { board.changeCount != before }) { ok in
+            done(id, ok ? "confirmed" : "timeout", ok ? nil : "nothing_copied")
+        }
+    }
+    if op == "copyURL" {
+        DispatchQueue.main.asyncAfter(deadline:.now() + 0.16) {
+            guard frontPid == pid, frontBundle == target, refuse(ax:true) == nil,
+                  let field = focusedField(), field.pid == pid, !field.isSecure,
+                  ["AXTextField","AXComboBox","AXSearchField"].contains(field.role),
+                  (field.selection?.length ?? 0) > 0, frontPid == pid else {
+                return done(id,"rejected","target_changed")
+            }
+            tapKey(8,cmd,toPid:pid)
+            verifyCopy()
+        }
+    } else if op == "copy" { verifyCopy() }
+    else { done(id,"dispatched") }
+}
+
 func handle(_ m: Obj) {
     guard let id = m["id"] as? Int, let cmd = m["cmd"] as? String else { return }
     let terminals = m["terminals"] as? [String] ?? []
@@ -904,6 +956,7 @@ func handle(_ m: Obj) {
         let n = NSPasteboard.general.changeCount
         tapKey(8, .maskCommand); dispatched(id)
         wait(500, { NSPasteboard.general.changeCount != n }) { done(id, $0 ? "confirmed" : "timeout", $0 ? nil : "nothing_copied") }
+    case "deck": deckKey(id, m["op"] as? String ?? "", m["bundleIds"] as? [String] ?? [])
     case "hotkey":
         if m["key"] as? String == "rightalt+space" {
             guard m["phase"] == nil, held == nil else { return done(id, "rejected", "bad_hotkey") }

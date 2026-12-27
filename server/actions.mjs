@@ -13,7 +13,11 @@ const morePhrases = [
 ];
 const magicPhrases = c => [...c.phrases,...morePhrases];
 const DEL = ['char', 'word', 'sentence', 'line', 'all'];
-export const ACTIONS = new Set(['desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.cursorHide', 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
+const deckSlots = new Map([
+  ...['back','forward','reload','address','newTab','closeTab','prevTab','nextTab','hardReload','copyURL','newWindow','restoreTab'].map(op=>['browser.'+op,1]),
+  ...['undo','selectAll','copy','paste','newline','save'].map(op=>['editor.'+op,4])
+]);
+export const ACTIONS = new Set([...deckSlots.keys(),'desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.cursorHide', 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
 const PHASES = ['toggle', 'press', 'release', 'release_held', 'cancel'];
 const isSlot = n => Number.isInteger(n) && n >= 1 && n <= 9;
 const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
@@ -145,6 +149,11 @@ export class Actions {
 
   run(m, stage) {
     const h = this.helper, c = this.config, [group, verb] = m.action.split('.');
+    if (deckSlots.has(m.action)) {
+      const app=c.apps.find(x=>x.slot===deckSlots.get(m.action));
+      if(!app || this.dragging)return no('target_changed');
+      return h.call('deck',{op:verb,bundleIds:app.bundleIds},stage);
+    }
     if (m.action === 'desktop.open') return this.desktopOpen(m.cli, stage, m.window);
     if (group === 'recall') return verb === 'next' ? this.recall.next(m.cli, stage) : verb === 'new' ? this.recall.launch(m.cli, stage) : verb === 'go' ? this.recall.go(m.place, stage) : this.recall.resume(m.place, stage);
     if (m.action === 'agent.select') return this.agent(c.agents.find(a => a.slot === m.slot), stage);

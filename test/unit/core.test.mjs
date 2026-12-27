@@ -181,3 +181,12 @@ test('C1 has two apps, six phrases and retires the old lock slot',async()=>{
  for(const slot of [10,11]){assert(wellFormed({action:'magic.trigger',slot}));await a.run({action:'magic.trigger',slot})}
  assert.deepEqual(h.effects().map(x=>x.text),['收到','修复并跑测试，报告结果。']);
 });
+
+test('App decks accept named shortcuts only and resolve the target on the host',async()=>{
+  const {a,c,h}=setup();
+  for(const action of ['browser.back','browser.closeTab','editor.newline','editor.save']){
+    assert(wellFormed({action}));assert(!wellFormed({action,key:'return'}));
+    await a.run({action});assert.deepEqual(h.effects().at(-1).bundleIds,c.apps.find(x=>x.slot===(action.startsWith('editor.')?4:1)).bundleIds);
+  }
+  for(const action of ['editor.closeDoc','editor.newTab','browser.newline','browser.save'])assert(!wellFormed({action}));
+});
