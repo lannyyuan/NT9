@@ -37,9 +37,14 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     // Pointer events with explicit times, so boundaries are exact and independent of machine load.
     const ev = (sel, kind, at, d = {}) => page.evaluate(([sel, kind, at, d]) => { const el = document.querySelector(sel), r = el.getBoundingClientRect(); const e = new PointerEvent('pointer' + kind, { bubbles: true, cancelable: true, pointerId: d.id??7, pointerType: 'touch', isPrimary: true, button: kind === 'move' ? -1 : 0, clientX: r.x + r.width / 2 + (d.x || 0), clientY: r.y + r.height / 2 + (d.y || 0) }); Object.defineProperty(e, 'timeStamp', { value: at }); el.dispatchEvent(e); }, [sel, kind, at, d]);
     let now = 1000; const key = i => `[data-key="${i}"]`;
-    const hold = async (sel, ms, end = 'up', d) => { await ev(sel, 'down', now); if (clock) await page.clock.runFor(ms); now += ms; await ev(sel, end, now, d); now += 1000; await sleep(40); };
+    // Yield between simulated seconds so the real loopback server can answer USB heartbeats.
+    const tick = async ms => {
+      while (ms > 1000) { await page.clock.runFor(1000); await sleep(20); ms -= 1000; }
+      await page.clock.runFor(ms);
+    };
+    const hold = async (sel, ms, end = 'up', d) => { await ev(sel, 'down', now); if (clock) await tick(ms); now += ms; await ev(sel, end, now, d); now += 1000; await sleep(40); };
     const mode = () => page.textContent('#mode'), sent = () => helper.effects().map(e => e.cmd + (e.unit ? '.' + e.unit : '') + (e.n ? '.' + e.n : '') + (e.key ? '.' + e.key : ''));
-    return { mac, recall: actions.recall, page, helper, gw, devices, ev, key, hold, mode, sent, errors, url, ctx, tick: ms => page.clock.runFor(ms), at: () => now, skip: ms => { now += ms; } };
+    return { mac, recall: actions.recall, page, helper, gw, devices, ev, key, hold, mode, sent, errors, url, ctx, tick, at: () => now, skip: ms => { now += ms; } };
   }
 
   await t.test('USB loss authenticates saved BLE without chooser or action replay',async st=>{
@@ -227,16 +232,13 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.ev('#pad','move',a+18,{y:34});await r.tick(30);
     await r.ev('#pad','up',a+45,{y:34});await r.ev('#pad','up',a+46,{id:8,x:15});
     await r.hold('#pad',30);await sleep(80);assert.equal(r.sent().at(-1),'scroll');assert(!r.sent().includes('tap'));
-    for(const dir of ['left','up','down','right']){
-     await r.hold('[data-act="arrow-'+dir+'"]',30);assert.equal(r.helper.effects().at(-1).dir,dir)
-    }
-    await r.hold('[data-act="pad.tap"]',30);assert.equal(r.sent().at(-1),'tap');
-    await r.hold('[data-act="editBar"]',30);
-    for(const verb of ['enter','goBack','rightClick','undo','copy','paste']){
+    assert.deepEqual(await r.page.locator('.acts button').allTextContents(),['撤销','右键','粘贴','复制']);
+    assert(await r.page.evaluate(()=>document.querySelector('#keys').getBoundingClientRect().left>document.querySelector('#panel').getBoundingClientRect().right));
+    for(const verb of ['undo','rightClick','paste','copy']){
       await r.hold('[data-act="pad.'+verb+'"]',50);assert.equal(r.sent().at(-1),verb)
     }
     await r.hold(r.key(3),80);assert.equal(await r.mode(),'触控板');await r.hold('[data-act="del.word"]',30);
-    assert.equal(r.sent().at(-1),'del.word');await r.tick(5100);assert.equal(await r.page.locator('#pad').count(),1);
+    assert.equal(r.sent().at(-1),'del.word');await r.tick(10100);assert.equal(await r.page.locator('#pad').count(),1);
     assert.equal(await r.page.locator('[data-act="del.word"]').count(),0);await r.hold(r.key(3),550);assert.equal(await r.mode(),'Agent');assert.deepEqual(r.errors,[])
   });
   await t.test('Keypad B: only confirmed Browser and Editor enter Mouse',async st=>{
@@ -251,38 +253,68 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
   await t.test('Backspace: 499 ms deletes one character, 500 ms opens the trackpad without deleting', async st => {
     const r = await rig(st);
     await r.hold(r.key(3), 499); assert.deepEqual(r.sent(), ['del.char']); assert.equal(await r.mode(), '快速删除');
-    await r.tick(4500); await r.hold('[data-act="del.word"]', 40); await r.tick(4900); assert.equal(await r.mode(), '快速删除', 'use extends the panel'); await r.tick(200); assert.equal(await r.mode(), 'Agent');
+    await r.tick(9500); await r.hold('[data-act="del.word"]', 40); await r.tick(9900); assert.equal(await r.mode(), '快速删除', 'use extends the panel'); await r.tick(200); assert.equal(await r.mode(), 'Agent');
     await r.hold(r.key(3), 500); assert.deepEqual(r.sent(), ['del.char', 'del.word']); assert.equal(await r.mode(), '触控板');
     await r.hold(r.key(3), 5000); assert.equal(await r.mode(),'Agent');await r.hold(r.key(3),510); assert.equal(r.sent().length, 2, 'no repeat while held');
     await r.ev('#pad', 'down', r.at()); await r.ev('#pad', 'up', r.at() + 80); await r.ev('#pad', 'down', r.at() + 500); await r.ev('#pad', 'move', r.at() + 520, { x: 30 }); await r.tick(40); await r.ev('#pad', 'up', r.at() + 560, { x: 30 }); r.skip(1000); await sleep(60);
-    assert.deepEqual(r.sent().slice(2), ['tap', 'move']);await r.hold('[data-act="editBar"]',30); await r.hold('[data-act="pad.copy"]', 30); assert.equal(r.sent().at(-1), 'copy'); await r.hold('[data-act="exit"]', 30); assert.equal(await r.mode(), 'Agent');
+    assert.deepEqual(r.sent().slice(2), ['tap', 'move']); await r.hold('[data-act="pad.copy"]', 30); assert.equal(r.sent().at(-1), 'copy'); await r.hold(r.key(3), 510); assert.equal(await r.mode(), 'Agent');
   });
-  await t.test('Trackpad holds until exit, drag releases on lift and cancel',async st=>{
-    const r=await rig(st);await r.hold(r.key(3),500);await r.tick(5200);
-    assert.equal(await r.mode(),'触控板');
-    let a=r.at();
-    await r.ev('#pad','down',a);
-    for(let x=1;x<=12;x++)await r.ev('#pad','move',a+600+x*15,{x});
-    await r.ev('#pad','up',a+850,{x:12});await sleep(120);r.skip(1100);
-    assert.deepEqual(r.sent(),['move']);assert.equal(r.helper.effects()[0].dx,24);
+  await t.test('Trackpad: one-finger hold down, drag, release and cancellation',async st=>{
+    const r=await rig(st);await r.hold(r.key(3),500);
     for(const end of ['up','cancel']){
-      const at=r.at(),primary='[data-act="primary"]';
-      await r.ev(primary,'down',at,{id:8});await r.ev('#pad','down',at+20);await r.ev('#pad','move',at+520,{x:15});
-      await r.tick(25);await r.ev('#pad','up',at+550,{x:15});await r.ev(primary,end,at+560,{id:8});await sleep(120);r.skip(1000);
+      const a=r.at(),start=r.sent().length;
+      await r.ev('#pad','down',a);await r.tick(349);assert.equal(r.sent().length,start);
+      await r.tick(2);await sleep(70);assert.equal(r.sent().at(-1),'dragStart');
+      await r.ev('#pad','move',a+410,{x:15});await r.tick(30);
+      await r.ev('#pad',end,a+450,{x:15});await sleep(90);r.skip(1000);
+      assert.deepEqual(r.sent().slice(start),['dragStart','move','dragEnd']);
     }
-    assert.deepEqual(r.sent().slice(1),['dragStart','move','dragEnd','dragStart','move','dragEnd']);
-    await r.hold('[data-act="exit"]',40);assert.equal(await r.mode(),'Agent');
+    await r.hold('#pad',1700);await sleep(100);
+    assert.deepEqual(r.sent().slice(-4),['dragStart','move','move','dragEnd']);
+    await r.tick(2000);assert.equal(r.sent().at(-1),'dragEnd');
+    await r.hold(r.key(3),510);assert.equal(await r.mode(),'Agent');
   });
-  await t.test('Quick delete: editor-specific capabilities and late taps stay inside 5s',async st=>{
+  await t.test('Trackpad: double click, second-touch drag, two-finger right click and precision',async st=>{
+    const r=await rig(st);await r.hold(r.key(3),510);
+    const a=r.at(),ev=(kind,dt,d)=>r.ev('#pad',kind,a+dt,d);
+    for(const at of [0,145,800]){await ev('down',at);await ev('up',at+60)}
+    await ev('down',950);await ev('move',980,{x:12});await ev('up',1050,{x:12});
+    await ev('down',1400);await ev('down',1410,{id:8,x:40});
+    await ev('up',1460);await ev('up',1480,{id:8,x:40});
+    await ev('down',1800);await ev('move',1900,{x:5});await ev('up',1910,{x:5});
+    await sleep(180);assert.deepEqual(r.sent(),['tap','tap','tap','dragStart','move','dragEnd','rightClick','move']);
+    assert(r.helper.effects().at(-1).dx<10);
+    assert.deepEqual(r.errors,[]);
+  });
+  await t.test('Trackpad: two-finger inertia and stop without a click',async st=>{
+    const r=await rig(st);await r.hold(r.key(3),510);const a=r.at();
+    await r.ev('#pad','down',a);await r.ev('#pad','down',a+5,{id:8,x:45});
+    await r.ev('#pad','move',a+20,{y:36});await r.tick(30);
+    await r.ev('#pad','up',a+35,{y:36});await r.ev('#pad','up',a+42,{id:8,x:45});
+    await r.tick(100);await sleep(120);assert(r.sent().length>1);assert(r.sent().every(x=>x==='scroll'));
+    await r.hold('#pad',40);const n=r.sent().length;await r.tick(300);await sleep(80);
+    assert.equal(r.sent().length,n);assert.equal(r.sent().at(-1),'scroll');
+  });
+  await t.test('Trackpad: quick delete keeps the pad and restores all four keys after 10s',async st=>{
+    const r=await rig(st);await r.hold(r.key(3),510);await r.hold(r.key(3),60);
+    assert.deepEqual(await r.page.evaluate(()=>{const el=document.querySelector('#timer');return [el.style.animationDuration,getComputedStyle(el).opacity]}),['10000ms','0.19']);
+    await r.tick(2000);await r.hold('[data-act="del.word"]',50);
+    await r.tick(2000);await r.hold('[data-act="del.line"]',50);
+    assert.deepEqual(r.sent(),['del.char','del.word','del.line']);
+    await r.tick(9900);assert.equal(await r.page.locator('[data-act="del.word"]').count(),1);
+    await r.tick(120);assert.equal(await r.mode(),'触控板');
+    assert.deepEqual(await r.page.locator('.acts button').allTextContents(),['撤销','右键','粘贴','复制']);
+  });
+  await t.test('Quick delete: editor-specific capabilities and late taps stay inside 10s',async st=>{
     const r=await rig(st);
     r.helper.reply.del={status:'dispatched',detail:{units:['word','line']}};
     await r.hold(r.key(3),40);for(let n=0;n<40&&await r.page.locator('.grid .off').count()!==2;n++)await sleep(30);
     assert.equal(await r.page.locator('.grid .off').count(),2);
-    await r.tick(4900);await r.hold('[data-act="del.line"]',320);
-    await r.tick(4500);await r.hold('[data-act="del.word"]',40);
+    await r.tick(9900);await r.hold('[data-act="del.line"]',320);
+    await r.tick(9500);await r.hold('[data-act="del.word"]',40);
     await r.hold('[data-act="del.all"]',40);await r.hold('[data-act="del.sentence"]',40);
     assert.deepEqual(r.sent(),['del.char','del.line','del.word']);
-    await r.tick(4900);assert.equal(await r.mode(),'快速删除');await r.tick(200);assert.equal(await r.mode(),'Agent');
+    await r.tick(9900);assert.equal(await r.mode(),'快速删除');await r.tick(200);assert.equal(await r.mode(),'Agent');
     assert.deepEqual(r.errors,[]);
   });
   await t.test('Dictate: starts on press; 500 ms latches, 501 ms stops; cancel and blur end a hold', async st => {
