@@ -1,7 +1,19 @@
 # Virtual NT9 · STATUS
-Updated 2026-12-26 18:40 UTC+8
+Updated 2026-12-27 12:05 UTC+8
 
-## R3 · macOS（当前）
+## R4 · Agent Recall 方案 A（当前）
+
+- 分支 `feat/nt9-r4-recall`，基于 `9f9b2ec`，保留蓝牙修复。只做本地隔离测试，不重启现有服务，不动真实桌面、手机与 `nt9-agents`。
+
+| 项目 | 状态 |
+|---|---|
+| M1 三个 CLI 的持久最近使用历史 | 进行中 |
+| M2 连续回溯与最后意图 | 进行中 |
+| M3 手机九格、全部位置、恢复与新开 | 待做 |
+| M4 隔离测试与双浏览器回归 | 待做 |
+| M5 报告 `reports/R4-RECALL.md` | 待做 |
+
+## R3 · macOS
 
 - 分支 `feat/nt9-r3-mac`，基于 R2 `0963c9b`，未推送。报告：`reports/R3-MAC.md`
 
