@@ -154,6 +154,33 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.deepEqual(errors, []);
   });
 
+  await t.test('connection and settings stay inside the display in every mode', async st => {
+    const {page,errors}=await rig(st,{clock:false,places:MANY});
+    for(const [width,height] of [...VIEWS,[720,264],[393,851]]){
+      await page.setViewportSize({width,height});
+      const failures=await page.evaluate(()=>{
+        const failures=[],portrait=innerHeight>=innerWidth;
+        let baseline;
+        for(const m of ['agent','magic','ws','del','pad','dict']){
+          mode=m;render();
+          const rect=s=>document.querySelector(s).getBoundingClientRect();
+          const display=rect('#panel'), rail=rect('#keys');
+          for(const s of ['#bar','#link','#gear']){
+            const box=rect(s);
+            if(!box.width && s==='#link')continue;
+            if(!box.width || (portrait ? box.bottom>display.bottom+.5 || box.bottom>=rail.top : box.right>display.right+.5 || box.right>=rail.left)) failures.push(m+s);
+          }
+          const geometry=JSON.stringify([...document.querySelectorAll('.key,#gear')].map(el=>el.getBoundingClientRect()));
+          baseline??=geometry;
+          if(geometry!==baseline) failures.push(m+' moved');
+        }
+        return failures;
+      });
+      assert.deepEqual(failures,[],width+'x'+height);
+    }
+    assert.deepEqual(errors,[]);
+  });
+
   await t.test('landscape keyboard stays on the right, including portrait viewports', async st => {
     const r = await rig(st);
     for (const [width, height] of [...VIEWS, [720, 264], [360, 686]]) {

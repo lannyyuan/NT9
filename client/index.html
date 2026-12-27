@@ -141,6 +141,7 @@ svg{width:1.6em;height:1.6em;flex:none}
 .agents .top strong{font-size:clamp(15px,2.55vw,24px)}
 .agents .gui{font-size:13px;color:var(--c)}
 .agents .who{font-size:12px}
+.sheet>div:has(#connections){gap:4px}
 .opts.pairOptions{grid-template-columns:1fr 1fr}
 #laneConfig{color:var(--a)}
 #pinSet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -163,6 +164,7 @@ svg{width:1.6em;height:1.6em;flex:none}
 .directory{grid-template:repeat(4,minmax(44px,1fr))/repeat(4,minmax(0,1fr))}
 .directory strong{font-size:clamp(12px,1.9vw,18px)}
 #laneHint{color:var(--a);font-size:clamp(10px,1.55vw,14px);line-height:22px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* Fixed display and five hardware keys across every panel. */
 #app.four{--gap:7px;grid-template-columns:minmax(0,3fr) minmax(0,1fr);column-gap:12px;grid-template-rows:46px minmax(0,1fr);padding-block:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-bottom));padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
 .four #main{display:contents}
 .four #keys{grid-column:2;grid-row:1/3;border-left:1px solid var(--line);padding-left:10px;gap:8px}
@@ -186,8 +188,8 @@ svg{width:1.6em;height:1.6em;flex:none}
 [data-theme=cool] .four .key.on{background:var(--a);color:#0e302b;box-shadow:0 3px #318773}
 .four .key.down,.four .cell.down{filter:brightness(1.3)}
 @media(orientation:landscape) and (max-width:720px),(orientation:portrait) and (max-height:720px){
- .four #mode:before{content:""}.four #link{display:none}
- .four #mode{max-width:95px;overflow:hidden;text-overflow:ellipsis}
+ .four #mode:before{content:""}
+ .four #mode{max-width:126px;overflow:hidden;text-overflow:ellipsis}
  .four #bar:has(#laneTools:not([hidden])) #mode{max-width:60px}
  .four #laneTools button{padding:0 3px;font-size:11px}
 }
@@ -223,7 +225,7 @@ svg{width:1.6em;height:1.6em;flex:none}
 </style>
 </head>
 <body>
-<div id="app">
+<div id="app" class="four">
  <div id="bar"><span id="mode"></span><span id="host"></span><span id="link"></span><span id="toast" role="status" aria-live="polite" hidden></span><div id="laneTools" hidden></div><div id="tabs" hidden></div><div id="tools"><button id="more" hidden></button><button id="gear"></button></div></div>
  <div id="main"><div id="panel"></div><div id="keys"></div></div>
 </div>
@@ -342,7 +344,7 @@ function render(){
  $('#mode').textContent={agent:allOf?meta(allOf)[0]:'Agent',magic:'Magic Key',ws:'Workspace',del:t('快速删除','Quick delete'),pad:t('触控板','Trackpad'),dict:'Dictate'}[mode];
  const recall=mode==='agent'&&S?.recall;$('#host').textContent=hostName+(recall&&recall.unsure?' · '+t('当前位置未确认','Current place unknown'):'');
  drawTabs();
- app.classList.toggle('four',!!recall);app.classList.toggle('mouseDeck',mode==='pad');
+ app.classList.toggle('mouseDeck',mode==='pad');
  $('#laneTools').hidden=true;
  $('#laneTools').replaceChildren();
  if(recall){
