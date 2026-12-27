@@ -38,7 +38,7 @@ func wait(_ ms: Double, every: Double = 12, _ cond: @escaping () -> Bool, _ then
 
 var locked = ((CGSessionCopyCurrentDictionary() as? Obj)?["CGSSessionScreenIsLocked"] as? Bool) ?? false
 let dnc = DistributedNotificationCenter.default()
-dnc.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in locked = true; releaseHeld(); emit(["event": "lock"]) }
+dnc.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in locked = true; remotePointer?.hide(); releaseHeld(); emit(["event": "lock"]) }
 dnc.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { _ in locked = false; emit(["event": "lock"]) }
 
 // MARK: event output
@@ -667,6 +667,75 @@ NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActiva
 
 // MARK: pointer
 
+// NT9 remote cursor. Never hide or replace the system cursor.
+final class NT9PointerView: NSView {
+    var shape = "arrow"
+    var pulse = false
+    override func draw(_ dirty: NSRect) {
+        NSColor.clear.setFill()
+        dirty.fill(using: .copy)
+        let red = NSColor(srgbRed: 1, green: 0.12, blue: 0.21, alpha: 1)
+        func circle(_ r: CGFloat) {
+            let path = NSBezierPath(ovalIn: NSRect(x: 40-r, y: 40-r, width: 2*r, height: 2*r))
+            NSColor.black.withAlphaComponent(0.72).setStroke(); path.lineWidth = 6; path.stroke()
+            NSColor.white.setStroke(); path.lineWidth = 4.5; path.stroke()
+            red.setStroke(); path.lineWidth = 3; path.stroke()
+        }
+        if pulse { circle(30) }
+        if shape == "ring" { circle(17); return }
+        let a = NSBezierPath()
+        a.move(to: NSPoint(x:40,y:40))
+        for (x,y) in [(41,12),(48,19),(54,7),(60,10),(54,22),(65,22)] {
+            a.line(to: NSPoint(x:x,y:y))
+        }
+        a.close(); a.lineJoinStyle = .round
+        NSColor.black.setStroke(); a.lineWidth = 5; a.stroke()
+        NSColor.white.setStroke(); a.lineWidth = 3; a.stroke()
+        red.setFill(); a.fill()
+    }
+}
+final class NT9Pointer {
+    let panel = NSPanel(contentRect:NSRect(x:0,y:0,width:80,height:80),styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:false)
+    let view = NT9PointerView(frame:NSRect(x:0,y:0,width:80,height:80))
+    private var hideTimer: Timer?, pulseTimer: Timer?
+    init() {
+        panel.title = "NT9 Remote Cursor"
+        panel.isOpaque=false; panel.backgroundColor = .clear
+        panel.ignoresMouseEvents=true; panel.hidesOnDeactivate=false; panel.hasShadow=false
+        panel.level = .statusBar; panel.collectionBehavior=[.canJoinAllSpaces,.fullScreenAuxiliary,.ignoresCycle]
+        panel.contentView=view
+    }
+    func hide() {
+        hideTimer?.invalidate(); hideTimer=nil
+        pulseTimer?.invalidate(); pulseTimer=nil
+        view.pulse=false; view.needsDisplay=true
+        panel.orderOut(nil)
+    }
+    func show(_ p: CGPoint, _ style: String, _ clicked: Bool) {
+        if view.shape != style { view.shape=style; view.needsDisplay=true }
+        if clicked {
+            view.pulse=true; view.needsDisplay=true
+            pulseTimer?.invalidate()
+            pulseTimer=Timer.scheduledTimer(withTimeInterval:0.22,repeats:false) { [weak self] _ in
+                self?.view.pulse=false; self?.view.needsDisplay=true
+            }
+        }
+        let h=CGDisplayBounds(CGMainDisplayID()).height
+        panel.setFrameOrigin(NSPoint(x:p.x-40,y:h-p.y-40))
+        if !panel.isVisible { panel.orderFrontRegardless() }
+        hideTimer?.invalidate()
+        hideTimer=Timer.scheduledTimer(withTimeInterval:2,repeats:false) { [weak self] _ in self?.hide() }
+    }
+}
+var remotePointer: NT9Pointer?
+func showRemote(_ p: CGPoint, _ style: String, click: Bool = false) {
+    guard !dryRun, onlyPid == nil, !locked, ["arrow","ring"].contains(style) else { remotePointer?.hide(); return }
+    if remotePointer == nil {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        remotePointer=NT9Pointer()
+    }
+    remotePointer?.show(p,style,click)
+}
 var lastTap = (at: Date.distantPast, count: 0, p: CGPoint.zero)
 func pointer() -> CGPoint { CGEvent(source: nil)?.location ?? .zero }
 var dragging = false
@@ -688,7 +757,7 @@ func beginDrag() {
     }
     refreshDrag()
 }
-func movePointer(_ dx: Double, _ dy: Double) {
+func movePointer(_ dx: Double, _ dy: Double, _ style: String) {
     var n: UInt32 = 0, ids = [CGDirectDisplayID](repeating: 0, count: 16)
     CGGetActiveDisplayList(16, &ids, &n)
     let here = pointer(), rects = ids.prefix(Int(n)).map(CGDisplayBounds)
@@ -700,6 +769,7 @@ func movePointer(_ dx: Double, _ dy: Double) {
     let e = CGEvent(mouseEventSource: source, mouseType: dragging ? .leftMouseDragged : .mouseMoved, mouseCursorPosition: p, mouseButton: .left)
     e?.setIntegerValueField(.mouseEventDeltaX, value: Int64(dx)); e?.setIntegerValueField(.mouseEventDeltaY, value: Int64(dy))
     post(e)
+    if dx != 0 || dy != 0 { showRemote(p,style) }
 }
 func click() {
     let p = pointer(), now = Date()
@@ -797,12 +867,14 @@ func handle(_ m: Obj) {
         sendSpaceKey(id, c, f) { was != nil && readSpaces()?.current != was }
     case "del": deleteUnit(id, m["unit"] as? String ?? "", terminals)
     case "phrase": phrase(id, m["text"] as? String ?? "", submit: m["submit"] as? String, allowed: m["allowed"] as? [String] ?? [], terminals: terminals)
-    case "dragStart": simple { beginDrag() }
+    case "cursorHide": remotePointer?.hide(); done(id, "ok")
+    case "dragStart": simple { beginDrag(); showRemote(pointer(),m["cursor"] as? String ?? "off",click:true) }
     case "dragEnd": endDrag(); done(id, "dispatched")
-    case "move": simple { movePointer(m["dx"] as? Double ?? 0, m["dy"] as? Double ?? 0) }
-    case "tap": simple { click() }
+    case "move": simple { movePointer(m["dx"] as? Double ?? 0, m["dy"] as? Double ?? 0, m["cursor"] as? String ?? "off") }
+    case "tap": simple { click(); showRemote(pointer(),m["cursor"] as? String ?? "off",click:true) }
     case "rightClick": simple {
         let p = pointer()
+        showRemote(p,m["cursor"] as? String ?? "off",click:true)
         for kind in [CGEventType.rightMouseDown, .rightMouseUp] {
             let e = CGEvent(mouseEventSource: source, mouseType: kind, mouseCursorPosition: p, mouseButton: .right)
             e?.setIntegerValueField(.mouseEventClickState, value: 1)

@@ -24,6 +24,10 @@ test('default config is valid; mistakes are named', () => {
 
 test('only exact whitelisted requests are well formed', () => {
   const r = x => wellFormed({ v: 1, type: 'req', id: 'a.1', t: 1, ...x });
+  assert(r({action:'pad.move',dx:1,dy:-1,cursor:'arrow'}));
+  assert(!r({action:'pad.move',dx:1,dy:-1,cursor:'bad'}));
+  assert(!r({action:'pad.tap',cursor:'ring',x:42}));
+  assert(!r({action:'lock',cursor:'arrow'}));
   assert(r({ action: 'agent.select', slot: 1 })); assert(r({ action: 'dictate', phase: 'press' })); assert(r({ action: 'pad.move', dx: 1, dy: -2 }));
   for (const bad of [{ action: 'shell' }, { action: 'agent.select' }, { action: 'agent.select', slot: 10 }, { action: 'agent.select', slot: '1' }, { action: 'magic.trigger', slot: 5, text: 'rm' }, { action: 'del.char', slot: 1 }, { action: 'pad.move', dx: 1e9, dy: 0 }, { action: 'dictate', phase: 'x' }, { action: 'constructor' }]) assert(!r(bad), JSON.stringify(bad));
 });

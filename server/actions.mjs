@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const DESKTOP = new Map([['claude', 'com.anthropic.claudefordesktop'], ['codex', 'com.openai.codex'], ['dsh-tui','com.deepseek.dsh'], ['pi',null]]);
 const DEL = ['char', 'word', 'sentence', 'line', 'all'];
-export const ACTIONS = new Set(['desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
+export const ACTIONS = new Set(['desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.cursorHide', 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
 const PHASES = ['press', 'release', 'release_held', 'cancel'];
 const isSlot = n => Number.isInteger(n) && n >= 1 && n <= 9;
 const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
@@ -22,7 +22,9 @@ export function wellFormed(m) {
   if (m.action === 'recall.go' || m.action === 'recall.resume') return extra === 'place' && typeof m.place === 'string' && PLACE_ID.test(m.place);
   if (m.action === 'pad.scroll') return extra === 'dy' && isDelta(m.dy) && Math.abs(m.dy)<=300;
   if (m.action === 'pad.nav') return extra === 'count,dir' && ['left','right','up','down','prevWord','nextWord'].includes(m.dir) && Number.isInteger(m.count) && m.count>=1 && m.count<=6;
-  if (m.action === 'pad.move') return extra === 'dx,dy' && isDelta(m.dx) && isDelta(m.dy);
+  const styled = ['arrow','ring','off'].includes(m.cursor);
+  if (m.action === 'pad.move') return (extra === 'dx,dy' || (extra==='cursor,dx,dy' && styled)) && isDelta(m.dx) && isDelta(m.dy);
+  if (['pad.dragStart','pad.tap','pad.rightClick'].includes(m.action)) return !extra || (extra==='cursor' && styled);
   if (m.action === 'dictate') return extra === 'phase' && PHASES.includes(m.phase);
   return extra === '';
 }
@@ -149,7 +151,12 @@ export class Actions {
     if (group==='pad'&&verb==='dragEnd') this.dragging=false;
     if (m.action === 'pad.nav') return h.call('nav', {dir:m.dir,count:m.count}, stage);
     if (m.action === 'pad.scroll') return h.call('scroll', {dy:m.dy}, stage);
-    if (verb === 'move') return h.call('move', { dx: m.dx, dy: m.dy }, stage);
+    if (m.action==='pad.cursorHide') {this.cursorActive=false;return h.call('cursorHide',{},stage)}
+    if (group==='pad' && ['move','tap','rightClick','dragStart'].includes(verb)) {
+      const args=verb==='move'?{dx:m.dx,dy:m.dy}:{};
+      if(m.cursor){args.cursor=m.cursor;this.cursorActive=m.cursor!=='off'}
+      return h.call(verb,args,stage);
+    }
     return h.call(verb, {}, stage);
   }
 
@@ -240,6 +247,7 @@ export class Actions {
   }
   /** Link lost, device revoked or service stopping: end a talk that depends on a finger being down. */
   async linkLost() {
+    if(this.cursorActive){this.cursorActive=false;await this.helper.call('cursorHide',{}).catch(()=>{})}
     if(this.dragging){this.dragging=false;await this.helper.call('dragEnd',{}).catch(()=>{});}
     if(this.talk.momentary)return this.dictate('cancel');
   }

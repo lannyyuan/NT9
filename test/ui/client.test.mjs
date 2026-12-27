@@ -154,6 +154,19 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     const r = await rig(st); r.helper.current = null; r.gw.refresh(); await sleep(150); await r.hold(r.key(2), 40); assert.equal(await r.page.$('.cell.cur'), null);
     r.helper.direct = Array(9).fill(false); r.gw.refresh(); await sleep(150); assert.equal((await r.page.$$('.cell')).length, 2); await r.hold('[data-act="ws.left"]', 40); assert.deepEqual(r.sent(), ['step']);
   });
+  await t.test('Remote cursor: default arrow, ring, off, persistent across reload',async st=>{
+    const r=await rig(st,{clock:false});
+    for(const style of ['arrow','ring','off']){
+      await r.page.evaluate(()=>setMode('pad'));
+      await r.hold('#pad',40);await sleep(100);
+      const cmd=r.helper.effects().at(-1);assert.equal(cmd.cmd,'tap');assert.equal(cmd.cursor,style);
+      if(style==='off')break;
+      await r.page.click('#gear');await r.page.click('#cursorStyle');await r.page.click('#close');
+      await r.page.reload();await r.page.waitForSelector('#app.live');
+    }
+    assert.equal(r.helper.effects().filter(e=>e.cmd==='cursorHide').length,2);
+    assert.deepEqual(r.errors,[]);
+  });
   await t.test('Keypad B: slide locks out deletion, slow/fast/vertical, scroll and toolbar',async st=>{
     const r=await rig(st);
     for(const [x,y,dt] of [[30,0,180],[-42,0,30],[0,18,120]]){
