@@ -1063,7 +1063,24 @@ async function startPair(raw){
  connect({code,key:k.privateKey,pub:b64(await crypto.subtle.exportKey('spki',k.publicKey))});
 }
 function sheetCheck(n){openSheet('<h1>'+t('在 Mac 上确认','Confirm on the Mac')+'</h1><p>'+t('核对终端里的数字与下面一致，再输入 y 确认。','Check that the terminal shows the same number, then type y.')+'</p><div id="check">'+esc(n)+'</div>')}
-function sheetWelcome(){openSheet('<h1>'+t('已连接 ','Connected to ')+esc(hostName)+'</h1>'+choices()+'<p>'+t('选择语言和主题，之后可在设置里修改。','Choose a language and theme. You can change them later in Settings.')+'</p>'+looks()+'<button class="go" id="done">'+t('开始使用','Start')+'</button>',{...paths,...lookBind(sheetWelcome),'#done':()=>{store.set('setup','1');closeSheet()}})}
+function sheetWelcome(phone=store.get('phoneMic')==='1'){
+ const hint=phone?t('豆包麦克风请选择 BlackHole 2ch。','Select BlackHole 2ch in Doubao.'):t('仅控制听写开关，豆包麦克风选自动检测。','Controls dictation only. Use Auto in Doubao.');
+ openSheet('<h1>'+t('已连接 ','Connected to ')+esc(hostName)+'</h1>'+choices()+
+  '<div class="opts pairOptions"><button id="setupMac" aria-pressed="'+!phone+'" class="'+(!phone?'on':'')+'">'+t('Mac 麦克风','Mac mic')+'</button><button id="setupPhone" aria-pressed="'+phone+'" class="'+(phone?'on':'')+'">'+t('手机麦克风','Phone mic')+'</button></div>'+
+  '<p id="micInfo" role="status">'+hint+'</p>'+looks()+'<button class="go" id="done">'+t('开始使用','Start')+'</button>',{
+   ...paths,...lookBind(()=>sheetWelcome(phone)),
+   '#setupMac':()=>sheetWelcome(false),'#setupPhone':()=>sheetWelcome(true),
+   '#done':b=>{
+    if(!phone){finishWelcome(false);return}
+    b.disabled=true;micNote(t('正在检查 Mac…','Checking Mac…'));
+    setTimeout(()=>{if(b.isConnected&&b.disabled){b.disabled=false;micNote(t('未收到回复，请重试。','No response. Try again.'))}},3000);
+    send0({type:'mic',op:'probe',conn})
+   }
+ })
+}
+function finishWelcome(phone){
+ store.set('phoneMic',phone?'1':'0');store.set('setup','1');closeSheet()
+}
 function sheetTaken(){openSheet('<h1>'+t('已由另一台设备接管','Another device took over')+'</h1><p>'+t('同一时间只允许一台设备控制。','Only one device can control the Mac at a time.')+'</p><button class="go" id="back">'+t('在这台设备上继续','Use this device')+'</button>',{'#back':()=>{closeSheet();tries=0;connect()}})}
 let armed='';
 function laneSettings(draft=[...pinOrder()],pos=0){
@@ -1133,6 +1150,11 @@ async function micStart(test){
  }catch{fail()}
 }
 function micReply(x){
+ if(x.event==='route'&&$('#setupPhone')&&$('#done')?.disabled){
+  if(x.ok)finishWelcome(true);
+  else{$('#done').disabled=false;micNote(t('手机采音需要 BlackHole 2ch 和豆包双模式，可先选 Mac 麦克风。','Phone requires BlackHole 2ch and Doubao dual mode. You can select Mac mic.'))}
+  return
+ }
  if(x.event==='route'&&$('#phoneMic')){
   if(x.ok){store.set('phoneMic','1');sheetSettings()}
   else micNote(t('Mac 未就绪 · 需 BlackHole 2ch 和豆包双模式。仍可试音。','Need BlackHole 2ch and dual mode. You can still test.'))

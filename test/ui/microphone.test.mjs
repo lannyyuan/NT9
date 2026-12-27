@@ -33,7 +33,23 @@ for(const pathName of ['USB','Wi-Fi','BLE'])test('Synthetic Opus over '+pathName
  st.after(async()=>{await page.close();await gw.close()});
  page.on('pageerror',e=>console.log(e.message));
  await page.goto(gw.origins[0]+'/#p='+devices.newCode());await page.waitForSelector('#check');gw.confirm(true);
- await page.click('#done');await page.waitForSelector('#app.live');
+ assert.equal(await page.getAttribute('#setupMac','aria-pressed'),'true');
+ if(pathName==='USB'){
+  await page.click('#setupPhone');await page.click('[data-lang="en"]');
+  assert.equal(await page.getAttribute('#setupPhone','aria-pressed'),'true');
+  await page.evaluate(()=>{window.realSend=ws.send.bind(ws);ws.send=x=>{if(JSON.parse(x).op==='probe')micReply({event:'route',ok:false});else realSend(x)}});
+  await page.click('#done');assert.match(await page.innerText('#micInfo'),/BlackHole/);
+  await page.evaluate(()=>{ws.send=realSend});await page.click('#setupMac');await page.click('[data-lang="zh"]');
+ }
+ if(pathName==='Wi-Fi'){
+  await page.click('#setupPhone');
+  await page.evaluate(()=>{window.realSend=ws.send.bind(ws);ws.send=x=>{if(JSON.parse(x).op==='probe')micReply({event:'route',ok:true});else realSend(x)}});
+ }
+ await page.click('#done');
+ if(pathName==='Wi-Fi')await page.evaluate(()=>{ws.send=realSend});
+ assert.equal(await page.evaluate(()=>store.get('phoneMic')),pathName==='Wi-Fi'?'1':'0');
+ assert.equal(await page.evaluate(()=>!!mic),false);
+ await page.waitForSelector('#app.live');
  if(pathName==='BLE'){
     const link=new EventEmitter();link.readyState=1;
     link.close=link.terminate=()=>{if(link.readyState===1){link.readyState=3;link.emit('close')}};
