@@ -223,9 +223,11 @@ svg{width:1.6em;height:1.6em;flex:none}
 .mouseDeck #timer{margin-block:-3px}
 #surface{display:flex;flex:1;gap:6px;min-height:0}
 #surface #pad{background:radial-gradient(#91bace26 1px,transparent 1px) 0 0/16px 16px,var(--tile);border:1px solid var(--line);text-align:center;font-size:clamp(12px,1.9vmax,16px)}
-#rail{flex:0 0 clamp(44px,8.3%,72px);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:space-around;background:var(--tile);color:var(--a);touch-action:none}
-#rail i{height:28%;width:5px;border-radius:4px;background:currentColor;opacity:.5}
-#rail:active{border-color:var(--a)}
+.mouseDeck .act[data-act=exit]{flex:1;font:500 13px system-ui}
+.mouseDeck .act[data-act^="arrow-"]{font:500 23px system-ui;color:var(--a)}
+.mouseDeck .act[data-act=primary]{border-color:var(--a)}
+#surface #pad{touch-action:none;-webkit-touch-callout:none;user-select:none;overscroll-behavior:none}
+#surface #pad.moving{border-color:var(--a)}
 @media(max-width:600px) and (orientation:landscape),(max-height:600px) and (orientation:portrait){.mouseDeck .key{font-size:12px}.mouseDeck .acts{gap:2px}.mouseDeck .act{font-size:11px}}
 </style>
 </head>
@@ -534,19 +536,20 @@ function wsView(){const w=S?.workspace;
  return cell('data-act="ws.goto" data-slot="'+n+'"'+(ok?'':' data-no="'+no+'"'),(ok?'':'off')+(w&&w.current===n?' cur':''),'<b class="glyph">'+n+'</b><small>'+(ok||!w?t('桌面','Desktop'):no==='no_space'?t('无','None'):t('无快捷键','No shortcut'))+'</small>',t('桌面 ','Desktop ')+n)})}
 function delView(){return '<div class="grid two">'+[['word','删词','Word'],['sentence','删句','Sentence'],['line','删行','Line'],['all','清空输入','Clear input']].map(([u,z,e])=>{const ok=!units||units.includes(u);
  return cell('data-act="del.'+u+'"'+(ok?'':' data-no="range_unsupported"'),ok?'':'off',ico('del')+'<span>'+t(z,e)+'</span>',t(z,e))}).join('')+'</div><div id="timer"></div>'}
-let padQuick=false,glide=0,focusAction=0;
+let padEdit=false,padQuick=false,glide=0,focusAction=0;
 function padView(){
- const keys=[['pad.enter','回车','Enter'],['pad.goBack','返回','Back'],['pad.rightClick','右键','Right'],['pad.undo','撤销','Undo'],['pad.copy','复制','Copy'],['pad.paste','粘贴','Paste']];
- const lead=padQuick?[['del.word','删词','Word'],['del.sentence','删句','Sent.'],['del.line','删行','Line'],['del.all','清空','Clear']]:[['exit','鼠标  ·  退出','MOUSE  ·  Exit']];
- return '<div class="acts">'+lead.concat(keys).map(([a,z,e])=>{
+ const edits=[['pad.enter','回车','Enter'],['pad.goBack','返回','Back'],['pad.rightClick','右键','Right'],['pad.undo','撤销','Undo'],['pad.copy','复制','Copy'],['pad.paste','粘贴','Paste']];
+ const mouse=[['pad.tap','单击','Click'],['primary','主键','Hold'],['pad.rightClick','右键','Right'],...['left','up','down','right'].map((d,i)=>['arrow-'+d,'←↑↓→'[i],'←↑↓→'[i]]),['editBar','编辑','Edit']];
+ const tools=padQuick?[['del.word','删词','Word'],['del.sentence','删句','Sent.'],['del.line','删行','Line'],['del.all','清空','Clear'],['mouseBar','鼠标','Mouse']]:padEdit?[...edits,['mouseBar','鼠标','Mouse']]:mouse;
+ return '<div class="acts">'+[['exit','退出','Exit'],...tools].map(([a,z,e])=>{
   const disabled=a.startsWith('del.')&&units&&!units.includes(a.slice(4));
   return '<button class="act'+(disabled?' off" data-no="range_unsupported':'')+'" data-act="'+a+'">'+t(z,e)+'</button>'
  }).join('')+'</div>'+(padQuick?'<div id="timer"></div>':'')+
- '<div id="surface"><div id="pad">'+t('轻点单击　双击选词　按住拖选','Tap to click · Double tap to select · Hold to drag')+'</div><div id="rail" aria-label="Scroll"><span>▴</span><i></i><span>▾</span></div></div>';
+ '<div id="surface"><div id="pad">'+t('单指移动　双指滚动　按住主键拖选','Move with one finger · Scroll with two · Hold primary to drag')+'</div></div>';
 }
 function dictView(){return '<div class="center">'+ico('mic')+'<b>'+esc(dictNote)+'</b><p>'+t('手机不采音。是否在录音，以 Mac 上的听写软件为准。','The phone does not record. Check the dictation app on the Mac for its real state.')+'</p></div>'}
 
-function setMode(m){stopGlide();focusAction++;padQuick=false;allOf=null;stamps=[];clearTimeout(quickTimer);if(m!=='dict')clearTimeout(dictTimer);mode=m;if(BASES.includes(m)){base=m;store.set('panel',m)}render()}
+function setMode(m){padEdit=false;stopGlide();focusAction++;padQuick=false;allOf=null;stamps=[];clearTimeout(quickTimer);if(m!=='dict')clearTimeout(dictTimer);mode=m;if(BASES.includes(m)){base=m;store.set('panel',m)}render()}
 function openQuick(){units=null;if(mode==='pad'){padQuick=true;render()}else setMode('del');armQuick()}
 function armQuick(){clearTimeout(quickTimer);quickTimer=setTimeout(()=>{if(mode==='del')setMode(base);else if(padQuick){if(pad||press){armQuick();return}padQuick=false;render()}},T.quickDeleteMs);const b=$('#timer');if(b){b.style.animation='none';void b.offsetWidth;b.style.animation='';b.style.animationPlayState='running';b.style.animationDuration=T.quickDeleteMs+'ms'}}
 
@@ -666,6 +669,9 @@ function tapCell(el){
  lastWs=-1e9;const d=el.dataset;
  if(d.cli&&!channels().some(x=>x.cli===d.cli)){toast(why('just_changed'),true);return} // it left while the finger was down
  if(d.act==='ws.back'&&!(S?.workspace?.count>0&&S.workspace.count<9&&!S.workspace.direct[8]))return;
+ if(d.act==='editBar'||d.act==='mouseBar'){clearTimeout(quickTimer);padQuick=false;padEdit=d.act==='editBar';render();return}
+ if(d.act.startsWith('arrow-')){send('pad.nav',{dir:d.act.slice(6),count:1});return}
+ if(d.act==='primary'){send('pad.tap',{});return}
  if(d.act==='exit'){setMode(base);return}
  if(d.act==='page'){page=1-page;stamps=[];render();return}
  if(d.act==='locate'){findSeat(d.cli);return}
@@ -687,16 +693,21 @@ function tapCell(el){
 /* cancel every transient state: background, rotation, lost link, lost pointer */
 function flushMotion(p){
  const x=Math.round(p.dx),y=Math.round(p.dy);p.dx-=x;p.dy-=y;
- if(p.rail){if(y)send('pad.scroll',{dy:Math.max(-300,Math.min(300,y))});return}
+ if(p.scroll){if(y)send('pad.scroll',{dy:Math.max(-300,Math.min(300,y))});return}
  if(x||y)send('pad.move',{dx:x,dy:y});
 }
 function finishPad(cancel){
  const p=pad;if(!p)return;pad=null;
- clearInterval(p.lease);cancelAnimationFrame(p.raf);
- if(!cancel)flushMotion(p);
- if(p.drag&&live)send('pad.dragEnd',{});
+ cancelAnimationFrame(p.raf);p.el.classList.remove('moving');
+ if(!cancel&&p.moved)flushMotion(p);
 }
-function cancelAll(){stopGlide();focusAction++;padQuick=false;
+function liftPrimary(cancel){
+ if(press?.kind!=='primary')return;
+ const p=end();clearInterval(p.lease);
+ if(pad)finishPad(cancel);
+ if(live)send('pad.dragEnd',{});
+}
+function cancelAll(){stopGlide();liftPrimary(true);focusAction++;padQuick=false;
  if(press){const p=end();if(p.talk&&live)send('dictate',{phase:'cancel'});keepAlive(false)}
  finishPad(true);lastWs=-1e9;clearTimeout(quickTimer);if(mode==='del')setMode(base);else if(mode==='pad')render();
 }
@@ -705,39 +716,59 @@ document.addEventListener('pointerdown',e=>{
  if(e.button!==0||!$('#sheet').hidden)return;
  focusAction++;
  const coasting=!!glide;stopGlide();
- if(coasting&&e.target.closest('#pad,#rail'))return;
+ if(coasting&&e.target.closest('#pad'))return;
+ const surface=e.target.closest('#pad');
+ if(surface&&live&&(!press||press.kind==='primary')){
+  capture(surface,e);
+  if(!pad){
+   pad={el:surface,points:new Map(),t:e.timeStamp,last:e.timeStamp,speed:0,dx:0,dy:0,raf:0,held:!!press}
+  }else if(!pad.held&&!pad.scroll){
+   cancelAnimationFrame(pad.raf);pad.raf=0;pad.dx=pad.dy=0;pad.scroll=true;pad.moved=false;pad.last=e.timeStamp
+  }
+  pad.points.set(e.pointerId,[e.clientX,e.clientY]);return
+ }
+ if(e.target.closest('[data-act="primary"]')&&live&&!press&&!pad){
+  begin(e.target.closest('.act'),e,'primary');
+  if(!send('pad.dragStart',{})){end();return}
+  press.lease=setInterval(()=>{if(press?.kind==='primary')send('pad.move',{dx:0,dy:0})},600);return
+ }
  const k=e.target.closest('.key');if(k)return keyDown(+k.dataset.key,k,e);
  const c=e.target.closest('.cell,.act');
  if(c){if(press||pad)return;if(!live&&c.dataset.act!=='exit'){toast(why('offline'),true);return}
   if(tailBusy(c)||(c.dataset.act==='desktop.open'||/^recall\.(go|resume|new)$/.test(c.dataset.act))&&!settled(c)){toast(why('just_changed'),true);return}
   if((mode==='del'||padQuick)&&c.dataset.act?.startsWith('del.')){clearTimeout(quickTimer);const bar=$('#timer');if(bar)bar.style.animationPlayState='paused'}
   begin(c,e,'cell');if(c.dataset.act==='recall.next')armLong(T.longMs,holdHint);return}
- const s=e.target.closest('#pad,#rail');if(s&&live&&!press&&!pad){capture(s,e);pad={rail:s.id==='rail',last:e.timeStamp,speed:0,id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,far:0,dx:0,dy:0,raf:0}}
 });
-document.addEventListener('pointermove',e=>{
- navSlide(e);if(!pad||e.pointerId!==pad.id)return;
- const dx=e.clientX-pad.x,dy=e.clientY-pad.y;pad.x=e.clientX;pad.y=e.clientY;pad.far+=Math.hypot(dx,dy);if(pad.far<6)return;
- if(pad.rail){
-  const delta=(wide?dy:-dx)*2;
-  pad.speed=Math.max(-3,Math.min(3,delta/Math.max(8,e.timeStamp-pad.last)));pad.last=e.timeStamp;pad.dy+=delta;
-  if(!pad.raf)pad.raf=requestAnimationFrame(()=>{if(pad?.rail){pad.raf=0;flushMotion(pad)}});return
+function padMotion(e){
+ const p=pad,pt=p?.points.get(e.pointerId);if(!pt)return;
+ const dx=e.clientX-pt[0],dy=e.clientY-pt[1];pt[0]=e.clientX;pt[1]=e.clientY;
+ if(!dx&&!dy)return;
+ const x=wide?dx:dy,y=wide?dy:-dx;
+ if(p.scroll){
+  if(p.points.size!==2)return;
+  const delta=-y;p.dy+=delta;p.speed=.6*p.speed+.4*Math.max(-3,Math.min(3,delta/Math.max(5,e.timeStamp-p.last)));p.last=e.timeStamp
+ }else{
+  if(p.points.size!==1)return;
+  // Constant relative gain. Accumulate fractional deltas before rounding.
+  p.dx+=x*2;p.dy+=y*2
  }
- if(!pad.started){
-  pad.started=true;
-  if(e.timeStamp-pad.t>=300){
-   pad.drag=send('pad.dragStart',{});
-   if(pad.drag){buzz();pad.lease=setInterval(()=>{if(pad?.drag)send('pad.move',{dx:0,dy:0})},600)}
-  }
- }
- const g=1.4+Math.min(2.6,Math.hypot(dx,dy)/9);// Undo the clockwise CSS rotation for relative motion. Hit testing uses viewport coordinates.
- pad.dx+=(wide?dx:dy)*g;pad.dy+=(wide?dy:-dx)*g;
- if(!pad.raf)pad.raf=requestAnimationFrame(()=>{if(!pad)return;pad.raf=0;flushMotion(pad)});
-});
+ if(!p.moved&&Math.hypot(p.dx,p.dy)<3)return;
+ p.moved=true;p.el.classList.add('moving');
+ if(!p.raf)p.raf=requestAnimationFrame(()=>{if(pad===p){p.raf=0;flushMotion(p)}})
+}
+document.addEventListener('pointermove',e=>{navSlide(e);padMotion(e)});
 document.addEventListener('pointerup',e=>{
- if(pad&&e.pointerId===pad.id){const p=pad;finishPad(false);if(p.rail){if(e.timeStamp-p.last<70&&Math.abs(p.speed)>.35)coast(p.speed);return}if(p.far<6&&e.timeStamp-p.t<300)send('pad.tap',{});return}
- release(e);
+ if(press?.kind==='primary'&&press.id===e.pointerId){liftPrimary(false);return}
+ if(pad?.points.has(e.pointerId)){
+  const p=pad;padMotion(e);p.points.delete(e.pointerId);if(p.points.size)return;
+  finishPad(false);
+  if(p.scroll){if(e.timeStamp-p.last<70&&Math.abs(p.speed)>.35)coast(p.speed);return}
+  if(!p.moved&&!p.held&&e.timeStamp-p.t<300)send('pad.tap',{});return
+ }
+ release(e)
 });
-document.addEventListener('pointercancel',e=>{if(press&&e.pointerId===press.id||pad&&e.pointerId===pad.id)cancelAll()});
+document.addEventListener('pointercancel',e=>{if(press?.id===e.pointerId||pad?.points.has(e.pointerId))cancelAll()});
+document.addEventListener('lostpointercapture',e=>{if(press?.kind==='primary'&&press.id===e.pointerId||pad?.points.has(e.pointerId))cancelAll()});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('click',e=>{ // keyboard and switch access: no pointer events were sent
