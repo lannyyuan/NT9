@@ -285,7 +285,7 @@ const REASONS={
  target_changed:['目标中途变化，已停止','The target changed. Stopped'],
  insert_unverified:['短语可能已填入，未提交。请看 Mac','The phrase may be in the field, not submitted. Check the Mac'],
  submit_unverified:['已按提交，结果未确认。请看 Mac','Submit was sent but not confirmed. Check the Mac'],
- range_unsupported:['这个输入框只支持逐字删除','This field only supports deleting one character'],
+ range_unsupported:['当前编辑器不支持此删除操作','This editor does not support that deletion'],
  too_large:['内容太长，不清空','Too much text to clear'],
  nothing:['没有可删除的内容','Nothing to delete'],
  nothing_copied:['剪贴板没有变化','The clipboard did not change'],
@@ -308,7 +308,7 @@ const why=r=>{const x=REASONS[r]||REASONS.internal;return t(x[0],x[1])};
 /* ---------- view state ---------- */
 const KEYS=[['Agent','agent'],['Magic Key','magic'],['Workspace','ws'],['Backspace','del'],['Dictate','mic']];
 const BASES=['agent','magic','ws'];
-let T={lockMs:1000,longMs:500,doubleMs:250,quickDeleteMs:2000};
+let T={lockMs:1000,longMs:500,doubleMs:250,quickDeleteMs:5000};
 let S=null,hostName='',live=false,linkText='';
 let base=BASES.includes(store.get('panel'))?store.get('panel'):'agent',mode=base;
 let units=null,quickTimer=0,toastTimer=0,dictTimer=0,dictNote='';
@@ -515,12 +515,12 @@ function wsView(){const w=S?.workspace;
  return cell('data-act="ws.goto" data-slot="'+n+'"'+(ok?'':' data-no="'+no+'"'),(ok?'':'off')+(w&&w.current===n?' cur':''),'<b class="glyph">'+n+'</b><small>'+(ok||!w?t('桌面','Desktop'):no==='no_space'?t('无','None'):t('无快捷键','No shortcut'))+'</small>',t('桌面 ','Desktop ')+n)})}
 function delView(){return '<div class="grid two">'+[['word','删词','Word'],['sentence','删句','Sentence'],['line','删行','Line'],['all','清空输入','Clear input']].map(([u,z,e])=>{const ok=!units||units.includes(u);
  return cell('data-act="del.'+u+'"'+(ok?'':' data-no="range_unsupported"'),ok?'':'off',ico('del')+'<span>'+t(z,e)+'</span>',t(z,e))}).join('')+'</div><div id="timer"></div>'}
-function padView(){return '<div id="pad">'+t('滑动移动指针，轻点单击','Slide to move, tap to click')+'</div><div class="acts">'+[['pad.copy','复制','Copy'],['pad.paste','粘贴','Paste'],['exit','退出','Exit']].map(([a,z,e])=>'<button class="act" data-act="'+a+'">'+t(z,e)+'</button>').join('')+'</div>'}
+function padView(){return '<div id="pad">'+t('滑动定位 · 轻点单击 · 按住再滑动选取','Move · Tap to click · Hold and drag to select')+'</div><div class="acts">'+[['pad.copy','复制','Copy'],['pad.paste','粘贴','Paste'],['exit','退出','Exit']].map(([a,z,e])=>'<button class="act" data-act="'+a+'">'+t(z,e)+'</button>').join('')+'</div>'}
 function dictView(){return '<div class="center">'+ico('mic')+'<b>'+esc(dictNote)+'</b><p>'+t('手机不采音。是否在录音，以 Mac 上的听写软件为准。','The phone does not record. Check the dictation app on the Mac for its real state.')+'</p></div>'}
 
 function setMode(m){allOf=null;stamps=[];clearTimeout(quickTimer);if(m!=='dict')clearTimeout(dictTimer);mode=m;if(BASES.includes(m)){base=m;store.set('panel',m)}render()}
 function openQuick(){units=null;setMode('del');armQuick()}
-function armQuick(){clearTimeout(quickTimer);quickTimer=setTimeout(()=>{if(mode==='del')setMode(base)},T.quickDeleteMs);const b=$('#timer');if(b){b.style.animation='none';void b.offsetWidth;b.style.animation='';b.style.animationDuration=T.quickDeleteMs+'ms'}}
+function armQuick(){clearTimeout(quickTimer);quickTimer=setTimeout(()=>{if(mode==='del')setMode(base)},T.quickDeleteMs);const b=$('#timer');if(b){b.style.animation='none';void b.offsetWidth;b.style.animation='';b.style.animationPlayState='running';b.style.animationDuration=T.quickDeleteMs+'ms'}}
 
 /* ---------- requests: sent once, never queued, never resent ---------- */
 let ws=null,conn='',seq=0,pending=new Map(),lat=[];
@@ -548,7 +548,7 @@ function onAck(m){
  if(m.detail?.gui){toast(nick(m.detail.gui)+' · '+desk(m.detail));return}
  if(m.detail?.project){toast((m.detail.desktop?t('已到 ','Now at ')+m.detail.project+' · '+desk(m.detail):t('已到 ','Now at ')+m.detail.project));return}
  if(m.detail?.did){toast({activated:t('已切到前台','In front now'),launched:t('已新开','Started'),resumed:t('已恢复','Resumed')}[m.detail.did]+(m.detail.session?' · '+m.detail.session:''));return}
- if(p.action!=='del.char')toast(m.status==='confirmed'?t('Mac 已确认','Confirmed by the Mac'):t('已发出','Sent'));
+ if(!['del.char','pad.dragStart','pad.dragEnd'].includes(p.action))toast(m.status==='confirmed'?t('Mac 已确认','Confirmed by the Mac'):t('已发出','Sent'));
 }
 function onDictate(m){
  if(m.status==='rejected'||m.status==='timeout'){toast(why(m.reason),true);if(m.status==='rejected'&&m.detail?.phase==='press')setMode(base);return}
@@ -595,7 +595,7 @@ function release(e){
   const at=[...panel.querySelectorAll('.agents>*')].indexOf(p.el);render();
   if(at>=0&&!p.el.dataset.place){const now=panel.querySelectorAll('.agents>*')[at];if(!now||['act','cli','place','window'].some(k=>now.dataset[k]!==p.el.dataset[k]))return}
  }
- if(p.kind==='cell'){if(!inside)return;if(p.el.dataset.act==='recall.next'&&(p.fired||held>=T.longMs))showAll(p.el.dataset.cli);else tapCell(p.el);return}
+ if(p.kind==='cell'){if(!inside){if(mode==='del')armQuick();return}if(p.el.dataset.act==='recall.next'&&(p.fired||held>=T.longMs))showAll(p.el.dataset.cli);else tapCell(p.el);return}
  if(p.i===4){keepAlive(false);if(p.talk)send('dictate',{phase:held>T.longMs?'release_held':'release'});return}
  if(p.fired)return;
  if(p.i===1&&held>=T.lockMs){lockNow();return}
@@ -615,7 +615,7 @@ function tapCell(el){
  if(d.act==='page'){page=1-page;stamps=[];render();return}
  if(d.act==='locate'){findSeat(d.cli);return}
  if(d.act==='places'||(d.act==='recall.next'&&d.no==='no_place')){showAll(d.cli);return}
- if(d.no){toast(why(d.no),true);return}
+ if(d.no){if(d.act.startsWith('del.'))armQuick();toast(why(d.no),true);return}
  if(d.act==='desktop.open'){send(d.act,d.window?{cli:d.cli,window:+d.window}:{cli:d.cli},el);return}
  if(d.act.startsWith('recall.')){
   if(d.act==='recall.new'&&!el.dataset.confirm){
@@ -630,9 +630,19 @@ function tapCell(el){
  send(d.act,d.slot?{slot:+d.slot}:{},el);
 }
 /* cancel every transient state: background, rotation, lost link, lost pointer */
+function flushMotion(p){
+ const x=Math.round(p.dx),y=Math.round(p.dy);p.dx-=x;p.dy-=y;
+ if(x||y)send('pad.move',{dx:x,dy:y});
+}
+function finishPad(cancel){
+ const p=pad;if(!p)return;pad=null;
+ clearInterval(p.lease);cancelAnimationFrame(p.raf);
+ if(!cancel)flushMotion(p);
+ if(p.drag&&live)send('pad.dragEnd',{});
+}
 function cancelAll(){
  if(press){const p=end();if(p.talk&&live)send('dictate',{phase:'cancel'});keepAlive(false)}
- pad=null;lastWs=-1e9;clearTimeout(quickTimer);if(mode==='del')setMode(base);
+ finishPad(true);lastWs=-1e9;clearTimeout(quickTimer);if(mode==='del')setMode(base);
 }
 $('#keys').innerHTML=KEYS.map(([n,k],i)=>'<button class="key" data-key="'+i+'">'+ico(k)+'<span>'+n+'</span></button>').join('');
 document.addEventListener('pointerdown',e=>{
@@ -641,18 +651,26 @@ document.addEventListener('pointerdown',e=>{
  const c=e.target.closest('.cell,.act');
  if(c){if(press||pad)return;if(!live&&c.dataset.act!=='exit'){toast(why('offline'),true);return}
   if(tailBusy(c)||(c.dataset.act==='desktop.open'||/^recall\.(go|resume|new)$/.test(c.dataset.act))&&!settled(c)){toast(why('just_changed'),true);return}
+  if(mode==='del'&&c.dataset.act?.startsWith('del.')){clearTimeout(quickTimer);const bar=$('#timer');if(bar)bar.style.animationPlayState='paused'}
   begin(c,e,'cell');if(c.dataset.act==='recall.next')armLong(T.longMs,holdHint);return}
  const s=e.target.closest('#pad');if(s&&live&&!press&&!pad){capture(s,e);pad={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,far:0,dx:0,dy:0,raf:0}}
 });
 document.addEventListener('pointermove',e=>{
  if(!pad||e.pointerId!==pad.id)return;
  const dx=e.clientX-pad.x,dy=e.clientY-pad.y;pad.x=e.clientX;pad.y=e.clientY;pad.far+=Math.hypot(dx,dy);if(pad.far<6)return;
+ if(!pad.started){
+  pad.started=true;
+  if(e.timeStamp-pad.t>=T.longMs){
+   pad.drag=send('pad.dragStart',{});
+   if(pad.drag){buzz();pad.lease=setInterval(()=>{if(pad?.drag)send('pad.move',{dx:0,dy:0})},600)}
+  }
+ }
  const g=1.4+Math.min(2.6,Math.hypot(dx,dy)/9);// Undo the clockwise CSS rotation for relative motion. Hit testing uses viewport coordinates.
  pad.dx+=(wide?dx:dy)*g;pad.dy+=(wide?dy:-dx)*g;
- if(!pad.raf)pad.raf=requestAnimationFrame(()=>{if(!pad)return;pad.raf=0;const x=Math.round(pad.dx),y=Math.round(pad.dy);pad.dx-=x;pad.dy-=y;if(x||y)send('pad.move',{dx:x,dy:y})});
+ if(!pad.raf)pad.raf=requestAnimationFrame(()=>{if(!pad)return;pad.raf=0;flushMotion(pad)});
 });
 document.addEventListener('pointerup',e=>{
- if(pad&&e.pointerId===pad.id){const p=pad;pad=null;if(p.far<6&&e.timeStamp-p.t<300)send('pad.tap',{});return}
+ if(pad&&e.pointerId===pad.id){const p=pad;finishPad(false);if(p.far<6&&e.timeStamp-p.t<300)send('pad.tap',{});return}
  release(e);
 });
 document.addEventListener('pointercancel',e=>{if(press&&e.pointerId===press.id||pad&&e.pointerId===pad.id)cancelAll()});

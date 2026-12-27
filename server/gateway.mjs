@@ -184,7 +184,7 @@ export class Gateway extends EventEmitter {
     if (conn !== c.id || !/^[1-9]\d{0,9}$/.test(num) || !wellFormed(m)) return this.bye(c, 'protocol');
     if (n <= c.last) { const old = c.seen.get(m.id); this.send(c, old ? { ...old, duplicate: true } : { type: 'ack', id: m.id, status: 'rejected', reason: 'duplicate', final: true }); return; }
     c.last = n;
-    const move = m.action === 'pad.move', ending = m.action === 'dictate' && m.phase !== 'press', t0 = this.now();
+    const move = m.action === 'pad.move', ending = m.action === 'pad.dragEnd' || (m.action === 'dictate' && m.phase !== 'press'), t0 = this.now();
     const ack = (status, extra = {}) => {
       const a = { type: 'ack', id: m.id, status, ...extra };
       if (!move) { c.seen.set(m.id, a); if (c.seen.size > 64) c.seen.delete(c.seen.keys().next().value); }
@@ -210,7 +210,7 @@ export class Gateway extends EventEmitter {
         const r = await this.actions.run(m, () => ack('dispatched'));
         ack(r.status, { final: true, ...(r.reason ? { reason: r.reason } : {}), ...(r.detail ? { detail: r.detail } : {}) });
         if (['agent.select','desktop.open'].includes(m.action) && r.status !== 'rejected') this.refresh();
-        if (c.gone && m.action === 'dictate') await this.actions.linkLost();
+        if (c.gone && ['dictate','pad.dragStart'].includes(m.action)) await this.actions.linkLost();
       } catch (e) { this.emit('fault', e); refuse('internal'); }
     };
     // Recall presses go straight in: it runs one switch at a time itself and keeps only the last intent.

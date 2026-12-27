@@ -115,6 +115,7 @@ func parseHotkey(_ s: String) -> (CGKeyCode, CGEventFlags)? {
 var held: (CGKeyCode, CGEventFlags)?
 var heldTimer: Timer?
 func releaseHeld() {
+    endDrag()
     heldTimer?.invalidate(); heldTimer = nil
     if let (c, f) = held { held = nil; key(c, f, down: false) }
 }
@@ -248,6 +249,7 @@ func deletionRange(_ text: String, _ caret: Int, _ unit: String) -> NSRange {
         while start > 0, isEnd(start - 1) { start -= 1 }
         while start > 0, !isEnd(start - 1), !isNL(start - 1) { start -= 1 }
     case "word":
+        guard caret > 0 else { return NSRange(location: 0, length: 0) }
         let from = ns.rangeOfComposedCharacterSequence(at: max(0, min(caret - 1, max(0, caret - 2000)))).location
         var found: Int?
         if caret > 0 {
@@ -260,7 +262,18 @@ func deletionRange(_ text: String, _ caret: Int, _ unit: String) -> NSRange {
 }
 
 let units = ["word", "sentence", "line", "all"]
+// Sublime's editor exposes AXWindow, without a selectable text range.
+func sublimeEditor(_ f: Field, _ terminals: [String]) -> Bool {
+    guard let bundle = frontBundle, bundle == "com.sublimetext.4", !terminals.contains(bundle),
+          f.pid == frontPid, f.role == "AXWindow", f.subrole == "AXStandardWindow",
+          !IsSecureEventInputEnabled(), !f.isSecure else { return false }
+    return true
+}
+var quickEditor: Field?
+var quickTime: TimeInterval = 0
+
 func availableUnits(_ f: Field?, _ terminals: [String]) -> [String] {
+    if let f, sublimeEditor(f, terminals) { return ["word", "line"] }
     guard let f, f.isText, !f.isSecure, !terminals.contains(frontBundle ?? ""), f.canSelect, f.selection != nil, f.value != nil else { return [] }
     return units
 }
@@ -273,9 +286,23 @@ func deleteUnit(_ id: Int, _ unit: String, _ terminals: [String]) {
         if dryRun { return done(id, "rejected", "dry_run") }
         let ok = availableUnits(f, terminals), before = ok.isEmpty ? nil : f?.value, d: Obj = ["units": ok]
         let atStart = f?.selection.map { $0.location == 0 && $0.length == 0 } ?? false
-        tapKey(51); dispatched(id)
+        quickEditor = f
+        quickTime = ProcessInfo.processInfo.systemUptime
+        tapKey(51, toPid: f?.pid); dispatched(id)
         guard let f, let before, !atStart else { return done(id, "dispatched", nil, d) }
         return wait(250, { f.value != before }) { done(id, $0 ? "confirmed" : "dispatched", nil, d) }
+    }
+    if let f, sublimeEditor(f, terminals) {
+        guard unit == "word" || unit == "line" else { return done(id,"rejected","range_unsupported") }
+        guard let start = quickEditor, start.pid == f.pid, CFEqual(start.el, f.el),
+              ProcessInfo.processInfo.systemUptime - quickTime < 11 else { return done(id,"rejected","target_changed") }
+        guard !dryRun else { return done(id,"rejected","dry_run") }
+        // Sublime's macOS bindings: delete previous word, delete current line.
+        if unit == "word" { tapKey(51, .maskControl, toPid: f.pid) }
+        else { tapKey(40, [.maskControl, .maskShift], toPid: f.pid) }
+        quickTime = ProcessInfo.processInfo.systemUptime
+        dispatched(id)
+        return done(id,"dispatched",nil,["units":["word","line"]])
     }
     guard let f, f.isText else { return done(id, "rejected", "unknown_focus") }
     if f.isSecure { return done(id, "rejected", "secure_input") }
@@ -642,6 +669,25 @@ NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActiva
 
 var lastTap = (at: Date.distantPast, count: 0, p: CGPoint.zero)
 func pointer() -> CGPoint { CGEvent(source: nil)?.location ?? .zero }
+var dragging = false
+var dragLease: Timer?
+func endDrag() {
+    dragLease?.invalidate(); dragLease = nil
+    guard dragging else { return }
+    dragging = false
+    post(CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: pointer(), mouseButton: .left))
+}
+func refreshDrag() {
+    dragLease?.invalidate()
+    dragLease = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { _ in endDrag() }
+}
+func beginDrag() {
+    if !dragging {
+        post(CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: pointer(), mouseButton: .left))
+        dragging = true
+    }
+    refreshDrag()
+}
 func movePointer(_ dx: Double, _ dy: Double) {
     var n: UInt32 = 0, ids = [CGDirectDisplayID](repeating: 0, count: 16)
     CGGetActiveDisplayList(16, &ids, &n)
@@ -650,7 +696,8 @@ func movePointer(_ dx: Double, _ dy: Double) {
     if !rects.contains(where: { $0.contains(p) }), let r = rects.first(where: { $0.contains(here) }) ?? rects.first {
         p.x = min(max(p.x, r.minX), r.maxX - 1); p.y = min(max(p.y, r.minY), r.maxY - 1)
     }
-    let e = CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)
+    if dragging { refreshDrag() }
+    let e = CGEvent(mouseEventSource: source, mouseType: dragging ? .leftMouseDragged : .mouseMoved, mouseCursorPosition: p, mouseButton: .left)
     e?.setIntegerValueField(.mouseEventDeltaX, value: Int64(dx)); e?.setIntegerValueField(.mouseEventDeltaY, value: Int64(dy))
     post(e)
 }
@@ -750,6 +797,8 @@ func handle(_ m: Obj) {
         sendSpaceKey(id, c, f) { was != nil && readSpaces()?.current != was }
     case "del": deleteUnit(id, m["unit"] as? String ?? "", terminals)
     case "phrase": phrase(id, m["text"] as? String ?? "", submit: m["submit"] as? String, allowed: m["allowed"] as? [String] ?? [], terminals: terminals)
+    case "dragStart": simple { beginDrag() }
+    case "dragEnd": endDrag(); done(id, "dispatched")
     case "move": simple { movePointer(m["dx"] as? Double ?? 0, m["dy"] as? Double ?? 0) }
     case "tap": simple { click() }
     case "paste": simple { tapKey(9, .maskCommand) }

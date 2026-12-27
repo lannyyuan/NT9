@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const DESKTOP = new Map([['claude', 'com.anthropic.claudefordesktop'], ['codex', 'com.openai.codex'], ['dsh-tui','com.deepseek.dsh'], ['pi',null]]);
 const DEL = ['char', 'word', 'sentence', 'line', 'all'];
-export const ACTIONS = new Set(['desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.move', 'pad.tap', 'pad.copy', 'pad.paste', 'dictate']);
+export const ACTIONS = new Set(['desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.copy', 'pad.paste', 'dictate']);
 const PHASES = ['press', 'release', 'release_held', 'cancel'];
 const isSlot = n => Number.isInteger(n) && n >= 1 && n <= 9;
 const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
@@ -143,6 +143,8 @@ export class Actions {
     if (m.action === 'dictate') return this.dictate(m.phase, stage);
     if (group === 'ws') return verb === 'goto' ? h.call('goto', { n: m.slot }, stage) : verb === 'back' ? h.call('back', {}, stage) : h.call('step', { dir: verb === 'left' ? -1 : 1 }, stage);
     if (group === 'del') return h.call('del', { unit: verb, terminals: c.terminals }, stage);
+    if (group==='pad'&&verb==='dragStart') this.dragging=true;
+    if (group==='pad'&&verb==='dragEnd') this.dragging=false;
     if (verb === 'move') return h.call('move', { dx: m.dx, dy: m.dy }, stage);
     return h.call(verb, {}, stage);
   }
@@ -233,5 +235,8 @@ export class Actions {
     return stop();
   }
   /** Link lost, device revoked or service stopping: end a talk that depends on a finger being down. */
-  linkLost() { return this.talk.momentary ? this.dictate('cancel') : Promise.resolve(); }
+  async linkLost() {
+    if(this.dragging){this.dragging=false;await this.helper.call('dragEnd',{}).catch(()=>{});}
+    if(this.talk.momentary)return this.dictate('cancel');
+  }
 }

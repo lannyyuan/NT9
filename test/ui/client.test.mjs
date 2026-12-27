@@ -157,11 +157,33 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
   await t.test('Backspace: 499 ms deletes one character, 500 ms opens the trackpad without deleting', async st => {
     const r = await rig(st);
     await r.hold(r.key(3), 499); assert.deepEqual(r.sent(), ['del.char']); assert.equal(await r.mode(), '快速删除');
-    await r.tick(1500); await r.hold('[data-act="del.word"]', 40); await r.tick(1900); assert.equal(await r.mode(), '快速删除', 'use extends the panel'); await r.tick(200); assert.equal(await r.mode(), 'Agent');
+    await r.tick(4500); await r.hold('[data-act="del.word"]', 40); await r.tick(4900); assert.equal(await r.mode(), '快速删除', 'use extends the panel'); await r.tick(200); assert.equal(await r.mode(), 'Agent');
     await r.hold(r.key(3), 500); assert.deepEqual(r.sent(), ['del.char', 'del.word']); assert.equal(await r.mode(), '触控板');
     await r.hold(r.key(3), 5000); assert.equal(r.sent().length, 2, 'no repeat while held');
     await r.ev('#pad', 'down', r.at()); await r.ev('#pad', 'up', r.at() + 80); await r.ev('#pad', 'down', r.at() + 500); await r.ev('#pad', 'move', r.at() + 520, { x: 30 }); await r.tick(40); await r.ev('#pad', 'up', r.at() + 560, { x: 30 }); r.skip(1000); await sleep(60);
     assert.deepEqual(r.sent().slice(2), ['tap', 'move']); await r.hold('[data-act="pad.copy"]', 30); assert.equal(r.sent().at(-1), 'copy'); await r.hold('[data-act="exit"]', 30); assert.equal(await r.mode(), 'Agent');
+  });
+  await t.test('Trackpad holds until exit, drag releases on lift and cancel',async st=>{
+    const r=await rig(st);await r.hold(r.key(3),500);await r.tick(5200);
+    assert.equal(await r.mode(),'触控板');
+    for(const end of ['up','cancel']){
+      const at=r.at();await r.ev('#pad','down',at);await r.ev('#pad','move',at+520,{x:15});
+      await r.tick(25);await r.ev('#pad',end,at+560);await sleep(120);r.skip(1000);
+    }
+    assert.deepEqual(r.sent(),['dragStart','move','dragEnd','dragStart','move','dragEnd']);
+    await r.hold('[data-act="exit"]',40);assert.equal(await r.mode(),'Agent');
+  });
+  await t.test('Quick delete: editor-specific capabilities and late taps stay inside 5s',async st=>{
+    const r=await rig(st);
+    r.helper.reply.del={status:'dispatched',detail:{units:['word','line']}};
+    await r.hold(r.key(3),40);await sleep(100);
+    assert.equal(await r.page.locator('.grid .off').count(),2);
+    await r.tick(4900);await r.hold('[data-act="del.line"]',320);
+    await r.tick(4500);await r.hold('[data-act="del.word"]',40);
+    await r.hold('[data-act="del.all"]',40);await r.hold('[data-act="del.sentence"]',40);
+    assert.deepEqual(r.sent(),['del.char','del.line','del.word']);
+    await r.tick(4900);assert.equal(await r.mode(),'快速删除');await r.tick(200);assert.equal(await r.mode(),'Agent');
+    assert.deepEqual(r.errors,[]);
   });
   await t.test('Dictate: starts on press; 500 ms latches, 501 ms stops; cancel and blur end a hold', async st => {
     const r = await rig(st);
