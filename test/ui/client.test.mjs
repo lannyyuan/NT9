@@ -9,16 +9,20 @@ import { Devices } from '../../server/devices.mjs';
 import { Actions } from '../../server/actions.mjs';
 import { Gateway } from '../../server/gateway.mjs';
 import { FakeHelper } from '../fake-helper.mjs';
+import { FakeMac } from '../fake-mac.mjs';
 
+const MANY = [['codex', 'NT9', { desktop: 4 }], ['codex', 'InkMesh', { desktop: 2 }], ['codex', 'trading-agent-stock-model-benchmark', { desktop: 3, pane: '%128' }], ['codex', 'NeoDisk', { desktop: 6 }], ['codex', 'VisionCraft', { desktop: null }], ['codex', 'Stock Lab'], ['codex', 'ANA OS'], ['codex', 'Kong'], ['pi', 'Review', { desktop: 5 }], ['pi', 'a-very-long-project-name-that-cannot-fit'], ['claude', 'NeoDisk', { desktop: 6 }], ['claude', 'NT9', { pane: '%1' }]];
 const VIEWS = [[320, 568], [390, 844], [667, 375], [844, 390]], shots = path.join(ROOT, 'test', 'artifacts');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const dirNew = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nt9-'));
 
 for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(name, async t => {
   const browser = await type.launch(); t.after(() => browser.close());
-  async function rig(st, { clock = true, view = [844, 390], edit } = {}) {
+  async function rig(st, { clock = true, view = [844, 390], edit, places } = {}) {
     const config = JSON.parse(fs.readFileSync(DEFAULT_CONFIG, 'utf8')); config.hostName = 'Lanny-MacBook-Pro'; config.dictate = { mode: 'startstop', hotkey: 'f5', stopHotkey: 'f6' }; edit?.(config);
-    const helper = new FakeHelper(), devices = new Devices(dirNew()), gw = await new Gateway({ config, devices, actions: new Actions(config, helper), limits: { burst: 1000, perSecond: 1000, lockEveryMs: 0 } }).listen(0);
+    const helper = new FakeHelper(), devices = new Devices(dirNew()), mac = new FakeMac(), actions = new Actions(config, helper, undefined, {}, { mac, verifyMs: 1 }); actions.fresh = cli => ({ cli, folder: 'work', reason: null });
+    for (const p of places ?? []) { mac.front = mac.add(...p); await actions.recall.watch(); }
+    const gw = await new Gateway({ config, devices, actions, limits: { burst: 1000, perSecond: 1000, lockEveryMs: 0 } }).listen(0);
     helper.on('event', () => gw.refresh());
     const ctx = await browser.newContext({ viewport: { width: view[0], height: view[1] }, hasTouch: true, deviceScaleFactor: 2 }), page = await ctx.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/WebSocket/.test(m.text())) errors.push(m.text()); });
@@ -34,7 +38,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     let now = 1000; const key = i => `[data-key="${i}"]`;
     const hold = async (sel, ms, end = 'up', d) => { await ev(sel, 'down', now); if (clock) await page.clock.runFor(ms); now += ms; await ev(sel, end, now, d); now += 1000; await sleep(40); };
     const mode = () => page.textContent('#mode'), sent = () => helper.effects().map(e => e.cmd + (e.unit ? '.' + e.unit : '') + (e.n ? '.' + e.n : '') + (e.key ? '.' + e.key : ''));
-    return { page, helper, gw, devices, ev, key, hold, mode, sent, errors, url, ctx, tick: ms => page.clock.runFor(ms), at: () => now, skip: ms => { now += ms; } };
+    return { mac, recall: actions.recall, page, helper, gw, devices, ev, key, hold, mode, sent, errors, url, ctx, tick: ms => page.clock.runFor(ms), at: () => now, skip: ms => { now += ms; } };
   }
 
   await t.test('BLE setup keeps GATT during system prompt, retries and cancels safely',async st=>{
@@ -74,21 +78,22 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
   });
 
   await t.test('no clipping or scrolling in any view, theme, language or panel', async st => {
-    const { page, errors, key, hold } = await rig(st, { clock: false });
+    const { page, errors, key, hold, recall } = await rig(st, { clock: false, places: MANY }); recall.places.find(p => p.project === 'InkMesh').lost = 'place_moved'; recall.unsure = true; recall.changed();
     fs.mkdirSync(shots, { recursive: true });
     for (const [w, h] of VIEWS) {
       await page.setViewportSize({ width: w, height: h });
       for (const theme of ['mono', 'cool', 'warm']) for (const lang of ['zh', 'en']) {
         await page.evaluate(([a, b]) => { theme = a; lang = b; render(); }, [theme, lang]);
-        for (const m of ['agent', 'magic', 'ws', 'del', 'pad', 'dict']) {
-          const bad = await page.evaluate(m => { dictNote = t('已发出开始，再按停止', 'Start sent. Press again to stop'); mode = m; render(); const out = [], W = innerWidth, H = innerHeight;
+        for (const m of ['agent', 'all', 'magic', 'ws', 'del', 'pad', 'dict']) {
+          const bad = await page.evaluate(m => { dictNote = t('已发出开始，再按停止', 'Start sent. Press again to stop'); mode = m === 'all' ? 'agent' : m; allOf = m === 'all' ? 'codex' : null; render(); const out = [], W = innerWidth, H = innerHeight;
             if (document.scrollingElement.scrollHeight > H || document.scrollingElement.scrollWidth > W) out.push('page scrolls');
             for (const el of document.querySelectorAll('button,#pad,.center,#bar')) { const r = el.getBoundingClientRect(); if (!r.width) continue; const n = (el.dataset.act || el.dataset.key || el.id || el.className) + (el.dataset.slot || ''); if (r.left < 0 || r.top < 0 || r.right > W + .5 || r.bottom > H + .5) out.push(n + ' outside'); if (el.tagName === 'BUTTON' && (r.width < 44 || r.height < 44)) out.push(n + ` ${r.width}x${r.height}`); if (el.scrollHeight > el.clientHeight + 1) out.push(n + ' content too tall'); }
             for (const el of document.querySelectorAll('.key span,.cell span,.act,#mode')) if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' || el.offsetWidth > el.parentElement.clientWidth) out.push('text cut: ' + el.textContent);
             return out; }, m);
           assert.deepEqual(bad, [], `${w}x${h} ${theme} ${lang} ${m}`);
         }
-        await page.evaluate(() => { mode = 'magic'; render(); });
+        if (name === 'chromium' && theme === 'cool') for (const all of [null, 'codex']) { await page.evaluate(a => { mode = 'agent'; allOf = a; render(); }, all); await page.screenshot({ path: path.join(shots, `r4-${all ? 'all' : 'agent'}-${w}x${h}-${lang}.png`) }); }
+        await page.evaluate(() => { allOf = null; mode = 'magic'; render(); });
         if (name === 'chromium' && (lang === 'zh' || theme === 'cool')) await page.screenshot({ path: path.join(shots, `${w}x${h}-${theme}-${lang}.png`) });
       }
     }
@@ -167,7 +172,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.ev(r.key(4), 'down', r.at()); await sleep(50); await r.page.evaluate(() => dispatchEvent(new Event('blur'))); await sleep(60); assert.equal(r.sent().length, 8); await r.ev(r.key(4), 'up', r.at() + 900); await sleep(60); assert.equal(r.sent().length, 8);
   });
   await t.test('sliding off, a second finger, rotation and unset slots send nothing', async st => {
-    const r = await rig(st);
+    const r = await rig(st, { edit: c => { c.agentView = 'slots'; } });
     await r.hold('[data-slot="1"]', 50, 'up', { x: 400 }); await r.hold('[data-slot="5"]', 50); assert.deepEqual(r.sent(), []);
     await r.ev(r.key(1), 'down', r.at()); await r.page.setViewportSize({ width: 390, height: 844 }); await sleep(80); await r.tick(3000); await sleep(50); assert.deepEqual(r.sent(), [], 'rotation cancels a hold');
     assert.equal(await r.page.$('.key.down'), null);
@@ -180,6 +185,40 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.page.reload(); await r.page.waitForSelector('#app.live'); assert.equal(await r.mode(), 'Magic Key', 'return visit opens the last panel without pairing'); await r.hold('[data-slot="1"]', 30); assert.deepEqual(r.sent(), ['app']);
     await r.page.waitForSelector('#toast:not([hidden])'); assert.match(await r.page.textContent('#toast'), /Mac 已确认/);
     r.gw.revoke('all'); await r.page.waitForSelector('#code'); await r.page.reload(); await r.page.waitForSelector('#code'); assert.deepEqual(r.errors, []);
+  });
+  const top = c => `[data-act="recall.next"][data-cli="${c}"]`, text = (r, s) => r.page.textContent(s), CODEX = ['D', 'C', 'B', 'A'].map(n => ['codex', n]);
+  await t.test('Recall: a tap goes at once, repeats walk back, the preview shows the next target', async st => {
+    const r = await rig(st, { places: CODEX }); assert.match(await text(r, top('codex')), /Codex→ B/);
+    await r.hold(top('codex'), 40); await sleep(80); assert.deepEqual(r.mac.log, ['B']); assert.match(await text(r, top('codex')), /→ C/); assert(await r.page.$('.cell.top.round[data-cli="codex"]'));
+    await r.hold(top('codex'), 40); await sleep(80); await r.hold(top('codex'), 40); await sleep(80); assert.deepEqual(r.mac.log, ['B', 'C', 'D']); assert.match(await text(r, '#toast'), /已到 D · 桌面 1/);
+    await sleep(1750); assert.equal(await r.page.$('.cell.top.round'), null, 'a pause ends the round'); assert.match(await text(r, top('codex')), /→ C/); assert.deepEqual(r.errors, []);
+  });
+  await t.test('Recall: burst taps keep the last intent and show no error', async st => {
+    const r = await rig(st, { places: CODEX }); r.mac.delay = 150; for (let i = 0; i < 3; i++) await r.hold(top('codex'), 20); await sleep(700);
+    assert.equal(r.mac.log[0], 'B'); assert.equal(r.mac.log.at(-1), 'D'); assert.equal(r.mac.most, 1); assert.equal(await r.page.$('.cell.fail'), null); assert(!/bad/.test(await r.page.getAttribute('#toast', 'class')));
+  });
+  await t.test('Recall: 499 ms switches, 500 ms opens all places on release; sliding off does neither', async st => {
+    const r = await rig(st, { places: CODEX }); await r.hold(top('codex'), 499); await sleep(60); assert.deepEqual(r.mac.log, ['B']); r.recall.interrupt();
+    await r.hold(top('codex'), 600, 'up', { x: 500 }); assert.equal(await r.mode(), 'Agent'); await r.ev(top('pi'), 'down', r.at()); await r.tick(500); assert.match(await text(r, '#toast'), /松开/); assert.equal(await r.mode(), 'Agent', 'opens on release only'); await r.ev(top('pi'), 'cancel', r.at() + 510); assert.equal(await r.mode(), 'Agent'); r.skip(1000);
+    await r.hold(top('codex'), 500); assert.equal(await r.mode(), 'Codex'); assert.equal((await r.page.$$('[data-act="recall.go"]')).length, 4); assert.deepEqual(r.mac.log, ['B'], 'a hold never switches'); await r.hold(r.key(0), 40); assert.equal(await r.mode(), 'Agent');
+  });
+  await t.test('Recall: a project goes straight there; quit sessions and new ones only by their own key', async st => {
+    const r = await rig(st, { places: [...CODEX, ['pi', 'P']] }); r.mac.quit(r.mac.insts.find(i => i.project === 'C')); await r.recall.watch(); await sleep(60); await r.tick(300);
+    assert(!/C/.test((await r.page.$$eval('[data-act="recall.go"]', l => l.map(e => e.querySelector('strong').textContent))).join())); assert.equal(await r.page.$('[data-act="recall.resume"]'), null, 'nothing on the main grid starts a process');
+    await r.hold('[data-act="recall.go"][data-c="2"]', 40); await sleep(80); assert.deepEqual(r.mac.log, ['B']); assert.deepEqual(r.mac.opened, []);
+    await r.hold(top('claude'), 40); assert.match(await text(r, '#toast'), /没有可切换/); assert.deepEqual(r.mac.opened, []);
+    await r.hold(top('codex'), 520); await r.tick(300); await r.hold('[data-act="recall.resume"]', 40); await sleep(80); assert.equal(r.mac.opened.length, 1); assert.equal(r.mac.opened[0].do, 'resume'); assert.equal(await r.mode(), 'Agent');
+    await r.page.click('#more'); await r.tick(300); await r.hold('[data-act="recall.new"]', 40); await sleep(80); assert.equal(r.mac.opened[1].do, 'launch'); assert.deepEqual(r.errors, []);
+  });
+  await t.test('Recall: a cell that changed under the finger ignores that tap; pushes wait while a finger is down', async st => {
+    const r = await rig(st, { places: CODEX }); await r.tick(300); const second = () => r.page.textContent('.grid>:nth-child(5) strong'); assert.equal(await second(), 'C');
+    await r.ev('.grid>:nth-child(5)', 'down', r.at()); r.mac.front = r.mac.insts.find(i => i.project === 'D'); await r.recall.watch(); await sleep(60); assert.equal(await second(), 'C', 'no redraw while pressed'); await r.ev('.grid>:nth-child(5)', 'up', r.at() + 40); await sleep(80); assert.deepEqual(r.mac.log, ['C'], 'the place that was shown'); r.skip(1000);
+    await r.hold('.grid>:nth-child(5)', 40); assert.deepEqual(r.mac.log, ['C']); assert.match(await text(r, '#toast'), /刚刚变化/); await r.tick(260); await r.hold('.grid>:nth-child(5)', 40); await sleep(80); assert.equal(r.mac.log.length, 2);
+  });
+  await t.test('Recall: more than seven places are paged; another key or a lost link ends the round', async st => {
+    const r = await rig(st, { places: Array.from({ length: 9 }, (_, i) => ['claude', 'P' + i]) }); await r.hold(top('claude'), 520); assert.equal((await r.page.$$('[data-act="recall.go"]')).length, 7); await r.hold('[data-act="page"]', 40); assert.equal((await r.page.$$('[data-act="recall.go"]')).length, 2);
+    await r.hold(r.key(0), 40); await r.hold(top('claude'), 40); await sleep(60); assert.equal(r.recall.round.cli, 'claude'); await r.hold(r.key(3), 40); await sleep(40); assert.equal(r.recall.round, null);
+    await r.hold(r.key(0), 40); await r.hold(top('claude'), 40); await sleep(60); for (const ws of r.gw.wss.clients) ws.terminate(); await sleep(60); assert.equal(r.recall.round, null);
   });
   await t.test('a rejected phrase shows why and what it would have sent', async st => {
     const r = await rig(st); r.helper.reply.phrase = { status: 'rejected', reason: 'has_draft' }; await r.hold(r.key(1), 50); await r.hold('[data-slot="6"]', 50); assert.match(await r.page.textContent('#toast'), /草稿.*继续/); assert(await r.page.$('.cell.fail'));

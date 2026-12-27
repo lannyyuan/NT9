@@ -11,8 +11,8 @@
 <link rel="icon" href="data:,">
 <title>NT9</title>
 <style>
-:root{--bg:#101b22;--tile:#20343e;--key:#2b3d47;--a:#5aaef2;--b:#4fd1ab;--lock:#f8b89c;--text:#f3f7fa;--sub:#b3c0c9;--line:#ffffff1c;--bad:#ff8f7d;--ok:#6fe0ae;--gap:6px}
-[data-theme=mono]{--bg:#141414;--tile:#282828;--key:#363636;--a:#fff;--b:#c9c9c9;--lock:#e4e4e4;--sub:#bdbdbd}
+:root{--bg:#101b22;--tile:#20343e;--key:#2b3d47;--a:#5aaef2;--b:#4fd1ab;--lock:#f8b89c;--text:#f3f7fa;--sub:#b3c0c9;--line:#ffffff1c;--bad:#ff8f7d;--ok:#6fe0ae;--gap:6px;--c1:#f4b78c;--c2:#85e6c4;--c3:#b8adff}
+[data-theme=mono]{--bg:#141414;--tile:#282828;--key:#363636;--a:#fff;--b:#c9c9c9;--lock:#e4e4e4;--sub:#bdbdbd;--c1:#fff;--c2:#d8d8d8;--c3:#b4b4b4}
 [data-theme=warm]{--bg:#201611;--tile:#372922;--key:#46352c;--a:#ffad68;--b:#ffd379;--lock:#ff9d8a;--sub:#cdbdb2}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 [hidden]{display:none!important}
@@ -47,6 +47,14 @@ svg{width:1.6em;height:1.6em;flex:none}
 .cell span,.cell small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cell small{font-size:11px;font-weight:400;color:var(--sub)}
 .cell.cur{border-color:var(--a);background:color-mix(in srgb,var(--a) 20%,var(--tile))}
+.cell strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px;font-weight:650;line-height:1.2}
+.cell .who{display:flex;align-items:center;justify-content:center;gap:5px;font-size:12px;color:var(--c)}
+.cell .who svg{width:14px;height:14px;color:inherit}.cell .who i{font-style:normal;font-weight:700;font-size:15px;line-height:14px}
+[data-c="1"]{--c:var(--c1)}[data-c="2"]{--c:var(--c2)}[data-c="3"]{--c:var(--c3)}
+.cell.top{border-color:color-mix(in srgb,var(--c) 45%,transparent);border-bottom-width:3px}
+.cell.top.round{background:color-mix(in srgb,var(--c) 18%,var(--tile))}
+.cell.gone strong{font-weight:500}
+#more{min-width:44px;min-height:44px;padding:0 10px;color:var(--a);font-size:13px;white-space:nowrap;flex:none}
 .cell:after{content:'';position:absolute;right:7px;top:7px;width:9px;height:9px;border-radius:50%}
 .cell.wait:after{background:var(--sub)}.cell.sent:after{background:var(--a)}.cell.done:after{background:var(--ok)}.cell.fail:after{background:var(--bad)}
 .key{background:var(--key);gap:8px;padding:0 8px;font-size:14px;font-weight:600;justify-content:flex-start}
@@ -109,7 +117,7 @@ svg{width:1.6em;height:1.6em;flex:none}
 </head>
 <body>
 <div id="app">
- <div id="bar"><span id="mode"></span><span id="host"></span><span id="link"></span><span id="toast" role="status" aria-live="polite" hidden></span><button id="gear"></button></div>
+ <div id="bar"><span id="mode"></span><span id="host"></span><span id="link"></span><span id="toast" role="status" aria-live="polite" hidden></span><button id="more" hidden></button><button id="gear"></button></div>
  <div id="main"><div id="panel"></div><div id="keys"></div></div>
 </div>
 <div class="sheet" id="sheet" hidden></div>
@@ -159,6 +167,14 @@ const REASONS={
  terminal_missing:['Mac 上没有配置的终端应用','The chosen terminal app is not installed'],
  terminal_failed:['终端窗口没有打开','The terminal window did not open'],
  no_tmux:['Mac 上没有 tmux','tmux is not installed on the Mac'],
+ no_place:['没有可切换的位置。长按可恢复或新开','No place to go back to. Hold to resume or start one'],
+ place_gone:['这个位置已不在记录里','That place is no longer recorded'],
+ place_exited:['助手已退出。长按顶行，在全部位置里恢复','It has quit. Hold the top key and resume it from all places'],
+ place_running:['这个会话已在运行，请直接切换','That session is running. Switch to it instead'],
+ place_moved:['tmux 会话换了终端窗口。在 Mac 上点一次它即可恢复识别','Its tmux session moved to another window. Click it once on the Mac'],
+ place_unverified:['已尝试切换，未能确认位置。请看 Mac','Tried to switch, but the place was not confirmed. Check the Mac'],
+ window_hidden:['窗口在后台标签页里，无法直接切换','The window is in a background tab'],
+ just_changed:['位置刚刚变化，请再点一次','The places just changed. Tap again'],
  no_accessibility:['Mac 未授权辅助功能。在系统设置里允许启动 NT9 的终端','Allow the terminal running NT9 in Accessibility settings'],
  no_post_access:['Mac 未授权发送按键。在系统设置的辅助功能里允许','Allow sending keys in Accessibility settings'],
  screen_locked:['Mac 已锁屏','The Mac is locked'],
@@ -213,11 +229,14 @@ function render(){
  $('meta[name=theme-color]').content={cool:'#101b22',mono:'#141414',warm:'#201611'}[theme]||'#101b22';
  app.classList.toggle('live',live);
  $('#gear').innerHTML=ico('settings');$('#gear').setAttribute('aria-label',t('设置','Settings'));
- $('#mode').textContent={agent:'Agent',magic:'Magic Key',ws:'Workspace',del:t('快速删除','Quick delete'),pad:t('触控板','Trackpad'),dict:'Dictate'}[mode];
- $('#host').textContent=hostName;$('#link').textContent=live?mediumLabel()+' · '+t('已连接','Connected'):linkText||t('未连接','Offline');
+ $('#mode').textContent={agent:allOf?CLI[allOf][0]:'Agent',magic:'Magic Key',ws:'Workspace',del:t('快速删除','Quick delete'),pad:t('触控板','Trackpad'),dict:'Dictate'}[mode];
+ const recall=mode==='agent'&&S?.recall;$('#host').textContent=hostName+(recall&&recall.unsure?' · '+t('当前位置未确认','Current place unknown'):'');
+ $('#more').hidden=!recall;$('#more').textContent=allOf?t('返回','Back'):t('全部位置','All places');
+ $('#link').textContent=live?mediumLabel()+' · '+t('已连接','Connected'):linkText||t('未连接','Offline');
  const active={agent:0,magic:1,ws:2,del:3,pad:3,dict:4}[mode];
  document.querySelectorAll('.key').forEach((k,i)=>{k.classList.toggle('on',i===active);k.setAttribute('aria-pressed',i===active);k.setAttribute('aria-disabled',!live)});
  panel.innerHTML=({agent:agentView,magic:magicView,ws:wsView,del:delView,pad:padView,dict:dictView})[mode]();
+ dirty=false;stampCells();pending.forEach(p=>mark(p,p.cls));
  if(mode==='del')$('#timer').style.animationDuration=T.quickDeleteMs+'ms';
 }
 const nine=f=>'<div class="grid">'+Array.from({length:9},(_,i)=>f(i+1)).join('')+'</div>';
@@ -226,7 +245,41 @@ const short={cli_none:['无运行中','None running'],session_unset:['未指定�
 // A disabled cell keeps its verb, so the same assistant in three rows stays distinguishable.
 const agentNote=a=>!a.do?(a.enabled?a.target:why(a.reason)):verb(a.do)+' · '+(a.enabled?a.target+(a.session?' '+a.session:''):short[a.reason]?t(...short[a.reason]):why(a.reason));
 const glyph=k=>k==='pi'?'<b class="glyph">π</b>':ico(k);
-function agentView(){return nine(n=>{const a=S?.agents.find(x=>x.slot===n);
+/* Agent Recall: the top row walks back through one assistant, the two rows below go straight to a place. */
+const CLI={claude:['Claude Code','claude',1],codex:['Codex','code',2],pi:['Pi','pi',3]};
+let allOf=null,page=0,dirty=false,stamps=[];
+const who=c=>'<span class="who">'+(c==='pi'?'<i>π</i>':ico(CLI[c][1]))+CLI[c][0]+'</span>';
+const desk=p=>p.desktop?t('桌面 ','Desktop ')+p.desktop:t('桌面未知','Desktop unknown');
+const spot=p=>desk(p)+(p.pane?' · '+p.pane:p.tty?' · '+p.tty:'');
+const colour=(c,html)=>html.replace('<button ','<button data-c="'+CLI[c][2]+'" ');
+function placeCell(c,p){
+ const here=p.id===S.recall.here;
+ if(!p.live)return colour(c,cell('data-act="recall.resume" data-place="'+p.id+'"','gone','<strong>'+t('恢复 · ','Resume · ')+esc(p.name)+'</strong><small>'+t('已退出 · 会话 ','Quit · session ')+esc(p.session)+'</small>',t('恢复 ','Resume ')+p.name));
+ return colour(c,cell('data-act="recall.go" data-place="'+p.id+'"'+(p.reason?' data-no="'+p.reason+'"':''),(here?'cur':'')+(p.reason?' off':''),'<strong>'+esc(p.name)+'</strong><small>'+(here?t('当前 · ','Here · '):'')+esc(p.reason?why(p.reason):spot(p))+'</small>',CLI[c][0]+' '+p.name+' '+spot(p)));
+}
+function recallView(){
+ const R=S.recall,by=R.clis.map(x=>({c:x.cli,q:x.queue.map(id=>x.places.find(p=>p.id===id)).filter(Boolean)}));
+ let out='';
+ for(let row=0;row<3;row++)for(const {c,q} of by){const p=q[row];
+  if(row===0)out+=colour(c,cell('data-act="recall.next" data-cli="'+c+'"'+(p?'':' data-no="no_place"'),'top'+(R.round===c?' round':''),who(c)+'<strong>'+(p?(p.id===R.here?'':'→ ')+esc(p.name):'—')+'</strong><small>'+(p?(p.id===R.here?t('当前 · ','Here · '):'')+desk(p):t('长按恢复或新开','Hold to resume or start'))+'</small>',CLI[c][0]+(p?' → '+p.name:'')));
+  else out+=p?placeCell(c,p):'<div class="cell off"><small>—</small></div>';
+ }
+ return '<div class="grid">'+out+'</div>';
+}
+function placesView(){
+ const c=allOf,all=S.recall.clis.find(x=>x.cli===c).places,pages=Math.max(1,Math.ceil(all.length/7)),f=S.fresh.find(x=>x.cli===c);page%=pages;
+ let out=all.slice(page*7,page*7+7).map(p=>placeCell(c,p)).join('');
+ for(let i=all.slice(page*7,page*7+7).length;i<7;i++)out+=!all.length&&i===0?'<div class="cell off"><small>'+t('还没有记录','Nothing recorded yet')+'</small></div>':'<div></div>';
+ out+=pages>1?cell('data-act="page"','',ico('right')+'<small>'+t('更多 ','More ')+(page+1)+'/'+pages+'</small>',t('更多','More')):'<div></div>';
+ out+=colour(c,cell('data-act="recall.new" data-cli="'+c+'"'+(f.reason?' data-no="'+f.reason+'"':''),'top'+(f.reason?' off':''),'<strong>＋ '+t('新开','New')+'</strong><small>'+CLI[c][0]+' · '+esc(f.folder)+'</small>',t('新开 ','New ')+CLI[c][0]));
+ return '<div class="grid">'+out+'</div>';
+}
+/* When a cell gets different content just before the finger lands, that tap was meant for something else. */
+function stampCells(){const now=performance.now(),next=[...panel.querySelectorAll('.grid>*')].map((e,i)=>{const k=(e.dataset.act||'')+(e.dataset.place||e.dataset.cli||'');return stamps[i]?.k===k?stamps[i]:{k,at:now}});stamps=mode==='agent'?next:[]}
+const settled=el=>{const i=[...el.parentElement.children].indexOf(el);return !stamps[i]||performance.now()-stamps[i].at>=250};
+function showAll(c){allOf=c;page=0;stamps=[];render()}
+$('#more').onclick=()=>{if(allOf){setMode('agent');return}const R=S?.recall;if(R)showAll(R.clis.find(x=>x.places.some(p=>p.id===R.here))?.cli||R.clis.find(x=>x.places.length)?.cli||'claude')};
+function agentView(){if(S?.recall)return allOf?placesView():recallView();return nine(n=>{const a=S?.agents.find(x=>x.slot===n);
  return a?cell('data-act="agent.select" data-slot="'+n+'"',a.enabled?'':'off',glyph(a.icon)+'<span>'+esc(a.name)+'</span><small>'+esc(agentNote(a))+'</small>',n+' '+a.name+(a.do?' '+verb(a.do):''))
  :cell('data-act="agent.select" data-slot="'+n+'" data-no="unbound"','off','<b class="glyph">'+n+'</b><small>'+t('未配置','Not set')+'</small>',n+' '+t('未配置','Not set'))})}
 function magicView(){return nine(n=>{const m=S?.magic.find(x=>x.slot===n)||{kind:n===9?'lock':n>4?'phrase':'app',icon:n===9?'lock':'plus',label:{zh:n===9?'锁屏':'未配置',en:n===9?'Lock':'Not set'},enabled:n===9};
@@ -241,7 +294,7 @@ function delView(){return '<div class="grid two">'+[['word','删词','Word'],['s
 function padView(){return '<div id="pad">'+t('滑动移动指针，轻点单击','Slide to move, tap to click')+'</div><div class="acts">'+[['pad.copy','复制','Copy'],['pad.paste','粘贴','Paste'],['exit','退出','Exit']].map(([a,z,e])=>'<button class="act" data-act="'+a+'">'+t(z,e)+'</button>').join('')+'</div>'}
 function dictView(){return '<div class="center">'+ico('mic')+'<b>'+esc(dictNote)+'</b><p>'+t('手机不采音。是否在录音，以 Mac 上的听写软件为准。','The phone does not record. Check the dictation app on the Mac for its real state.')+'</p></div>'}
 
-function setMode(m){clearTimeout(quickTimer);if(m!=='dict')clearTimeout(dictTimer);mode=m;if(BASES.includes(m)){base=m;store.set('panel',m)}render()}
+function setMode(m){allOf=null;stamps=[];clearTimeout(quickTimer);if(m!=='dict')clearTimeout(dictTimer);mode=m;if(BASES.includes(m)){base=m;store.set('panel',m)}render()}
 function openQuick(){units=null;setMode('del');armQuick()}
 function armQuick(){clearTimeout(quickTimer);quickTimer=setTimeout(()=>{if(mode==='del')setMode(base)},T.quickDeleteMs);const b=$('#timer');if(b){b.style.animation='none';void b.offsetWidth;b.style.animation='';b.style.animationDuration=T.quickDeleteMs+'ms'}}
 
@@ -252,21 +305,23 @@ function send(action,extra,el){
  const n=++seq,id=conn+'.'+n;
  ws.send(JSON.stringify({v:1,type:'req',id,action,t:Date.now(),...extra}));
  if(action==='pad.move')return true;
- const p={action,slot:extra?.slot,t0:performance.now(),sel:el?.dataset?.act?'[data-act="'+el.dataset.act+'"]'+(el.dataset.slot?'[data-slot="'+el.dataset.slot+'"]':''):null};
- p.timer=setTimeout(()=>{pending.delete(id);mark(p,'fail');toast(why('no_confirm'),true)},action==='agent.select'?40000:5000);
+ const p={action,slot:extra?.slot,t0:performance.now(),sel:el?.dataset?.act?['act','slot','cli','place'].filter(k=>el.dataset[k]).map(k=>'[data-'+k+'="'+el.dataset[k]+'"]').join(''):null};
+ p.timer=setTimeout(()=>{pending.delete(id);mark(p,'fail');toast(why('no_confirm'),true)},/^(agent\.select|recall\.(resume|new))$/.test(action)?40000:action.startsWith('recall.')?15000:5000);
  pending.set(id,p);mark(p,'wait');return true;
 }
-function mark(p,cls){if(!p.sel)return;const el=panel.querySelector('.cell'+p.sel);if(!el)return;el.classList.remove('wait','sent','done','fail');el.classList.add(cls);if(cls!=='wait')setTimeout(()=>el.classList.remove(cls),1500)}
+function mark(p,cls){p.cls=cls;if(!p.sel)return;const el=panel.querySelector('.cell'+p.sel);if(!el)return;el.classList.remove('wait','sent','done','fail');el.classList.add(cls);if(cls!=='wait')setTimeout(()=>el.classList.remove(cls),1500)}
 function onAck(m){
  const p=pending.get(m.id);if(!p){if(m.status==='rejected')toast(why(m.reason),true);return}
  if(m.status==='accepted')return;
  if(m.status==='dispatched'){if(!p.lat){p.lat=true;lat.push([p.action,Math.round(performance.now()-p.t0)]);if(lat.length>200)lat.shift()}mark(p,'sent')}
  if(!m.final)return;
  clearTimeout(p.timer);pending.delete(m.id);
+ if(m.reason==='superseded'){const el=p.sel&&panel.querySelector('.cell'+p.sel);el?.classList.remove('wait','sent');return} // a newer press took over
  if(m.detail?.units&&mode==='del'){units=m.detail.units;const c=panel.querySelectorAll('.cell');['word','sentence','line','all'].forEach((u,i)=>{const ok=units.includes(u);c[i]?.classList.toggle('off',!ok);if(ok)delete c[i]?.dataset.no;else if(c[i])c[i].dataset.no='range_unsupported'})}
  if(p.action.startsWith('dictate'))return onDictate(m);
  if(m.status==='rejected'||m.status==='timeout'){mark(p,'fail');toast(why(m.reason)+(m.detail?.preview?' · '+m.detail.preview:''),true);return}
  mark(p,m.status==='confirmed'?'done':'sent');
+ if(m.detail?.project){toast((m.detail.desktop?t('已到 ','Now at ')+m.detail.project+' · '+desk(m.detail):t('已到 ','Now at ')+m.detail.project));return}
  if(m.detail?.did){toast({activated:t('已切到前台','In front now'),launched:t('已新开','Started'),resumed:t('已恢复','Resumed')}[m.detail.did]+(m.detail.session?' · '+m.detail.session:''));return}
  if(p.action!=='del.char')toast(m.status==='confirmed'?t('Mac 已确认','Confirmed by the Mac'):t('已发出','Sent'));
 }
@@ -293,6 +348,7 @@ function armLong(ms,fn){
   if(document.hidden||(innerWidth>innerHeight)!==wide){cancelAll();return} // resize may arrive late
   press.fired=true;fn()},ms);
 }
+const holdHint=()=>{press.el.classList.add('held');toast(t('松开查看全部位置','Release to see all places'))};
 const lockNow=()=>send('lock',{});
 const enterPad=()=>setMode('pad');
 function keyDown(i,el,e){
@@ -310,7 +366,8 @@ function keyDown(i,el,e){
 function release(e){
  if(!press||e.pointerId!==press.id)return;
  const p=end(),held=e.timeStamp-p.t,inside=near(p.el,e);
- if(p.kind==='cell'){if(inside)tapCell(p.el);return}
+ if(dirty&&mode!=='del')render();
+ if(p.kind==='cell'){if(!inside)return;if(p.el.dataset.act==='recall.next'&&(p.fired||held>=T.longMs))showAll(p.el.dataset.cli);else tapCell(p.el);return}
  if(p.i===4){keepAlive(false);if(p.talk)send('dictate',{phase:held>T.longMs?'release_held':'release'});return}
  if(p.fired)return;
  if(p.i===1&&held>=T.lockMs){lockNow();return}
@@ -325,7 +382,12 @@ function tapKey(i,down,up){
 function tapCell(el){
  lastWs=-1e9;const d=el.dataset;
  if(d.act==='exit'){setMode(base);return}
+ if(d.act==='page'){page++;stamps=[];render();return}
  if(d.no){toast(why(d.no),true);return}
+ if(d.act.startsWith('recall.')){
+  if(!send(d.act,d.place?{place:d.place}:{cli:d.cli},el))return;
+  if(allOf)setMode('agent');return;
+ }
  if(d.act.startsWith('del.'))armQuick();
  send(d.act,d.slot?{slot:+d.slot}:{},el);
 }
@@ -339,7 +401,9 @@ document.addEventListener('pointerdown',e=>{
  if(e.button!==0||!$('#sheet').hidden)return;
  const k=e.target.closest('.key');if(k)return keyDown(+k.dataset.key,k,e);
  const c=e.target.closest('.cell,.act');
- if(c){if(press||pad)return;if(!live&&c.dataset.act!=='exit'){toast(why('offline'),true);return}begin(c,e,'cell');return}
+ if(c){if(press||pad)return;if(!live&&c.dataset.act!=='exit'){toast(why('offline'),true);return}
+  if(/^recall\.(go|resume|new)$/.test(c.dataset.act)&&!settled(c)){toast(why('just_changed'),true);return}
+  begin(c,e,'cell');if(c.dataset.act==='recall.next')armLong(T.longMs,holdHint);return}
  const s=e.target.closest('#pad');if(s&&live&&!press&&!pad){capture(s,e);pad={id:e.pointerId,x:e.clientX,y:e.clientY,t:e.timeStamp,far:0,dx:0,dy:0,raf:0}}
 });
 document.addEventListener('pointermove',e=>{
@@ -524,7 +588,7 @@ function connect(pair){
   else if(m.type==='pair_wait')sheetCheck(pair.check);
   else if(m.type==='paired'){ident={device:m.device,key:pair.key};try{await saveId(ident)}catch{toast(t('浏览器不允许保存配对，关闭后需重新配对','This browser cannot save the pairing'),true)}pair=null;auth()}
   else if(m.type==='ready'){if(medium==='ble'){stopProgress(w);bleRetries=0;store.set('blePeer',btDevice.id);store.set('preferBLE','1')}tries=0;conn=m.conn;seq=0;hostName=m.host;Object.assign(T,m.timing);S=m.state;live=true;clearInterval(beat);beat=setInterval(ping,10000);render();ping();keepAwake();if(store.get('setup')!=='1')sheetWelcome();else closeSheet()}
-  else if(m.type==='state'){S=m.state;if(!press&&!pad&&mode!=='del')render()}
+  else if(m.type==='state'||m.type==='recall'){if(m.type==='state')S=m.state;else if(S)S.recall=m.recall;if(!press&&!pad&&mode!=='del')render();else dirty=true}
   else if(m.type==='ack')onAck(m);
   else if(m.type==='pong'){clearTimeout(pongTimer);pongTimer=0}
   else if(m.type==='bye'){
