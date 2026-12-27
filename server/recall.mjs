@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const CLI_NAMES = ['claude', 'codex', 'pi'];
+export const CLI_NAMES = ['claude', 'codex', 'pi', 'dsh-tui'];
 export const PLACE_ID = /^[A-Za-z0-9_-]{8}$/;
 export const ROUND_MS = 1600;
 const KEEP = ['id', 'cli', 'session', 'project', 'key', 'tty', 'owned', 'socket', 'pane', 'client', 'term', 'window', 'space', 'visited'];
@@ -165,21 +165,21 @@ export class Recall extends EventEmitter {
     for (let n = 0; n < w.steps; n++) { do { id = r.ids[r.i]; r.i = (r.i + 1) % r.ids.length; } while (!usable.includes(id)); }
     if (this.want) return no('superseded'); // only the last press counts
     this.changed();
-    const out = await this.switchTo(this.get(id), w.stage);
+    const out = await this.switchTo(this.get(id), w.stage, seen);
     if (this.round === r) r.sig = out.sig;
     return out.result;
   }
   async direct(w) {
-    await this.look();
+    const seen = await this.look();
     const p = this.get(w.id);
     if (!p) return no('place_gone');
     if (!p.live) return no('place_exited');
     if (this.want) return no('superseded');
-    return (await this.switchTo(p, w.stage)).result;
+    return (await this.switchTo(p, w.stage, seen)).result;
   }
-  async switchTo(p, stage) {
+  async switchTo(p, stage, before) {
     const detail = { did: 'activated', place: p.id, project: p.project, desktop: p.desktop ?? null };
-    if (this.here === p.id) return { result: { status: 'confirmed', detail }, sig: (await this.look())?.sig };
+    if (this.here === p.id && before?.key === p.key) return { result: { status: 'confirmed', detail }, sig: before.sig };
     if (p.lost) return { result: no(p.lost), sig: this.round?.sig };
     const r = await this.mac.show(p, stage);
     if (r.status !== 'confirmed') return { result: { status: r.status, reason: r.reason }, sig: (await this.look())?.sig };
@@ -210,14 +210,14 @@ export class Recall extends EventEmitter {
   view() {
     const slim = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null)); // Bluetooth is slow
     const show = p => slim({ id: p.id, name: p.project, desktop: p.desktop ?? null, pane: p.pane ?? null, session: p.session?.slice(-6) ?? null, tty: p.tty?.replace(/^tty/, '') ?? null, live: p.live, reason: p.live ? p.lost ?? null : null });
-    return {
-      here: this.here, unsure: !!this.unsure, round: this.round?.cli ?? null,
-      clis: CLI_NAMES.map(cli => {
+    const channel = cli => {
         const r = this.round?.cli === cli ? this.round : null, ids = r ? [...r.ids.slice(r.i), ...r.ids.slice(0, r.i)].filter(id => this.get(id)?.live && !this.get(id).lost) : this.order(cli);
         const mine = this.places.filter(p => p.cli === cli).sort((a, b) => b.live - a.live || recent(a, b));
         return { cli, queue: ids, places: mine.slice(0, 21).map(show) };
-      }),
     };
+    // Keep older three-column clients functional throughout a rolling upgrade.
+    return { here: this.here, unsure: !!this.unsure, round: this.round?.cli ?? null,
+      clis: CLI_NAMES.slice(0, 3).map(channel), dsh: channel('dsh-tui') };
   }
   changed() { const v = this.view(), s = JSON.stringify(v); if (s !== this.shown) { this.shown = s; this.emit('change', v); } }
 }

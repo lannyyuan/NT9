@@ -8,6 +8,7 @@ import { expand } from './cli.mjs';
 
 /** Options that mean "answer once" or "run in the background": such a process is not a place to go back to. */
 const BATCH = {
+  'dsh-tui': ['run', '-p', 'cli', 'doctor', 'update', '--version', '--help'],
   claude: ['-p', '--print', '--bg', '--background', 'mcp', 'agents', 'doctor', 'update', 'install', 'auth', 'plugin', 'setup-token'],
   codex: ['exec', 'e', 'review', 'mcp', 'app-server', 'exec-server', 'login', 'logout', 'sandbox', 'debug', 'update', 'completion', 'cloud', 'doctor', 'features'],
   pi: ['-p', '--print', '--mode', '--export', '--list-models', 'install', 'remove', 'uninstall', 'update', 'list', 'config', 'auth', 'mcp'],
@@ -62,8 +63,9 @@ export class MacPlaces {
     const missing = servers.filter(pid => !this.sockets.has(pid));
     const paths = !missing.length ? '' : await new Promise(ok => execFile('/usr/sbin/lsof',
       ['-nP', '-a', '-p', missing.join(','), '-U', '-Fn'], { timeout: 1500 }, (_, out) => ok(out || '')));
-    for (const server of servers) {
-      const socket = await this.socketOf(server, paths); if (!socket) continue;
+    for (const server of missing) await this.socketOf(server, paths);
+    await Promise.all(servers.map(async server => {
+      const socket = this.sockets.get(server); if (!socket) return;
       const list = f => f.map(x => `#{${x}}`).join('\t');
       const [a, b] = await Promise.all([this.tm(socket, 'list-panes', '-a', '-F', list(PANES)), this.tm(socket, 'list-clients', '-F', list(CLIENTS))]);
       const panes = this.rows(a, PANES), clients = this.rows(b, CLIENTS);
@@ -78,7 +80,7 @@ export class MacPlaces {
         i.tmux = { socket, pane: p.pane_id, session: p.session_name, index: p.window_index, name: p.window_name, visible: p.pane_active === '1' && p.window_active === '1', clients: clients.filter(c => c.session_name === p.session_name) };
         if (p['@nt9_cli'] === i.cli && path.basename(socket) === this.cli.socket) { i.owned = true; i.name = p.session_name; i.known = p['@nt9_session'] || null; }
       }
-    }
+    }));
     return insts;
   }
 
@@ -108,12 +110,13 @@ export class MacPlaces {
   async still(f) { const r = (await this.helper.call('focused', { cands: [] })).detail; return !!r && r.pid === f.pid && r.window === f.window; }
   async discover(insts) {
     if (!this.terminals.includes(ITERM)) return new Map();
-    const candidates = insts.filter(i => i.fg && i.tmux?.clients.length);
+    const inITerm = c => c.parents.some(p => p.name.startsWith('iTermServer') || p.name === 'iTerm2');
+    const candidates = insts.filter(i => i.fg && i.tmux?.clients.some(inITerm));
     if (!candidates.length) return new Map();
     const devices = (await this.helper.call('itermWindows')).detail?.devices ?? {};
     const found = new Map();
     for (const i of candidates) {
-      const matches = i.tmux.clients.filter(c => devices[c.client_tty] && c.parents.some(p => p.name.startsWith('iTermServer') || p.name === 'iTerm2'));
+      const matches = i.tmux.clients.filter(c => devices[c.client_tty] && inITerm(c));
       if (matches.length === 1) found.set(i.key, { term: ITERM, window: devices[matches[0].client_tty], client: matches[0].key });
     }
     return found;
@@ -145,7 +148,7 @@ export class MacPlaces {
     }
     // Only inside the session that window already shows; no client is moved to another session.
     const at = `=${i.tmux.session}:${i.tmux.index}`;
-    if (await this.tm(i.tmux.socket, 'select-window', '-t', at) === null || await this.tm(i.tmux.socket, 'select-pane', '-t', i.tmux.pane) === null) return no('tmux_missing');
+    if (await this.tm(i.tmux.socket, 'select-window', '-t', at, ';', 'select-pane', '-t', i.tmux.pane) === null) return no('tmux_missing');
     return r;
   }
   open(o, stage) {

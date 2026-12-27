@@ -133,3 +133,12 @@ test('cold start finds attached background panes without visits or changing focu
   assert.deepEqual(JSON.parse(fs.readFileSync(file)).places, []);
   done();
 });
+
+test('DSH has a private recall queue and preserves the three legacy columns', async () => {
+  const x = await rig(['A','B','C'], 'dsh-tui');
+  assert.equal(x.r.view().clis.length,3);
+  assert.equal(x.r.view().dsh.queue.length,3);
+  assert.equal(seen(await x.press()),'B');
+  assert.equal(seen(await x.press()),'A');
+  x.done();
+});

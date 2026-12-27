@@ -71,3 +71,16 @@ test('one-shot runs and helpers of an assistant are not places', async () => {
   const run = (...x) => tm('in', 'new-session', '-d', '-P', '-F', '#{pane_pid}', at('bin/claude'), ...x); const batch = Number(run('-p', 'secret words')), plain = Number(run('--model', 'x')); await sleep(300);
   const all = await rig().recall.mac.scan(); assert(!all.some(i => i.pid === batch)); assert(all.some(i => i.pid === plain)); assert(!JSON.stringify(all).includes('secret'), 'arguments stay inside the helper');
 });
+
+test('Terminal-only clients never cause an iTerm inventory on a key press', async () => {
+  const mac = rig().recall.mac;
+  let calls = 0;
+  mac.helper = { call: async () => { calls++; return {detail:{devices:{'/dev/ttys100':700}}}; } };
+  const client = {key:'t',client_tty:'/dev/ttys100',parents:[{name:'Terminal'}]};
+  const inst = {key:'a',fg:true,tmux:{clients:[client]}};
+  assert.equal((await mac.discover([inst])).size,0);
+  assert.equal(calls,0);
+  client.parents = [{name:'iTermServer-3.7'}];
+  assert.equal((await mac.discover([inst])).get('a').window,700);
+  assert.equal(calls,1);
+});

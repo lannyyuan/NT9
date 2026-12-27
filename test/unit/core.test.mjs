@@ -120,3 +120,11 @@ test('tmux phrase: verified pane only, checked again before Enter', async () => 
   x = await tmuxCase({ pane: { reason: 'tmux_changed' } }); assert.equal(x.r.reason, 'terminal'); assert.deepEqual(x.sent, []);
   x = await tmuxCase({ garble: 'x继续' }); assert.equal(x.r.reason, 'insert_unverified'); assert(!x.sent.includes('Enter'));
 });
+
+test('desktop targets are fixed and separate from interactive DSH', () => {
+  for (const cli of ['claude','codex']) assert(wellFormed({ action:'desktop.open', cli }));
+  for (const cli of ['dsh-tui','pi','constructor','com.apple.Terminal']) assert(!wellFormed({ action:'desktop.open', cli }));
+  assert(!wellFormed({ action:'desktop.open', cli:'claude', args:['x'] }));
+  assert(wellFormed({ action:'recall.next', cli:'dsh-tui' }));
+  assert(wellFormed({ action:'recall.new', cli:'dsh-tui' }));
+});

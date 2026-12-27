@@ -10,6 +10,7 @@ import path from 'node:path';
 import { ROOT, stateDir } from './config.mjs';
 
 export const CLIS = {
+  'dsh-tui': { title: 'DSH TUI', launch: () => [], proc: ['node', 'dsh-tui'], late: true },
   claude: { title: 'Claude Code', launch: id => ['--session-id', id], resume: id => ['--resume', id], proc: ['claude'] },
   // Without the shared background server, so the process in the pane owns the session.
   codex: { title: 'Codex CLI', launch: () => ['--no-daemon'], resume: id => ['resume', '--no-daemon', id], proc: ['codex'], late: true },
@@ -81,6 +82,7 @@ export class Cli {
     return x.session; // Pi leaves no trace of a later /new or /resume
   }
   saved(cli, id) {
+    if (cli === 'dsh-tui') return null;
     if (cli === 'claude') return walk(path.join(this.home.claude, 'projects'), 1, n => n === `${id}.jsonl`);
     if (cli === 'codex') return walk(path.join(this.home.codex, 'sessions'), 3, n => n.startsWith('rollout-') && n.endsWith(`-${id}.jsonl`));
     return walk(path.join(this.home.pi, 'sessions'), 1, n => n.endsWith(`_${id}.jsonl`));
@@ -129,6 +131,7 @@ export class Cli {
   run(a, terminal, stage) { const r = this.chain.then(() => this.act(a, terminal, stage)); this.chain = r.catch(() => { }); return r; }
   async act(a, terminal, stage) {
     const bin = this.which(a.cli), c = CLIS[a.cli];
+    if (a.do === 'resume' && !c?.resume) return no('session_unset');
     if (!bin) return no('cli_missing');
     if (!this.which('tmux')) return no('no_tmux');
     const live = await this.list(), mine = this.pick(a, live);
@@ -175,7 +178,7 @@ export class Cli {
     }
     return x;
   }
-  title(x) { return `NT9 ${CLIS[x.cli].title} ${x.name.split('-')[1]}`; }
+  title(x) { return `NT9 ${CLIS[x.cli].title} ${x.name.split('-').at(-1)}`; }
   /** Puts the terminal window that shows this session in front, opening one only if none is attached. */
   async show(x, terminal) {
     const attached = async () => (await this.tmux('list-clients', '-t', `=${x.name}`, '-F', '#{client_pid}')).out.trim() !== '';

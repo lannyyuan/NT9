@@ -187,6 +187,17 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     r.gw.revoke('all'); await r.page.waitForSelector('#code'); await r.page.reload(); await r.page.waitForSelector('#code'); assert.deepEqual(r.errors, []);
   });
   const top = c => `[data-act="recall.next"][data-cli="${c}"]`, text = (r, s) => r.page.textContent(s), CODEX = ['D', 'C', 'B', 'A'].map(n => ['codex', n]);
+  await t.test('DSH recall and desktop shortcuts stay separate from the primary grid', async st => {
+    const r = await rig(st, { places: [['dsh-tui','DSHA'],['dsh-tui','DSHB']] });
+    await r.page.click('#extras'); await r.tick(300);
+    assert.equal((await r.page.$$('[data-act="desktop.open"]')).length, 2);
+    await r.hold(top('dsh-tui'), 40); await sleep(120);
+    assert.deepEqual(r.mac.log, ['DSHA']);
+    await r.hold('[data-act="desktop.open"][data-cli="claude"]', 40); await sleep(120);
+    assert(r.sent().includes('app'));
+    await r.page.click('#extras'); assert.equal((await r.page.$$('[data-act="recall.next"]')).length, 3);
+    assert.deepEqual(r.errors, []);
+  });
   await t.test('Recall: a tap goes at once, repeats walk back, the preview shows the next target', async st => {
     const r = await rig(st, { places: CODEX }); assert.match(await text(r, top('codex')), /Codex→ B/);
     await r.hold(top('codex'), 40); await r.page.waitForFunction(s=>document.querySelector(s)?.textContent.includes('→ C'), top('codex'), {timeout:1200}); assert.deepEqual(r.mac.log, ['B']); assert.match(await text(r, top('codex')), /→ C/); assert(await r.page.$('.cell.top.round[data-cli="codex"]'));

@@ -455,6 +455,10 @@ func assistants(_ batch: [String: [String]]) -> [Obj]? {
         if short == "claude" || short == "codex" || short == "pi" { cli = short }
         guard cli != nil || short == "node" || short == "bun" else { return nil }
         let args = procArgs(k.kp_proc.p_pid)
+        if cli == nil, args.count > 1 {
+            let entry = args[1] as NSString
+            if entry.lastPathComponent == "dsh-tui" || args[1].hasSuffix("/@deepseek-harness-tui/dsh-tui/bin/dsh-tui.js") { cli = "dsh-tui" }
+        }
         if cli == nil, args.first == "pi" || (args.count > 1 && ((args[1] as NSString).lastPathComponent == "pi" || args[1].contains("/pi-coding-agent/"))) { cli = "pi" }
         guard let cli, !args.dropFirst().contains(where: { (batch[cli] ?? []).contains($0) }) else { return nil }
         return procObj(k, cli)
@@ -482,6 +486,27 @@ func windowOwners() -> [CGWindowID: pid_t] {
     for w in CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [Obj] ?? [] where (w[kCGWindowLayer as String] as? Int) == 0 { if let n = w[kCGWindowNumber as String] as? CGWindowID, let p = w[kCGWindowOwnerPID as String] as? pid_t { m[n] = p } }
     return m
 }
+// One read-only get event, using the two apps' published scripting dictionaries.
+// iTerm2: current window → current session → tty. Terminal: window 1 → selected tab → tty.
+func selectedTTY(_ pid: pid_t, iTerm: Bool) -> String? {
+    typealias D = NSAppleEventDescriptor
+    func code(_ s: String) -> UInt32 { s.utf8.reduce(0) { ($0 << 8) | UInt32($1) } }
+    var ref = D.null()
+    let properties = iTerm ? ["Crwn", "Wcsn", "Stty"] : ["cwin", "tcnt", "ttty"]
+    for name in properties {
+        let obj = D.record()
+        obj.setDescriptor(D(typeCode: code(name == "cwin" ? "cwin" : "prop")), forKeyword: code("want"))
+        obj.setDescriptor(D(enumCode: code(name == "cwin" ? "indx" : "prop")), forKeyword: code("form"))
+        obj.setDescriptor(name == "cwin" ? D(int32: 1) : D(typeCode: code(name)), forKeyword: code("seld"))
+        obj.setDescriptor(ref, forKeyword: code("from"))
+        guard let next = obj.coerce(toDescriptorType: code("obj ")) else { return nil }
+        ref = next
+    }
+    let event = D(eventClass: code("core"), eventID: code("getd"), targetDescriptor: D(processIdentifier: pid), returnID: -1, transactionID: 0)
+    event.setParam(ref, forKeyword: code("----"))
+    let reply = try? event.sendEvent(options: [.waitForReply, .neverInteract], timeout: 0.5)
+    return reply?.paramDescriptor(forKeyword: code("----"))?.stringValue
+}
 // Read only the selected terminal device. Never prompt for Automation permission.
 private var terminalQueries: [String: NSAppleScript] = [:]
 func terminalDevice(_ app: String, _ window: CGWindowID?) -> String? {
@@ -494,6 +519,10 @@ func terminalDevice(_ app: String, _ window: CGWindowID?) -> String? {
     }
     let target = NSAppleEventDescriptor(bundleIdentifier: app)
     guard AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, false) == noErr else { return nil }
+    if let tty = selectedTTY(pid, iTerm: app == "com.googlecode.iterm2"), tty.hasPrefix("/dev/tty") {
+        guard frontPid == pid, focusedWindow(pid).flatMap(windowNumber) == window else { return nil }
+        return tty
+    }
     var error: NSDictionary?
     let source = "with timeout of 1 second\n tell application id \"\(app)\" to return \(query)\nend timeout"
     guard let script = terminalQueries[app] ?? NSAppleScript(source: source) else { return nil }
