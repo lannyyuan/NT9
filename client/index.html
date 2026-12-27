@@ -759,7 +759,7 @@ function tapCell(el){
  if(d.act==='magic.trigger'){
   const now=performance.now();
   if(now-(magicTaps.get(d.slot)??-Infinity)<800)return;
-  if(send(d.act,{slot:+d.slot},el))magicTaps.set(d.slot,now);
+  if(send(d.act,+d.slot>4?{slot:+d.slot,lang}:{slot:+d.slot},el))magicTaps.set(d.slot,now);
   return
  }
  if(d.act.startsWith('del.'))armQuick();

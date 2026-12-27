@@ -80,12 +80,22 @@ test('state greys what the host cannot do and never invents a current desktop', 
   const s = await a.state();
   assert.equal(s.workspace.current, null); assert.equal(s.workspace.direct[6], false); assert.equal(s.dictate.on, null); assert.equal(s.dictate.reason, 'dictate_unset');
 });
-test('C1 phrases never submit, even with legacy autoSubmit', async () => {
-  const { a, h, c } = setup(c => { c.phraseApps = [{ bundleId: 'com.example.chat', submit: 'return' }]; });
-  await a.run({ action: 'magic.trigger', slot: 6 }); assert.equal(h.effects()[0].submit, undefined); assert.equal(h.effects()[0].text, '继续');
-  c.autoSubmit = false; await a.run({ action: 'magic.trigger', slot: 6 }); assert.equal(h.effects()[1].submit, undefined);
-  h.reply.phrase = { status: 'rejected', reason: 'has_draft' }; assert.deepEqual((await a.run({ action: 'magic.trigger', slot: 6 })).detail, { preview: '继续' });
-  h.front = 'com.apple.Terminal'; const n = h.effects().length; assert.equal((await a.run({ action: 'magic.trigger', slot: 6 })).reason, 'terminal'); assert.equal(h.effects().length, n);
+test('C1 literal text ignores application, pane and legacy submit settings',async()=>{
+  const {a,h}=setup(c=>{c.autoSubmit=true;c.phraseApps=[]});
+  for(const [slot,en,zh] of [[5,'agree','同意'],[6,'continue','继续'],[7,'review','复查'],[8,'progress','进度'],[10,'ack','收到'],[11,'fix & test','修测']]){
+    for(const lang of ['en','zh']){
+      h.front=lang==='en'?'com.apple.Terminal':'com.example.unlisted';
+      const req={action:'magic.trigger',slot,lang};
+      assert(wellFormed(req));await a.run(req);
+      assert.deepEqual(h.log.at(-1),{cmd:'phrase',text:lang==='en'?en:zh});
+    }
+  }
+  assert(!h.log.some(x=>x.cmd==='front'));
+});
+test('C1 accepts no freeform payload or invalid language',()=>{
+  for(const extra of [{lang:'fr'},{lang:'en',text:'whoami'},{lang:'zh',submit:true},{lang:'en',slot:4}]){
+    assert(!wellFormed({action:'magic.trigger',slot:6,...extra}));
+  }
 });
 
 const talk = async (mode, phases) => { const { a, h } = setup(c => { c.dictate = { mode, hotkey: 'f5', stopHotkey: 'f6' }; }); const out = []; for (const p of phases) out.push(p === 'LOST' ? await a.linkLost() : await a.run({ action: 'dictate', phase: p })); return { sent: h.effects().map(e => e.key + (e.phase ? ':' + e.phase : '')), out, a }; };
@@ -111,20 +121,6 @@ test('Claude Code prompt is read only when it is plainly an idle input box', () 
   assert.equal(readPrompt(`${r}\n❯ 1. Yes\n  2. No\n${r}`), null);
   assert.equal(readPrompt('$ '), null); assert.equal(readPrompt('> \n'), null); assert.equal(readPrompt(''), null);
 });
-const tmuxCase = async (over = {}) => {
-  const { h, c } = setup(c => { c.agents = [{ slot: 1, name: 'CC', kind: 'tmux', target: 'w:1.0', command: ['claude'], terminal: 'com.apple.Terminal', phrase: 'claude-code' }]; });
-  h.front = 'com.apple.Terminal'; const sent = []; let box = 'box' in over ? over.box : '';
-  const api = { readPrompt: s => s, screenOf: async () => box, checkPane: async () => over.pane ?? { pane: { id: '%1', active: true, inMode: false } }, tmux: async a => { sent.push(a.slice(3).join(' ')); if (a.includes('-l')) box = over.garble ?? a.at(-1); if (a.includes('Enter')) box = ''; } };
-  return { r: await new Actions(c, h, api).run({ action: 'magic.trigger', slot: 6 }), sent };
-};
-test('tmux phrase: verified pane only, no Enter', async () => {
-  let x = await tmuxCase(); assert.equal(x.r.status, 'confirmed'); assert.deepEqual(x.sent, ['-l -- 继续']);
-  x = await tmuxCase({ box: 'draft' }); assert.equal(x.r.reason, 'has_draft'); assert.deepEqual(x.sent, []);
-  x = await tmuxCase({ box: null }); assert.equal(x.r.reason, 'prompt_unclear'); assert.deepEqual(x.sent, []);
-  x = await tmuxCase({ pane: { reason: 'tmux_changed' } }); assert.equal(x.r.reason, 'terminal'); assert.deepEqual(x.sent, []);
-  x = await tmuxCase({ garble: 'x继续' }); assert.equal(x.r.reason, 'insert_unverified'); assert(!x.sent.includes('Enter'));
-});
-
 test('desktop targets are fixed and separate from interactive DSH', () => {
   for (const cli of ['claude','codex','pi','dsh-tui']) assert(wellFormed({ action:'desktop.open', cli }));
   for (const cli of ['constructor','com.apple.Terminal']) assert(!wellFormed({ action:'desktop.open', cli }));
@@ -179,7 +175,7 @@ test('C1 has two apps, six phrases and retires the old lock slot',async()=>{
  for(const slot of [2,3,9])assert.equal((await a.run({action:'magic.trigger',slot})).reason,'unbound');
  assert.deepEqual(h.effects(),[]);
  for(const slot of [10,11]){assert(wellFormed({action:'magic.trigger',slot}));await a.run({action:'magic.trigger',slot})}
- assert.deepEqual(h.effects().map(x=>x.text),['收到','修复并跑测试，报告结果。']);
+ assert.deepEqual(h.effects().map(x=>x.text),['收到','修测']);
 });
 
 test('App decks accept named shortcuts only and resolve the target on the host',async()=>{

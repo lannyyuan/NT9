@@ -22,7 +22,7 @@ const ask = s => { bed.stdin.write(s + '\n'); return read(); }, sleep = ms => ne
 const { pid } = await read();
 const start = args => new Promise(r => { const h = new Helper(helperBin, args); h.on('event', e => e === 'up' && r(h)); h.start(); });
 const h = await start(['--only-pid', String(pid)]);
-const phrase = (over = {}) => h.call('phrase', { text: '继续', allowed: [ID], terminals: [], submit: 'return', ...over });
+const phrase = (over = {}) => h.call('phrase', { text: '继续', ...over });
 const del = (unit, terminals = []) => h.call('del', { unit, terminals });
 let ok = 0, bad = 0;
 const check = async (name, fn) => { try { await fn(); ok++; console.log('✔', name); } catch (e) { bad++; console.log('✖', name, '\n   ', e.message.split('\n').slice(0, 8).join('\n    ')); } };
@@ -36,14 +36,14 @@ try {
     const front = (await h.call('front')).detail.bundleId;
     if (front !== ID) { console.log(`BLOCKED 测试窗口没有成为最前窗口（当前 ${front}）`); process.exitCode = 2; }
     else {
-      await check('phrase: empty field, inserted, verified, submitted once', async () => { await focus('chat'); const r = await phrase(); assert.equal(r.status, 'confirmed', JSON.stringify(r)); await sleep(100); assert.deepEqual(submitted, ['继续']); });
-      await check('phrase: autosubmit off inserts only', async () => { await focus('chat'); const r = await phrase({ submit: undefined }); assert.equal(r.detail?.submitted, false, JSON.stringify(r)); assert.equal(await get('chat'), '继续'); assert.equal(submitted.length, 1); });
-      await check('phrase: draft is kept and nothing is sent', async () => { await focus('chat', '草稿'); assert.equal((await phrase()).reason, 'has_draft'); assert.equal(await get('chat'), '草稿'); });
-      await check('phrase: app not authorised', async () => { await focus('chat'); assert.equal((await phrase({ allowed: [] })).reason, 'not_authorized'); assert.equal(await get('chat'), ''); });
-      await check('phrase: terminal refused even if listed', async () => { await focus('chat'); assert.equal((await phrase({ terminals: [ID] })).reason, 'terminal'); assert.equal(await get('chat'), ''); });
-      await check('phrase: placeholder counts as empty', async () => { await focus('field'); const r = await phrase({ submit: undefined }); assert.equal(r.status, 'confirmed', JSON.stringify(r)); assert.equal(await get('field'), '继续'); });
-      await check('phrase: password field refused', async () => { await focus('secret'); assert.equal((await phrase()).reason, 'secure_input'); assert.equal(await get('secret'), ''); });
-      await check('phrase: no text focus refused', async () => { await focus('button'); assert.equal((await phrase()).reason, 'unknown_focus'); });
+      for(const text of ['continue','ack','review','progress','agree','fix & test','继续','收到','复查','进度','同意','修测']){
+        await check('literal '+text,async()=>{
+          await focus('chat','draft:');const r=await phrase({text});assert.equal(r.status,'dispatched',JSON.stringify(r));
+          await sleep(120);assert.equal(await get('chat'),'draft:'+text);assert.deepEqual(submitted,[]);
+        });
+      }
+      await check('password refused',async()=>{await focus('secret');assert.equal((await phrase()).reason,'secure_input')});
+      await check('newline refused',async()=>{await focus('chat');assert.equal((await phrase({text:'ack\n'})).reason,'unbound');assert.deepEqual(submitted,[])});
       await check('delete: character', async () => { await focus('note', '你好👨‍👩‍👧'); const r = await del('char'); assert.equal(r.status, 'confirmed', JSON.stringify(r)); assert.equal(await get('note'), '你好'); assert.equal(r.detail.units.length, 4); });
       await check('delete: word, sentence, line, all', async () => {
         for (const [u, before, after] of [['word', 'hello brave world', 'hello brave '], ['word', '我喜欢编程', '我喜欢'], ['sentence', '第一句。第二句。', '第一句。'], ['sentence', 'Pi is 3.14 ok. Next one', 'Pi is 3.14 ok.'], ['line', 'one two', ''], ['all', 'abc 中文', '']]) { await focus('note', before); const r = await del(u); assert.equal(r.status, 'confirmed', `${u} ${JSON.stringify(r)}`); assert.equal(await get('note'), after, u); }

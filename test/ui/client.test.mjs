@@ -224,7 +224,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.deepEqual(await p.locator('.phrases button').allTextContents(),['Fix & test','Progress','ACK','Agree','Review','CONT']);
     await r.hold('[data-slot="6"]',50,'up',{x:400});assert.deepEqual(r.sent(),[]);
     await r.hold('[data-slot="6"]',50);await r.hold('[data-slot="6"]',50);await sleep(90);
-    assert.deepEqual(r.sent(),['phrase']);assert.deepEqual(r.errors,[]);
+    assert.deepEqual(r.sent(),['phrase']);assert.equal(r.helper.effects()[0].text,'continue');assert.deepEqual(r.errors,[]);
   });
   await t.test('Workspace: click only shows the panel, 250 ms double click goes back, 251 ms does not', async st => {
     const r = await rig(st), tap = async gap => { await r.ev(r.key(1), 'down', r.at()); await r.ev(r.key(1), 'up', r.at() + 40); await r.ev(r.key(1), 'down', r.at() + 40 + gap); await r.ev(r.key(1), 'up', r.at() + 80 + gap); r.skip(2000); await sleep(60); };

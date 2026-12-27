@@ -330,34 +330,19 @@ func deleteUnit(_ id: Int, _ unit: String, _ terminals: [String]) {
 
 // MARK: phrases
 
-func phrase(_ id: Int, _ text: String, submit: String?, allowed: [String], terminals: [String]) {
-    if let r = refuse(ax: true) { return done(id, "rejected", r) }
-    guard let bundle = frontBundle, let pid = frontPid else { return done(id, "rejected", "unknown_focus") }
-    if terminals.contains(bundle) { return done(id, "rejected", "terminal") }
-    if !allowed.contains(bundle) { return done(id, "rejected", "not_authorized") }
-    if focusedField() == nil { AXUIElementSetAttributeValue(AXUIElementCreateApplication(pid), "AXManualAccessibility" as CFString, kCFBooleanTrue) }
-    wait(600, every: 40, { focusedField() != nil }) { _ in
-        guard let f = focusedField(), f.pid == pid, f.isText else { return done(id, "rejected", "unknown_focus") }
-        if f.isSecure { return done(id, "rejected", "secure_input") }
-        guard let v = f.value else { return done(id, "rejected", "unknown_focus") }
-        let hint = clean(f.placeholder ?? "")
-        let isEmpty = { (s: String) -> Bool in let c = clean(s); return c.isEmpty || (!hint.isEmpty && c == hint) }
-        if !isEmpty(v) { return done(id, "rejected", "has_draft") }
-        if dryRun { return done(id, "rejected", "dry_run") }
-        let same = { () -> Bool in refuse() == nil && frontPid == pid && (focusedField().map { CFEqual($0.el, f.el) && !$0.isSecure } ?? false) }
-        let present = { clean(f.value ?? "") == clean(text) }
-        // Direct insertion first: it does not pass through the input method.
-        AXUIElementSetAttributeValue(f.el, kAXSelectedTextAttribute as CFString, text as CFString)
-        wait(250, present) { ok in
-            if !ok { guard same(), isEmpty(f.value ?? "?") else { return done(id, "timeout", "insert_unverified") }; typeText(text, toPid: pid) }
-            wait(ok ? 0 : 800, present) { ok in
-                guard ok, same() else { dispatched(id); return done(id, "timeout", "insert_unverified") }
-                guard let submit, let (c, fl) = parseHotkey(submit) else { dispatched(id); return done(id, "confirmed", nil, ["submitted": false]) }
-                tapKey(c, fl, toPid: pid); dispatched(id)
-                wait(1500, every: 25, { isEmpty(f.value ?? "?") }) { done(id, $0 ? "confirmed" : "timeout", $0 ? nil : "submit_unverified", ["submitted": $0]) }
-            }
-        }
-    }
+func phrase(_ id: Int, _ text: String) {
+    guard !text.isEmpty, text.utf16.count <= 200,
+          text.rangeOfCharacter(from: CharacterSet.controlCharacters.union(.newlines)) == nil
+    else { return done(id, "rejected", "unbound") }
+    guard let pid = frontPid, held == nil else { return done(id, "rejected", "target_changed") }
+    if dryRun { return done(id, "rejected", "dry_run") }
+    if let r = refuse() { return done(id, "rejected", r) }
+    if focusedField()?.isSecure == true { return done(id, "rejected", "secure_input") }
+    guard frontPid == pid else { return done(id, "rejected", "target_changed") }
+    if let r = refuse() { return done(id, "rejected", r) }
+    typeText(text, toPid: pid)
+    dispatched(id)
+    done(id, "dispatched", nil, ["submitted": false])
 }
 
 // MARK: apps
@@ -923,7 +908,7 @@ func handle(_ m: Obj) {
         let was = readSpaces()?.current
         sendSpaceKey(id, c, f) { was != nil && readSpaces()?.current != was }
     case "del": deleteUnit(id, m["unit"] as? String ?? "", terminals)
-    case "phrase": phrase(id, m["text"] as? String ?? "", submit: m["submit"] as? String, allowed: m["allowed"] as? [String] ?? [], terminals: terminals)
+    case "phrase": phrase(id, m["text"] as? String ?? "")
     case "cursorHide": remotePointer?.hide(); done(id, "ok")
     case "dragStart": simple { beginDrag(); showRemote(pointer(),m["cursor"] as? String ?? "off",click:true) }
     case "dragEnd": endDrag(); done(id, "dispatched")

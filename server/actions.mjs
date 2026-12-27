@@ -11,6 +11,7 @@ const morePhrases = [
   {slot:10,label:{zh:'收到',en:'ACK'},text:'收到'},
   {slot:11,label:{zh:'修测',en:'Fix & test'},text:'修复并跑测试，报告结果。'}
 ];
+const englishPhrases=new Map([[5,'agree'],[6,'continue'],[7,'review'],[8,'progress'],[10,'ack'],[11,'fix & test']]);
 const magicPhrases = c => [...c.phrases,...morePhrases];
 const DEL = ['char', 'word', 'sentence', 'line', 'all'];
 const deckSlots = new Map([
@@ -26,7 +27,7 @@ const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
 export function wellFormed(m) {
   if (!ACTIONS.has(m.action)) return false;
   const extra = Object.keys(m).filter(k => !['v', 'type', 'id', 'action', 't'].includes(k)).sort().join();
-  if (m.action === 'magic.trigger') return extra === 'slot' && [1,4,5,6,7,8,10,11].includes(m.slot);
+  if (m.action === 'magic.trigger') return (extra==='slot' || (extra==='lang,slot' && englishPhrases.has(m.slot) && ['zh','en'].includes(m.lang))) && [1,4,5,6,7,8,10,11].includes(m.slot);
   if (['agent.select', 'ws.goto'].includes(m.action)) return extra === 'slot' && isSlot(m.slot);
   if (m.action === 'desktop.open') return DESKTOP.has(m.cli) && (extra === 'cli'||(extra==='cli,window'&&Number.isSafeInteger(m.window)&&m.window>0));
   if (m.action === 'recall.next' || m.action === 'recall.new') return extra === 'cli' && CLI_NAMES.includes(m.cli);
@@ -118,7 +119,7 @@ export class Actions {
     }
     const magic = [
       ...c.apps.map((a, i) => { const r = down ? 'helper_down' : items[apps.length + i] ? null : 'not_installed'; return { slot: a.slot, kind: 'app', label: a.label, icon: a.icon, enabled: !r, reason: r }; }).filter(a=>[1,4].includes(a.slot)),
-      ...magicPhrases(c).map(p => ({ slot: p.slot, kind: 'phrase', label: {...p.label, en: ({6:'CONT',7:'Review'})[p.slot] || p.label.en}, icon: p.icon, text: p.text, enabled: !down, reason: down ? 'helper_down' : null })),
+      ...magicPhrases(c).map(p => ({ slot: p.slot, kind: 'phrase', label: {...p.label, en: ({6:'CONT',7:'Review'})[p.slot] || p.label.en}, icon: p.icon, enabled: !down, reason: down ? 'helper_down' : null })),
     ];
     const w = caps?.workspace;
     return {
@@ -157,7 +158,7 @@ export class Actions {
     if (m.action === 'desktop.open') return this.desktopOpen(m.cli, stage, m.window);
     if (group === 'recall') return verb === 'next' ? this.recall.next(m.cli, stage) : verb === 'new' ? this.recall.launch(m.cli, stage) : verb === 'go' ? this.recall.go(m.place, stage) : this.recall.resume(m.place, stage);
     if (m.action === 'agent.select') return this.agent(c.agents.find(a => a.slot === m.slot), stage);
-    if (m.action === 'magic.trigger') return this.magic(m.slot, stage);
+    if (m.action === 'magic.trigger') return this.magic(m.slot, stage, m.lang);
     if (m.action === 'lock') return no('unbound'); // Retired clients cannot lock the Mac.
     if (m.action === 'dictate') return this.dictate(m.phase, stage);
     if (group === 'ws') return verb === 'goto' ? h.call('goto', { n: m.slot }, stage) : verb === 'back' ? h.call('back', {}, stage) : h.call('step', { dir: verb === 'left' ? -1 : 1 }, stage);
@@ -190,46 +191,16 @@ export class Actions {
     return now.pane?.active ? { status: 'confirmed' } : { status: 'timeout', reason: now.reason ?? 'no_confirm' };
   }
 
-  async magic(slot, stage) {
+  async magic(slot, stage, lang='zh') {
     const c = this.config;
     if (![1,4,5,6,7,8,10,11].includes(slot)) return no('unbound');
     const app = c.apps.find(a => a.slot === slot);
     if (app) return this.helper.call('app', { bundleIds: app.bundleIds, launch: true }, stage);
     const p = magicPhrases(c).find(x => x.slot === slot);
     if (!p) return no('unbound');
-    const r = await this.phrase(p.text, stage);
-    return r.status === 'rejected' ? { ...r, detail: { preview: p.text } } : r;
-  }
-
-  async phrase(text, stage) {
-    const c = this.config, front = (await this.helper.call('front')).detail?.bundleId;
-    if (front && c.terminals.includes(front)) return this.phraseTmux(text, front, stage);
-    return this.helper.call('phrase', { text, allowed: c.phraseApps.map(a => a.bundleId), terminals: c.terminals }, stage);
-  }
-
-  /** Types into one verified pane by its id, so the text cannot land in another window or a shell. */
-  async phraseTmux(text, front, stage) {
-    const t = this.tmux, hits = [];
-    for (const a of this.config.agents.filter(x => x.kind === 'tmux' && x.phrase === 'claude-code' && x.terminal === front)) {
-      const r = await t.checkPane(a);
-      if (r.pane?.active && !r.pane.inMode) hits.push({ a, id: r.pane.id });
-    }
-    if (hits.length !== 1) return no('terminal');
-    const { a, id } = hits[0];
-    const idle = async want => t.readPrompt(await t.screenOf(id, a.socket)) === want;
-    const same = async () => { const r = await t.checkPane(a); return r.pane?.id === id && r.pane.active && !r.pane.inMode && (await this.helper.call('front')).detail?.bundleId === front; };
-    const box = t.readPrompt(await t.screenOf(id, a.socket));
-    if (box === null) return no('prompt_unclear');
-    if (box !== '') return no('has_draft');
-    const guard = await this.helper.call('guard');
-    if (guard.status !== 'ok') return guard;
-    if (!await same()) return no('target_changed');
-    await t.tmux(['send-keys', '-t', id, '-l', '--', text], a.socket);
-    stage?.({ status: 'dispatched' });
-    let there = false;
-    for (let i = 0; i < 12 && !(there = await idle(text)); i++) await sleep(50);
-    if (!there || !await same()) return { status: 'timeout', reason: 'insert_unverified' };
-    return { status: 'confirmed', detail: { submitted: false } };
+    const text=lang==='en' ? englishPhrases.get(slot) : p.label.zh;
+    const r=await this.helper.call('phrase',{text},stage);
+    return r.status==='rejected' ? {...r,detail:{preview:text}} : r;
   }
 
   /**
