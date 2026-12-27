@@ -119,3 +119,17 @@ test('verified client exposes only its own live siblings, never invents visits',
   assert.deepEqual(names(), ['A', 'B']);
   done();
 });
+
+test('cold start finds attached background panes without visits or changing focus', async () => {
+  const { mac, r, file, names, done } = await rig([]);
+  const a = mac.add('codex', 'background', { fg: true, pane: '%0' });
+  mac.add('codex', 'detached', { fg: true, pane: '%1' });
+  mac.project = i => i.project;
+  mac.discover = async () => new Map([[a.key, { term: 'com.googlecode.iterm2', window: a.window, client: 'client' }]]);
+  await r.look();
+  assert.deepEqual(names(), ['background']);
+  assert.equal(r.here, null);
+  assert.deepEqual(mac.log, []);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)).places, []);
+  done();
+});

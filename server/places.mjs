@@ -33,11 +33,10 @@ export class MacPlaces {
   rows(text, fields) { return (text ?? '').split('\n').filter(Boolean).map(l => { const v = l.split('\t'); return Object.fromEntries(fields.map((f, i) => [f, v[i] ?? ''])); }); }
 
   /** The socket of a running tmux server. Asks only when an assistant runs under a server not seen before. */
-  async socketOf(server) {
+  async socketOf(server, paths) {
     if (!this.sockets.has(server)) {
       const dir = path.join(this.cli.env.TMUX_TMPDIR || '/tmp', `tmux-${process.getuid()}`);
       // Ignore stale sockets from terminated test servers on the normal path.
-      const paths = await new Promise(ok => execFile('/usr/sbin/lsof', ['-nP','-a','-p',String(server),'-U','-Fn'], {timeout: 800}, (_, out) => ok(out || '')));
       for (const line of paths.split('\n')) {
         if (!line.startsWith('n/')) continue;
         const s = path.join(dir, path.basename(line.slice(1)));
@@ -59,8 +58,12 @@ export class MacPlaces {
     // An assistant started by another one on the same terminal is its tool, not a place of its own.
     const insts = procs.filter(p => !p.parents.some(q => pids.get(q.pid)?.tty === p.tty)).map(p => ({ ...p, key: `${p.pid}:${p.start}`, server: p.parents.find(q => q.name === 'tmux')?.pid ?? null, tmux: null }));
     for (const [pid] of this.sockets) if (!insts.some(i => i.server === pid)) this.sockets.delete(pid);
-    for (const server of new Set(insts.map(i => i.server).filter(Boolean))) {
-      const socket = await this.socketOf(server); if (!socket) continue;
+    const servers = [...new Set(insts.map(i => i.server).filter(Boolean))];
+    const missing = servers.filter(pid => !this.sockets.has(pid));
+    const paths = !missing.length ? '' : await new Promise(ok => execFile('/usr/sbin/lsof',
+      ['-nP', '-a', '-p', missing.join(','), '-U', '-Fn'], { timeout: 1500 }, (_, out) => ok(out || '')));
+    for (const server of servers) {
+      const socket = await this.socketOf(server, paths); if (!socket) continue;
       const list = f => f.map(x => `#{${x}}`).join('\t');
       const [a, b] = await Promise.all([this.tm(socket, 'list-panes', '-a', '-F', list(PANES)), this.tm(socket, 'list-clients', '-F', list(CLIENTS))]);
       const panes = this.rows(a, PANES), clients = this.rows(b, CLIENTS);
@@ -103,6 +106,18 @@ export class MacPlaces {
     return { verifiedTTY: !!r.terminalTTY, sig: `${r.pid}:${r.window}:${r.space}:${hit?.k ?? '?'}`, inst: hit?.i ?? null, terminal: true, term: front.bundleId, pid: r.pid, window: r.window, space: r.space, desktop: r.desktop, client: hit?.c?.key ?? null };
   }
   async still(f) { const r = (await this.helper.call('focused', { cands: [] })).detail; return !!r && r.pid === f.pid && r.window === f.window; }
+  async discover(insts) {
+    if (!this.terminals.includes(ITERM)) return new Map();
+    const candidates = insts.filter(i => i.fg && i.tmux?.clients.length);
+    if (!candidates.length) return new Map();
+    const devices = (await this.helper.call('itermWindows')).detail?.devices ?? {};
+    const found = new Map();
+    for (const i of candidates) {
+      const matches = i.tmux.clients.filter(c => devices[c.client_tty] && c.parents.some(p => p.name.startsWith('iTermServer') || p.name === 'iTerm2'));
+      if (matches.length === 1) found.set(i.key, { term: ITERM, window: devices[matches[0].client_tty], client: matches[0].key });
+    }
+    return found;
+  }
   project(i) { return projectName(i.folder); }
   async identify(i) { return { session: await this.cli.sessionOf({ cli: i.cli, pid: i.pid, session: i.known ?? null }), project: projectName(i.folder) }; }
   async windows(ids) { return (await this.helper.call('windows', { ids })).detail?.windows ?? null; }
@@ -123,6 +138,11 @@ export class MacPlaces {
     }
     const r = await this.helper.call('raise', { bundleId: p.term, window: p.window }, stage);
     if (r.status !== 'confirmed' || !i.tmux) return r;
+    if (p.term === ITERM) {
+      const client = i.tmux.clients.find(c => c.key === p.client);
+      const now = (await this.helper.call('focused', { tty: true, cands: [] })).detail;
+      if (!client || now?.window !== p.window || now.terminalTTY !== client.client_tty) return no('place_moved');
+    }
     // Only inside the session that window already shows; no client is moved to another session.
     const at = `=${i.tmux.session}:${i.tmux.index}`;
     if (await this.tm(i.tmux.socket, 'select-window', '-t', at) === null || await this.tm(i.tmux.socket, 'select-pane', '-t', i.tmux.pane) === null) return no('tmux_missing');

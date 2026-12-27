@@ -482,7 +482,6 @@ func windowOwners() -> [CGWindowID: pid_t] {
     for w in CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [Obj] ?? [] where (w[kCGWindowLayer as String] as? Int) == 0 { if let n = w[kCGWindowNumber as String] as? CGWindowID, let p = w[kCGWindowOwnerPID as String] as? pid_t { m[n] = p } }
     return m
 }
-/// Which candidates a window title and folder point to. The title itself never leaves this process.
 // Read only the selected terminal device. Never prompt for Automation permission.
 private var terminalQueries: [String: NSAppleScript] = [:]
 func terminalDevice(_ app: String, _ window: CGWindowID?) -> String? {
@@ -505,6 +504,32 @@ func terminalDevice(_ app: String, _ window: CGWindowID?) -> String? {
           let tty = result.stringValue, tty.hasPrefix("/dev/tty") else { return nil }
     return tty
 }
+// Inventory selected sessions without activating a window. Reject reordered snapshots.
+func iTermWindows() -> [String: Int] {
+    let app = "com.googlecode.iterm2"
+    guard let pid = running(app)?.processIdentifier else { return [:] }
+    let target = NSAppleEventDescriptor(bundleIdentifier: app)
+    guard AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, false) == noErr else { return [:] }
+    let source = """
+    with timeout of 2 seconds
+        tell application id "com.googlecode.iterm2" to return {id of windows, tty of current session of windows, id of windows}
+    end timeout
+    """
+    var error: NSDictionary?
+    guard let r = NSAppleScript(source: source)?.executeAndReturnError(&error), error == nil,
+          let ids = r.atIndex(1), let devices = r.atIndex(2), let check = r.atIndex(3),
+          ids.numberOfItems > 0, ids.numberOfItems == devices.numberOfItems, ids.numberOfItems == check.numberOfItems else { return [:] }
+    let owners = windowOwners()
+    var found: [String: Int] = [:]
+    for i in 1...ids.numberOfItems {
+        guard let id = ids.atIndex(i)?.int32Value, id > 0, check.atIndex(i)?.int32Value == id else { return [:] }
+        guard owners[CGWindowID(id)] == pid, let tty = devices.atIndex(i)?.stringValue, tty.hasPrefix("/dev/tty") else { continue }
+        guard found[tty] == nil else { return [:] }
+        found[tty] = Int(id)
+    }
+    return found
+}
+/// Which candidates a window title and folder point to. The title itself never leaves this process.
 func matches(_ title: String, _ folder: String?, _ cands: [Obj]) -> Obj {
     let words = Set(title.components(separatedBy: CharacterSet.alphanumerics.inverted))
     func hits(_ f: (Obj) -> Bool) -> [String] { cands.filter(f).compactMap { $0["k"] as? String } }
@@ -633,6 +658,9 @@ func handle(_ m: Obj) {
         done(id, "ok", nil, ["terminalTTY": device as Any? ?? NSNull(), "bundleId": frontBundle ?? "", "pid": pid, "window": n.map { Int($0) } as Any? ?? NSNull(), "space": space as Any? ?? NSNull(), "desktop": desktopNumber(space),
                              "hits": matches(w.flatMap { attr($0, kAXTitleAttribute) as? String } ?? "", folder, m["cands"] as? [Obj] ?? [])])
     case "match": done(id, "ok", nil, ["hits": matches(m["title"] as? String ?? "", m["folder"] as? String, m["cands"] as? [Obj] ?? [])])
+    case "itermWindows":
+        guard !locked && AXIsProcessTrusted() else { return done(id, "rejected", "unavailable") }
+        done(id, "ok", nil, ["devices": iTermWindows()])
     case "windows":
         let owners = windowOwners(); var out: Obj = [:]
         for n in m["ids"] as? [Int] ?? [] where owners[CGWindowID(n)] != nil { let s = spaceOf(CGWindowID(n)); out["\(n)"] = ["space": s as Any? ?? NSNull(), "desktop": desktopNumber(s)] as Obj }

@@ -63,6 +63,8 @@ export class Recall extends EventEmitter {
    */
   async look(epoch = this.epoch) {
     const insts = await this.mac.scan();
+    const unknown = (insts ?? []).filter(i => !this.places.some(p => p.key === i.key));
+    const found = unknown.length ? await this.mac.discover?.(unknown) : null;
     const f = insts ? await this.mac.locate(insts) : null;
     const who = f?.inst ? await this.mac.identify(f.inst) : null;
     const same = who ? await this.mac.still(f) : true;
@@ -70,12 +72,13 @@ export class Recall extends EventEmitter {
     this.mark(insts);
     if (f?.inst && same) this.visit(f, who); else this.here = null;
     // Offer attached sibling panes without manufacturing visits or persisting them.
-    if (same && f?.verifiedTTY && f.inst && f.client) {
-      for (const i of insts) {
-        if (!i.fg || !i.tmux?.clients.some(c => c.key === f.client) || this.places.some(p => p.key === i.key)) continue;
+    if (insts) {
+      for (const i of unknown) {
+        const loc = same && f?.verifiedTTY && f.inst && f.client && i.tmux?.clients.some(c => c.key === f.client) ? f : found?.get(i.key);
+        if (!loc || !i.fg || this.places.some(p => p.key === i.key)) continue;
         this.places.push({ id: crypto.randomBytes(6).toString('base64url'), cli: i.cli, key: i.key, session: null,
           project: this.mac.project(i), tty: i.tty, owned: !!i.owned, socket: i.tmux.socket, pane: i.tmux.pane,
-          client: f.client, term: f.term, window: f.window, space: f.space, desktop: f.desktop, live: true, inst: i, visited: 0 });
+          client: loc.client, term: loc.term, window: loc.window, space: loc.space, desktop: loc.desktop, live: true, inst: i, visited: 0 });
       }
     }
     this.terminal = !!f?.terminal;
