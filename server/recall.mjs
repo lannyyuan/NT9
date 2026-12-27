@@ -69,6 +69,7 @@ export class Recall extends EventEmitter {
     if (epoch !== this.epoch) return null; // something newer started meanwhile
     this.mark(insts);
     if (f?.inst && same) this.visit(f, who); else this.here = null;
+    this.terminal = !!f?.terminal;
     this.unsure = !!(f?.terminal && !(f.inst && same));
     await this.locateWindows();
     this.save();
@@ -86,7 +87,7 @@ export class Recall extends EventEmitter {
   /** Something on the Mac may have changed. Waits until it settles, so windows merely passed through are not recorded. */
   poke() { clearTimeout(this.settling); this.settling = setTimeout(() => this.watch(), this.settleMs); this.settling.unref?.(); }
   async watch() {
-    if (this.busy || this.want || this.watching || this.stopped) return;
+    if (this.disabled?.() || this.busy || this.want || this.watching || this.stopped) return;
     this.watching = true;
     try {
       const r = await this.look();
@@ -94,7 +95,9 @@ export class Recall extends EventEmitter {
       if (r) this.changed();
     } catch (e) { this.emit('fault', e); } finally { this.watching = false; }
   }
-  stop() { this.stopped = true; clearTimeout(this.settling); clearTimeout(this.expiry); this.interrupt(); }
+  /** Starts watching. Events do most of the work; the slow check sees tmux pane changes while a terminal is in front. */
+  start(every = 10_000) { this.mac.watch?.(); this.watch(); this.tick = setInterval(() => { if (this.terminal) this.watch(); }, every); this.tick.unref(); }
+  stop() { this.stopped = true; clearTimeout(this.settling); clearTimeout(this.expiry); clearInterval(this.tick); this.interrupt(); }
 
   // ---- presses ----
 
@@ -193,7 +196,8 @@ export class Recall extends EventEmitter {
   // ---- what the phone sees ----
 
   view() {
-    const show = p => ({ id: p.id, name: p.project, desktop: p.desktop ?? null, pane: p.pane ?? null, session: p.session?.slice(-6) ?? null, tty: p.tty?.replace(/^tty/, '') ?? null, live: p.live, reason: p.live ? p.lost ?? null : null });
+    const slim = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null)); // Bluetooth is slow
+    const show = p => slim({ id: p.id, name: p.project, desktop: p.desktop ?? null, pane: p.pane ?? null, session: p.session?.slice(-6) ?? null, tty: p.tty?.replace(/^tty/, '') ?? null, live: p.live, reason: p.live ? p.lost ?? null : null });
     return {
       here: this.here, unsure: !!this.unsure, round: this.round?.cli ?? null,
       clis: CLI_NAMES.map(cli => {

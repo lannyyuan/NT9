@@ -1,9 +1,12 @@
 // The action whitelist and its host-side state. Nothing here accepts text or paths from the phone.
 import * as tm from './tmux.mjs';
-import { Cli } from './cli.mjs';
+import { Cli, expand } from './cli.mjs';
+import { CLI_NAMES, PLACE_ID, Recall } from './recall.mjs';
+import { MacPlaces } from './places.mjs';
+import path from 'node:path';
 
 const DEL = ['char', 'word', 'sentence', 'line', 'all'];
-export const ACTIONS = new Set(['agent.select', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.move', 'pad.tap', 'pad.copy', 'pad.paste', 'dictate']);
+export const ACTIONS = new Set(['agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.move', 'pad.tap', 'pad.copy', 'pad.paste', 'dictate']);
 const PHASES = ['press', 'release', 'release_held', 'cancel'];
 const isSlot = n => Number.isInteger(n) && n >= 1 && n <= 9;
 const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
@@ -13,6 +16,8 @@ export function wellFormed(m) {
   if (!ACTIONS.has(m.action)) return false;
   const extra = Object.keys(m).filter(k => !['v', 'type', 'id', 'action', 't'].includes(k)).sort().join();
   if (['agent.select', 'magic.trigger', 'ws.goto'].includes(m.action)) return extra === 'slot' && isSlot(m.slot);
+  if (m.action === 'recall.next' || m.action === 'recall.new') return extra === 'cli' && CLI_NAMES.includes(m.cli);
+  if (m.action === 'recall.go' || m.action === 'recall.resume') return extra === 'place' && typeof m.place === 'string' && PLACE_ID.test(m.place);
   if (m.action === 'pad.move') return extra === 'dx,dy' && isDelta(m.dx) && isDelta(m.dy);
   if (m.action === 'dictate') return extra === 'phase' && PHASES.includes(m.phase);
   return extra === '';
@@ -21,8 +26,9 @@ const no = (reason, detail) => ({ status: 'rejected', reason, detail });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export class Actions {
-  constructor(config, helper, tmuxApi = tm, cli = {}) {
+  constructor(config, helper, tmuxApi = tm, cli = {}, recall = {}) {
     this.config = config; this.helper = helper; this.tmux = tmuxApi; this.cli = new Cli({ helper, ...cli });
+    this.recall = new Recall({ mac: new MacPlaces({ helper, cli: this.cli, config: () => this.config }), disabled: () => this.config.agentView === 'slots', ...recall });
     this.talk = { on: false, momentary: false };
   }
 
@@ -31,10 +37,10 @@ export class Actions {
     const c = this.config, h = this.helper;
     const caps = (await h.call('caps')).detail;
     const apps = c.agents.filter(a => a.kind === 'app' || a.kind === 'window'), clis = c.agents.filter(a => a.kind === 'cli');
-    const cliState = clis.length ? await this.cli.state(clis) : [];
+    const cliState = c.agentView === 'slots' && clis.length ? await this.cli.state(clis) : [];
     const items = (await h.call('resolve', { items: [...apps.map(a => [a.bundleId]), ...c.apps.map(a => a.bundleIds)] })).detail?.items ?? [];
-    const down = !caps, agents = [];
-    for (const a of c.agents) {
+    const down = !caps, agents = [], slots = c.agentView === 'slots';
+    for (const a of slots ? c.agents : []) {
       let target = '', reason = down ? 'helper_down' : null;
       if (a.kind === 'cli') { const x = cliState[clis.indexOf(a)]; agents.push({ slot: a.slot, name: a.name, icon: a.icon ?? 'agent', kind: 'cli', ...x, target: x.folder, enabled: !(reason ??= x.reason), reason }); continue; }
       if (a.kind === 'tmux') { const r = await this.tmux.checkPane(a); target = r.pane?.name ?? a.target; reason ??= r.reason ?? null; }
@@ -52,15 +58,23 @@ export class Actions {
     ];
     const w = caps?.workspace;
     return {
+      ...(slots ? {} : { recall: this.recall.view(), fresh: CLI_NAMES.map(cli => this.fresh(cli)) }),
       agents, magic, workspace: w ? { count: w.count || null, current: w.current, direct: w.direct, step: w.step } : null,
       dictate: { mode: c.dictate.mode, on: c.dictate.mode === 'startstop' ? this.talk.on : null, reason: c.dictate.mode ? null : 'dictate_unset' },
       autoSubmit: c.autoSubmit, locked: caps?.locked ?? false,
     };
   }
 
+  /** Where a new session of this assistant would start. */
+  fresh(cli) {
+    const cwd = expand(this.config.agents.find(a => a.kind === 'cli' && a.cli === cli && a.do === 'launch')?.cwd ?? '~/work');
+    return { cli, folder: path.basename(cwd), reason: !this.cli.which(cli) ? 'cli_missing' : !this.cli.which('tmux') ? 'no_tmux' : null };
+  }
+
   /** Notices desktops and assistants that changed without any event. Returns true when the phone should be told. */
   async recheck() {
     this.helper.call('recheck');
+    if (this.config.agentView !== 'slots') { this.recall.poke(); return false; }
     if (!this.config.agents.some(a => a.kind === 'cli') || this.now() - (this.checked ?? 0) < 4000) return false;
     this.checked = this.now();
     const s = await this.cli.signature(), changed = this.panes !== undefined && s !== this.panes; this.panes = s; return changed;
@@ -69,6 +83,7 @@ export class Actions {
 
   run(m, stage) {
     const h = this.helper, c = this.config, [group, verb] = m.action.split('.');
+    if (group === 'recall') return verb === 'next' ? this.recall.next(m.cli, stage) : verb === 'new' ? this.recall.launch(m.cli, stage) : verb === 'go' ? this.recall.go(m.place, stage) : this.recall.resume(m.place, stage);
     if (m.action === 'agent.select') return this.agent(c.agents.find(a => a.slot === m.slot), stage);
     if (m.action === 'magic.trigger') return this.magic(m.slot, stage);
     if (m.action === 'lock') return h.call('lock', {}, stage);

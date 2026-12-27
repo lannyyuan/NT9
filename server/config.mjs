@@ -27,6 +27,7 @@ export function validate(c) {
   if (!c || typeof c !== 'object') return ['配置不是 JSON 对象'];
   need(c.version === 1, 'version 必须是 1');
   need(typeof c.autoSubmit === 'boolean', 'autoSubmit 必须是 true 或 false');
+  need(c.agentView === undefined || ['recall', 'slots'].includes(c.agentView), 'agentView 必须是 recall 或 slots');
   need(typeof c.hostName === 'string', 'hostName 必须是字符串');
   for (const k of ['lockMs', 'longMs', 'doubleMs', 'quickDeleteMs']) need(Number.isFinite(c.timing?.[k]) && c.timing[k] >= 100 && c.timing[k] <= 10000, `timing.${k} 必须在 100 到 10000 之间`);
   const slots = (list, lo, hi, name) => {

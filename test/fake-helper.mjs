@@ -4,13 +4,15 @@ import { EventEmitter } from 'node:events';
 export const APPS = [{ slot: 1, name: 'Claude', icon: 'claude', kind: 'app', bundleId: 'com.example.claude' }, { slot: 2, name: 'Codex', icon: 'code', kind: 'app', bundleId: 'com.example.codex' }];
 export class FakeHelper extends EventEmitter {
   constructor() { super(); this.log = []; this.front = 'com.example.chat'; this.current = 3; this.delay = 0; this.reply = {}; this.running = true; }
-  effects() { return this.log.filter(c => !['caps', 'resolve', 'front', 'guard', 'gate', 'recheck'].includes(c.cmd)); }
+  effects() { return this.log.filter(c => !['caps', 'resolve', 'front', 'guard', 'gate', 'recheck', 'procs', 'focused', 'windows', 'watch'].includes(c.cmd)); }
   async call(cmd, args = {}, stage) {
     this.log.push({ cmd, ...args });
     if (cmd === 'caps') return { status: 'ok', detail: { ax: true, post: true, locked: false, workspace: { count: 6, current: this.current, direct: this.direct ?? [1, 1, 1, 1, 1, 1, 0, 0, 0].map(Boolean), step: true } } };
     if (cmd === 'resolve') return { status: 'ok', detail: { items: args.items.map(([b]) => ({ bundleId: b, name: b.split('.').at(-1), running: this.running })) } };
+    if (cmd === 'procs') return { status: 'ok', detail: { procs: [] } };
+    if (cmd === 'windows') return { status: 'ok', detail: { windows: {} } };
     if (cmd === 'front') return { status: 'ok', detail: { bundleId: this.front } };
-    if (cmd === 'guard' || cmd === 'recheck') return { status: 'ok' };
+    if (cmd === 'guard' || cmd === 'recheck' || cmd === 'watch') return { status: 'ok' };
     if (this.delay) await new Promise(r => setTimeout(r, this.delay));
     if (this.reply[cmd]) return this.reply[cmd];
     stage?.({ status: 'dispatched' });

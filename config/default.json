@@ -3,6 +3,7 @@
   "hostName": "",
   "autoSubmit": true,
   "timing": { "lockMs": 1000, "longMs": 500, "doubleMs": 250, "quickDeleteMs": 2000 },
+  "agentView": "recall",
   "agents": [
     { "slot": 1, "name": "Claude Code", "icon": "claude", "kind": "cli", "cli": "claude", "do": "activate" },
     { "slot": 2, "name": "Codex CLI", "icon": "code", "kind": "cli", "cli": "codex", "do": "activate" },

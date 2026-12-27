@@ -59,7 +59,7 @@ async function start() {
   const helper = new Helper(bin, opt['dry-run'] ? ['--dry-run'] : []);
   const up = new Promise(r => { const t = setTimeout(r, 5000); helper.on('event', e => { if (e === 'up') { clearTimeout(t); r(); } }); });
   helper.start(); await up;
-  const devices = new Devices(dir), actions = new Actions(config, helper);
+  const devices = new Devices(dir), actions = new Actions(config, helper, undefined, { dir }, { file: path.join(dir, 'recall.json') });
   const gw = new Gateway({ config, devices, actions, metrics: new Metrics(dir), tls });
   try { await gw.listen(port, address); } catch (e) { helper.stop(); die(e.code === 'EADDRINUSE' ? `端口 ${port} 已被占用。换一个：--port 9910` : e.message); }
   if(opt.usb) {
@@ -68,7 +68,8 @@ async function start() {
   }
   if(opt.usb && opt.ble)enablePairHelp(gw,say);
   const ble=opt.ble?startBLE(gw,dir,say):null;
-  helper.on('event', () => gw.refresh());
+  helper.on('event', e => { if (e === 'up') actions.recall.mac.watch(); if (e !== 'focus') gw.refresh(); actions.recall.poke(); });
+  actions.recall.start();
 
   const url = opt.lan ? gw.origins[0] : `http://localhost:${gw.port}`;
   async function pairing() {
@@ -156,6 +157,8 @@ async function doctor() {
   if (w.count > on.length) say('  其余桌面需在 系统设置 > 键盘 > 键盘快捷键 > 调度中心 中启用“切换到桌面 N”');
   const st = await new Actions(config, helper).state();
   for (const a of st.agents) say(`Agent ${a.slot}：${a.name}${a.do ? { activate: ' 切换', launch: ' 新开', resume: ' 恢复' }[a.do] : '（桌面应用或窗口）'} → ${a.target || '无'}，${a.enabled ? '可用' : a.reason}`);
+  for (const f of st.fresh ?? []) say(`Agent：${CLIS[f.cli].title}，${f.reason ?? `可用，新开目录 ${f.folder}`}`);
+  if (st.recall) say(caps.ax ? 'Agent Recall：可记录与切换位置' : 'Agent Recall：没有辅助功能权限，无法确认焦点，不会记录');
   for (const m of st.magic) if (m.kind === 'app') say(`Magic ${m.slot}：${m.label.zh}，${m.enabled ? '可用' : m.reason}`);
   const targets = [...config.phraseApps.map(a => a.bundleId), ...config.agents.filter(a => a.phrase).map(a => a.target)];
   say(`短语授权目标：${targets.join('、') || '无，短语只显示预览'}`);

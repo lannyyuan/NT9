@@ -15,7 +15,7 @@ import { Phone, keypair } from '../client.mjs';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function rig(t, { limits, tls, edit } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nt9-')), config = JSON.parse(fs.readFileSync(DEFAULT_CONFIG, 'utf8'));
-  config.dictate = { mode: 'startstop', hotkey: 'f5', stopHotkey: 'f6' }; config.agents = structuredClone(APPS); edit?.(config);
+  config.dictate = { mode: 'startstop', hotkey: 'f5', stopHotkey: 'f6' }; config.agents = structuredClone(APPS); config.agentView = 'slots'; edit?.(config);
   const helper = new FakeHelper(), devices = new Devices(dir), actions = new Actions(config, helper);
   const gw = await new Gateway({ config, devices, actions, limits, tls }).listen(0);
   helper.on('event', () => gw.refresh()); t.after(() => gw.close());
@@ -147,4 +147,26 @@ test('BLE uses the USB identity, never sends HTML, drops old sessions on disconn
  rx({...req,id:ready.conn+'.2'});await sleep(30);
  assert.equal(helper.effects().filter(x=>x.cmd==='tap').length,1);
  bridge.stop();
+});
+
+import { FakeMac } from '../fake-mac.mjs';
+async function recallRig(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nt9-')), config = JSON.parse(fs.readFileSync(DEFAULT_CONFIG, 'utf8')), helper = new FakeHelper(), mac = new FakeMac(), devices = new Devices(dir), actions = new Actions(config, helper, undefined, {}, { mac, verifyMs: 1 });
+  for (const n of ['D', 'C', 'B', 'A']) { mac.front = mac.add('codex', n); await actions.recall.watch(); }
+  const gw = await new Gateway({ config, devices, actions }).listen(0); t.after(() => gw.close());
+  const p = new Phone(gw), ready = await p.auth(await p.pair(gw, devices.newCode())); return { p, ready, mac, helper, actions, gw };
+}
+test('recall presses are not queued behind each other; only the last one switches', async t => {
+  const { p, ready, mac } = await recallRig(t); assert.deepEqual(ready.state.agents, []); assert.equal(ready.state.recall.clis.length, 3); assert(!/session-|10[0-9]:/.test(JSON.stringify(ready.state.recall)));
+  mac.delay = 200; const ids = []; ids.push(p.req('recall.next', { cli: 'codex' })); await sleep(60); for (let i = 0; i < 2; i++) ids.push(p.req('recall.next', { cli: 'codex' }));
+  const r = await Promise.all(ids.map(i => p.final(i))); assert.deepEqual(r.map(x => x.reason ?? x.detail.project), ['B', 'superseded', 'D']); assert.deepEqual(mac.log, ['B', 'D']); await p.next(m => m.type === 'recall' && m.recall.round === 'codex');
+});
+test('another key drops a waiting recall and runs after the switch under way; a lost link drops it too', async t => {
+  const { p, mac, helper, actions } = await recallRig(t); mac.delay = 200; const a = p.req('recall.next', { cli: 'codex' }); await sleep(60); const b = p.req('recall.next', { cli: 'codex' }), c = p.req('ws.goto', { slot: 2 });
+  assert.equal((await p.final(b)).reason, 'superseded'); assert.equal((await p.final(a)).status, 'confirmed'); assert.equal((await p.final(c)).status, 'confirmed'); assert.deepEqual(mac.log, ['B']); assert.deepEqual(helper.effects().map(e => e.cmd), ['goto']); assert.equal(actions.recall.round, null);
+  p.req('recall.next', { cli: 'codex' }); await sleep(60); p.req('recall.next', { cli: 'codex' }); await sleep(20); p.ws.terminate(); await sleep(450); assert.equal(mac.log.length, 2, 'the waiting one is never sent later');
+});
+test('recall requests carry a fixed assistant name or an opaque place only', async t => {
+  for (const bad of [{ action: 'recall.next', cli: 'bash' }, { action: 'recall.next' }, { action: 'recall.new', cli: 'pi', cwd: '/' }, { action: 'recall.go', place: '../../x' }, { action: 'recall.resume', place: 'abcdefgh', session: 'x' }]) { const { p, mac } = await recallRig(t), { action, ...x } = bad; p.req(action, x); assert.equal((await p.type('bye')).reason, 'protocol'); assert.deepEqual([mac.log, mac.opened], [[], []]); }
+  const { p, mac } = await recallRig(t); assert.equal((await p.do('recall.go', { place: 'abcdefgh' })).reason, 'place_gone'); assert.deepEqual(mac.opened, []);
 });

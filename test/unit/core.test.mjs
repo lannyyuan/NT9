@@ -13,7 +13,7 @@ import { FakeHelper, APPS } from '../fake-helper.mjs';
 
 const base = () => JSON.parse(fs.readFileSync(DEFAULT_CONFIG, 'utf8'));
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nt9-'));
-const setup = (edit = () => {}) => { const c = base(); c.agents = structuredClone(APPS); edit(c); const h = new FakeHelper(); return { a: new Actions(c, h), h, c }; };
+const setup = (edit = () => {}) => { const c = base(); c.agents = structuredClone(APPS); c.agentView = 'slots'; edit(c); const h = new FakeHelper(); return { a: new Actions(c, h), h, c }; };
 
 test('default config is valid; mistakes are named', () => {
   assert.deepEqual(validate(base()), []);

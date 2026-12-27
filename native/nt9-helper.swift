@@ -402,6 +402,134 @@ for n in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminate
     NSWorkspace.shared.notificationCenter.addObserver(forName: n, object: nil, queue: .main) { _ in emit(["event": "apps"]) }
 }
 
+// MARK: processes, for Agent Recall. Arguments are compared here; only the matching option names leave this process.
+
+func procEntry(_ pid: pid_t) -> kinfo_proc? {
+    var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid], k = kinfo_proc(), n = MemoryLayout<kinfo_proc>.stride
+    return sysctl(&mib, 4, &k, &n, nil, 0) == 0 && n > 0 && k.kp_proc.p_pid == pid ? k : nil
+}
+func myProcesses() -> [kinfo_proc]? {
+    var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_UID, Int32(getuid())], n = 0
+    guard sysctl(&mib, 4, nil, &n, nil, 0) == 0 else { return nil }
+    n += 64 * MemoryLayout<kinfo_proc>.stride
+    var all = [kinfo_proc](repeating: kinfo_proc(), count: n / MemoryLayout<kinfo_proc>.stride)
+    guard sysctl(&mib, 4, &all, &n, nil, 0) == 0 else { return nil }
+    return Array(all.prefix(n / MemoryLayout<kinfo_proc>.stride))
+}
+func procName(_ k: kinfo_proc) -> String {
+    var buf = [CChar](repeating: 0, count: 4096)
+    if proc_pidpath(k.kp_proc.p_pid, &buf, 4096) > 0 { return (String(cString: buf) as NSString).lastPathComponent }
+    var c = k.kp_proc.p_comm; return withUnsafeBytes(of: &c) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+}
+func shortName(_ k: kinfo_proc) -> String { var c = k.kp_proc.p_comm; return withUnsafeBytes(of: &c) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) } }
+func procArgs(_ pid: pid_t) -> [String] {
+    var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid], n = 0
+    guard sysctl(&mib, 3, nil, &n, nil, 0) == 0, n > 4 else { return [] }
+    var b = [UInt8](repeating: 0, count: n)
+    guard sysctl(&mib, 3, &b, &n, nil, 0) == 0, n > 4 else { return [] }
+    let argc = Int(b.withUnsafeBytes { $0.loadUnaligned(as: Int32.self) }); var i = 4, out: [String] = []
+    while i < n, b[i] != 0 { i += 1 }; while i < n, b[i] == 0 { i += 1 }
+    while i < n, out.count < argc { let s = i; while i < n, b[i] != 0 { i += 1 }; out.append(String(decoding: b[s..<i], as: UTF8.self)); i += 1 } // stops before the environment
+    return out
+}
+func procFolder(_ pid: pid_t) -> String {
+    var v = proc_vnodepathinfo(); let n = Int32(MemoryLayout<proc_vnodepathinfo>.size)
+    guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &v, n) == n else { return "" }
+    return withUnsafeBytes(of: &v.pvi_cdir.vip_path) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+}
+/// Parents up to the program that owns the terminal, nearest first.
+func parents(_ k: kinfo_proc) -> [Obj] {
+    var out: [Obj] = [], p = k.kp_eproc.e_ppid
+    while p > 1, out.count < 16, let e = procEntry(p) { out.append(["pid": p, "name": procName(e)]); p = e.kp_eproc.e_ppid }
+    return out
+}
+func procObj(_ k: kinfo_proc, _ cli: String?) -> Obj {
+    let t = k.kp_proc.p_un.__p_starttime, tty = devname(k.kp_eproc.e_tdev, S_IFCHR).map { String(cString: $0) } ?? ""
+    return ["cli": cli ?? "", "pid": k.kp_proc.p_pid, "start": "\(t.tv_sec).\(t.tv_usec)", "tty": tty, "fg": k.kp_eproc.e_pgid == k.kp_eproc.e_tpgid, "folder": procFolder(k.kp_proc.p_pid), "parents": parents(k)]
+}
+/// Assistants on a terminal. `batch` lists the options that make one a one-shot or background run.
+func assistants(_ batch: [String: [String]]) -> [Obj]? {
+    guard let all = myProcesses() else { return nil }
+    return all.filter { $0.kp_eproc.e_tdev != -1 && $0.kp_proc.p_stat != SZOMB }.compactMap { k in
+        let short = shortName(k); var cli: String?
+        if short == "claude" || short == "codex" || short == "pi" { cli = short }
+        guard cli != nil || short == "node" || short == "bun" else { return nil }
+        let args = procArgs(k.kp_proc.p_pid)
+        if cli == nil, args.first == "pi" || (args.count > 1 && ((args[1] as NSString).lastPathComponent == "pi" || args[1].contains("/pi-coding-agent/"))) { cli = "pi" }
+        guard let cli, !args.dropFirst().contains(where: { (batch[cli] ?? []).contains($0) }) else { return nil }
+        return procObj(k, cli)
+    }
+}
+
+// MARK: windows by number
+
+typealias AXWindowFn = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
+typealias WindowSpacesFn = @convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?
+let axWindowFn = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "_AXUIElementGetWindow").map { unsafeBitCast($0, to: AXWindowFn.self) }
+let windowSpacesFn = dlsym(sky, "CGSCopySpacesForWindows").map { unsafeBitCast($0, to: WindowSpacesFn.self) }
+func windowNumber(_ e: AXUIElement) -> CGWindowID? { var n: CGWindowID = 0; return axWindowFn?(e, &n) == .success && n != 0 ? n : nil }
+func focusedWindow(_ pid: pid_t) -> AXUIElement? {
+    let app = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(app, 0.4)
+    guard let w = attr(app, kAXFocusedWindowAttribute), CFGetTypeID(w) == AXUIElementGetTypeID() else { return nil }
+    return (w as! AXUIElement)
+}
+func spaceOf(_ w: CGWindowID) -> Int? {
+    guard let connFn, let windowSpacesFn, let a = windowSpacesFn(connFn(), 7, [NSNumber(value: w)] as CFArray)?.takeRetainedValue() as? [Int], a.count == 1 else { return nil }
+    return a[0]
+}
+func windowOwners() -> [CGWindowID: pid_t] {
+    var m: [CGWindowID: pid_t] = [:]
+    for w in CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [Obj] ?? [] where (w[kCGWindowLayer as String] as? Int) == 0 { if let n = w[kCGWindowNumber as String] as? CGWindowID, let p = w[kCGWindowOwnerPID as String] as? pid_t { m[n] = p } }
+    return m
+}
+/// Which candidates a window title and folder point to. The title itself never leaves this process.
+func matches(_ title: String, _ folder: String?, _ cands: [Obj]) -> Obj {
+    let words = Set(title.components(separatedBy: CharacterSet.alphanumerics.inverted))
+    func hits(_ f: (Obj) -> Bool) -> [String] { cands.filter(f).compactMap { $0["k"] as? String } }
+    return ["title": hits { ($0["titles"] as? [String] ?? []).contains { !$0.isEmpty && title.contains($0) } },
+            "tty": hits { ($0["ttys"] as? [String] ?? []).contains { words.contains($0) } },
+            "folder": hits { c in guard let folder, let own = c["folder"] as? String, !own.isEmpty, let name = c["name"] as? String else { return false }; return own == folder && words.contains(name) }]
+}
+func desktopNumber(_ space: Int?) -> Any { space.flatMap { s in readSpaces()?.ids.firstIndex(of: s) }.map { $0 + 1 } as Any? ?? NSNull() }
+/// Brings one window forward by its number and proves that it has the focus. Follows it to its desktop by the user's own shortcut.
+func raiseWindow(_ id: Int, _ bundle: String, _ win: CGWindowID) {
+    if let r = refuse(ax: true, secureOk: true) { return done(id, "rejected", r) }
+    guard let run = running(bundle), windowOwners()[win] == run.processIdentifier else { return done(id, "rejected", "window_missing") }
+    if dryRun { return done(id, "rejected", "dry_run") }
+    let pid = run.processIdentifier, app = AXUIElementCreateApplication(pid); AXUIElementSetMessagingTimeout(app, 0.6)
+    let element = { () -> AXUIElement? in (attr(app, kAXWindowsAttribute) as? [AXUIElement] ?? []).first { windowNumber($0) == win } }
+    let isShown = { frontPid == pid && focusedWindow(pid).flatMap(windowNumber) == win }
+    func bring(_ w: AXUIElement) {
+        AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+        AXUIElementPerformAction(w, kAXRaiseAction as CFString); AXUIElementSetAttributeValue(w, kAXMainAttribute as CFString, kCFBooleanTrue)
+        AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        dispatched(id); wait(1800, every: 30, isShown) { done(id, $0 ? "confirmed" : "timeout", $0 ? nil : "no_confirm") }
+    }
+    if isShown() { return done(id, "confirmed") }
+    if let w = element() { return bring(w) }
+    noteSpace()
+    guard let space = spaceOf(win), let s = readSpaces(), space != s.current else { return done(id, "rejected", "window_hidden") } // a background tab, for example
+    guard let i = s.ids.firstIndex(of: space), i < 9, let (c, f) = symbolicHotkey(118 + i) else { return done(id, "rejected", "no_hotkey") }
+    tapKey(c, f); dispatched(id)
+    var w: AXUIElement?
+    wait(2500, every: 40, { guard readSpaces()?.current == space else { return false }; w = element(); return w != nil }) { _ in
+        noteSpace()
+        guard let w else { return done(id, "timeout", "window_hidden") }
+        bring(w)
+    }
+}
+// Window changes inside the terminal apps. App switches are announced by the system anyway.
+var watched: Set<String> = [], windowObserver: (pid: pid_t, ref: AXObserver)?
+func watchFront() {
+    guard let b = frontBundle, watched.contains(b), let pid = frontPid, AXIsProcessTrusted(), windowObserver?.pid != pid else { return }
+    if let o = windowObserver { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(o.ref), .defaultMode); windowObserver = nil }
+    var o: AXObserver?
+    guard AXObserverCreate(pid, { _, _, _, _ in emit(["event": "focus"]) }, &o) == .success, let o else { return }
+    AXObserverAddNotification(o, AXUIElementCreateApplication(pid), kAXFocusedWindowChangedNotification as CFString, nil)
+    CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(o), .defaultMode); windowObserver = (pid, o)
+}
+NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { _ in if !watched.isEmpty { watchFront(); emit(["event": "focus"]) } }
+
 // MARK: pointer
 
 var lastTap = (at: Date.distantPast, count: 0, p: CGPoint.zero)
@@ -469,8 +597,25 @@ func handle(_ m: Obj) {
             DispatchQueue.main.async { done(id, err == nil ? "ok" : "rejected", err == nil ? nil : "terminal_failed") }
         }
     case "window": showWindow(id, m["bundleId"] as? String ?? "", m["window"] as? String ?? "")
-    case "front": done(id, "ok", nil, ["bundleId": frontBundle ?? ""])
+    case "front": done(id, "ok", nil, ["bundleId": frontBundle ?? "", "pid": frontPid ?? 0])
     case "app": openApp(id, m["bundleIds"] as? [String] ?? [], launch: m["launch"] as? Bool ?? false, window: m["window"] as? String)
+    case "procs":
+        if let pids = m["pids"] as? [Int] { return done(id, "ok", nil, ["procs": pids.compactMap { procEntry(pid_t($0)).map { procObj($0, nil) } }]) }
+        guard let list = assistants(m["batch"] as? [String: [String]] ?? [:]) else { return done(id, "rejected", "internal") }
+        done(id, "ok", nil, ["procs": list])
+    case "focused":
+        guard !locked, AXIsProcessTrusted(), let pid = frontPid else { return done(id, "rejected", locked ? "screen_locked" : "no_accessibility") }
+        let w = focusedWindow(pid), n = w.flatMap(windowNumber), space = n.flatMap(spaceOf) ?? readSpaces()?.current
+        let folder = w.flatMap { attr($0, kAXDocumentAttribute) as? String }.flatMap { URL(string: $0) }.flatMap { $0.isFileURL ? $0.resolvingSymlinksInPath().path : nil }
+        done(id, "ok", nil, ["bundleId": frontBundle ?? "", "pid": pid, "window": n.map { Int($0) } as Any? ?? NSNull(), "space": space as Any? ?? NSNull(), "desktop": desktopNumber(space),
+                             "hits": matches(w.flatMap { attr($0, kAXTitleAttribute) as? String } ?? "", folder, m["cands"] as? [Obj] ?? [])])
+    case "match": done(id, "ok", nil, ["hits": matches(m["title"] as? String ?? "", m["folder"] as? String, m["cands"] as? [Obj] ?? [])])
+    case "windows":
+        let owners = windowOwners(); var out: Obj = [:]
+        for n in m["ids"] as? [Int] ?? [] where owners[CGWindowID(n)] != nil { let s = spaceOf(CGWindowID(n)); out["\(n)"] = ["space": s as Any? ?? NSNull(), "desktop": desktopNumber(s)] as Obj }
+        done(id, "ok", nil, ["windows": out])
+    case "raise": raiseWindow(id, m["bundleId"] as? String ?? "", CGWindowID(m["window"] as? Int ?? 0))
+    case "watch": watched = Set(m["bundleIds"] as? [String] ?? []); watchFront(); done(id, "ok")
     case "goto":
         guard let n = m["n"] as? Int, (1...9).contains(n) else { return done(id, "rejected", "internal") }
         gotoDesktop(id, n)

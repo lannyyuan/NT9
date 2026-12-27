@@ -25,7 +25,7 @@ export const expand = p => p === '~' || p.startsWith('~/') ? path.join(os.homedi
 /** An assistant must not believe it runs inside whatever started NT9. */
 export function cleanEnv(env) {
   const nested = 'CLAUDECODE' in env;
-  return Object.fromEntries(Object.entries(env).filter(([k]) => !/^(TMUX|AI_AGENT$|NT9_)/.test(k) && !(nested && /^CLAUDE(CODE$|_(?!CONFIG_DIR$))/.test(k)) && !/^CODEX_(?!HOME$)/.test(k)));
+  return Object.fromEntries(Object.entries(env).filter(([k]) => !/^(TMUX(_PANE)?$|AI_AGENT$|NT9_)/.test(k) && !(nested && /^CLAUDE(CODE$|_(?!CONFIG_DIR$))/.test(k)) && !/^CODEX_(?!HOME$)/.test(k)));
 }
 function walk(dir, depth, want) {
   let list; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch { return null; }

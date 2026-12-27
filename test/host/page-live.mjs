@@ -14,7 +14,7 @@ for (const c of [...order, 'codex-home', 'pi-home']) fs.mkdirSync(path.join(base
 execFileSync('git', ['init', '-q', path.join(base, 'codex')]);
 fs.writeFileSync(path.join(base, 'codex-home', 'config.toml'), `model = "nt9-test"\nmodel_provider = "nt9test"\ncheck_for_update_on_startup = false\n[model_providers.nt9test]\nname = "NT9 test (closed)"\nbase_url = "http://127.0.0.1:9/v1"\nwire_api = "responses"\n[projects."${path.join(base, 'codex')}"]\ntrust_level = "trusted"\n`);
 const socket = `nt9r3p-${process.pid}`, env = { ...cleanEnv(process.env), CODEX_HOME: path.join(base, 'codex-home'), PI_CODING_AGENT_DIR: path.join(base, 'pi-home'), PI_OFFLINE: '1' };
-const config = loadConfig(home); for (const a of config.agents) a.cwd = path.join(base, a.cli);
+const config = loadConfig(home); config.agentView = 'slots'; for (const a of config.agents) a.cwd = path.join(base, a.cli);
 const s = await service(home, config, { socket, env, dir: home }), browser = await chromium.launch(), opened = new Map(); let ok = 0, bad = 0;
 const check = (n, p, x = '') => { p ? ok++ : bad++; console.log(`${p ? 'ok  ' : 'FAIL'} ${n}${x && `: ${x}`}`); };
 try {

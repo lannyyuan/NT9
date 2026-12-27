@@ -31,6 +31,7 @@ export class Gateway extends EventEmitter {
   constructor(o) {
     super();
     Object.assign(this, { now: Date.now, ...o, limits: { ...LIMITS, ...o.limits } });
+    this.actions.recall?.on('change', recall => { if (this.active?.id) this.send(this.active, { type: 'recall', recall }); }).on('fault', e => this.emit('fault', e));
     this.active = null; this.waiting = null; this.html = fs.readFileSync(path.join(ROOT, 'client', 'index.html'), 'utf8');
   }
   listen(port, address = '127.0.0.1') {
@@ -85,7 +86,7 @@ export class Gateway extends EventEmitter {
   }
 
   open(ws, origin) {
-    const c = { ws, origin, nonce: crypto.randomBytes(24).toString('base64url'), device: null, id: null, last: 0, seen: new Map(), chain: Promise.resolve(), depth: 0 };
+    const c = { ws, origin, nonce: crypto.randomBytes(24).toString('base64url'), device: null, id: null, last: 0, seen: new Map(), chain: Promise.resolve(), solid: Promise.resolve(), depth: 0 };
     ws.on('error', () => {});
     ws.on('message', (data, binary) => {
       let m; try { m = binary ? null : JSON.parse(data); } catch { m = null; }
@@ -104,7 +105,7 @@ export class Gateway extends EventEmitter {
     if (c.gone) return;
     c.gone = true; clearTimeout(c.timer); clearTimeout(c.talkTimer);
     if (this.waiting?.c === c) { this.waiting = null; this.emit('pair_gone'); }
-    if (this.active === c) { this.active = null; this.actions.linkLost(); this.emit('offline', c.device); }
+    if (this.active === c) { this.active = null; this.actions.recall?.interrupt(); this.actions.linkLost(); this.emit('offline', c.device); }
   }
 
   message(c, m) {
@@ -200,7 +201,9 @@ export class Gateway extends EventEmitter {
     if (m.action === 'dictate') { if (m.phase === 'press') this.talkLease(c); else { clearTimeout(c.talkTimer); c.talkTimer = null; } }
     if (!move) ack('accepted');
     // One at a time, in order. Whatever waited too long, or outlived its link, is dropped.
-    c.chain = c.chain.then(async () => {
+    const recall = m.action.startsWith('recall.'), keys = c.keys = (c.keys ?? 0) + (recall ? 0 : 1);
+    const act = async () => {
+      if (recall && c.keys !== keys) return refuse('superseded'); // another key arrived right behind it
       if (!ending && c.gone) return;
       if (!ending && late + this.now() - t0 > this.limits.staleMs) return refuse('expired');
       try {
@@ -209,7 +212,11 @@ export class Gateway extends EventEmitter {
         if (m.action === 'agent.select' && r.status !== 'rejected') this.refresh();
         if (c.gone && m.action === 'dictate') await this.actions.linkLost();
       } catch (e) { this.emit('fault', e); refuse('internal'); }
-    });
+    };
+    // Recall presses go straight in: it runs one switch at a time itself and keeps only the last intent.
+    // They still wait for earlier keys, and later keys end the walk and wait for the switch under way.
+    if (recall) c.chain = Promise.all([c.chain, c.solid.then(act)]);
+    else { this.actions.recall?.interrupt(); c.solid = c.chain = c.chain.then(act); }
   }
 
   /** Coalesced push of the real host state. */
@@ -227,6 +234,7 @@ export class Gateway extends EventEmitter {
     return gone;
   }
   async close() {
+    this.actions.recall?.stop();
     this.usb?.close(); this.usb?.closeAllConnections();
     for (const ws of this.wss.clients) if (ws !== this.active?.ws) ws.terminate();
     if (this.active) this.bye(this.active, 'shutdown');
