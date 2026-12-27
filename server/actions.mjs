@@ -8,7 +8,7 @@ import path from 'node:path';
 const DESKTOP = new Map([['claude', 'com.anthropic.claudefordesktop'], ['codex', 'com.openai.codex'], ['dsh-tui','com.deepseek.dsh'], ['pi',null]]);
 const DEL = ['char', 'word', 'sentence', 'line', 'all'];
 export const ACTIONS = new Set(['desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.cursorHide', 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
-const PHASES = ['press', 'release', 'release_held', 'cancel'];
+const PHASES = ['toggle', 'press', 'release', 'release_held', 'cancel'];
 const isSlot = n => Number.isInteger(n) && n >= 1 && n <= 9;
 const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
 
@@ -227,9 +227,15 @@ export class Actions {
    * startstop: separate shortcuts. hold: the shortcut is held only while the key is down.
    */
   async dictate(phase, stage) {
-    const { mode, hotkey, stopHotkey } = this.config.dictate, h = this.helper, k = this.talk;
+    const d = this.config.dictate, h = this.helper, k = this.talk;
+    const dual = d.mode === 'dual', mode = dual ? 'hold' : d.mode;
+    const hotkey = dual ? d.holdHotkey : d.hotkey, stopHotkey = d.stopHotkey;
     if (!mode) return no('dictate_unset', { phase });
     const out = (r, sent, note) => ({ ...r, detail: { phase, ...(r.status === 'dispatched' || r.status === 'confirmed' ? { sent, note } : {}) } });
+    if (phase === 'toggle') {
+      if (!dual || k.on) return no('unavailable', { phase });
+      return out(await h.call('hotkey', {key:d.hotkey}, stage), 'toggle');
+    }
     const idle = { status: 'dispatched', detail: { phase } };
     const stop = async note => { k.on = k.momentary = false; return out(await h.call('hotkey', mode === 'hold' ? { key: hotkey, phase: 'up' } : { key: stopHotkey }, stage), 'stop', note); };
     if (phase === 'press') {

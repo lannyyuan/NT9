@@ -588,6 +588,11 @@ function onAck(m){
  if(!['del.char','pad.dragStart','pad.dragEnd'].includes(p.action))toast(m.status==='confirmed'?t('Mac 已确认','Confirmed by the Mac'):t('已发出','Sent'));
 }
 function onDictate(m){
+ if(S?.dictate?.mode==='dual'&&m.detail?.sent){
+  const s=m.detail.sent;
+  toast(s==='toggle'?t('已发出豆包切换 · 再按结束','Toggle sent · tap again to stop'):s==='start'?t('已按下右 ⌘ · 松手结束','Right ⌘ down · release to stop'):t('已松开右 ⌘','Right ⌘ released'));
+  return
+ }
  if(m.status==='rejected'||m.status==='timeout'){toast(why(m.reason),true);if(m.status==='rejected'&&m.detail?.phase==='press')setMode(base);return}
  const d=m.detail||{};if(d.note)toast(why(d.note),true);
  if(d.sent==='start'){dictNote=t('已发出开始，再按停止','Start sent. Press again to stop');clearTimeout(dictTimer)}
@@ -647,6 +652,13 @@ function keyDown(i,el,e){
  if(i===3){press.x=e.clientX;press.y=e.clientY;armLong(T.longMs,enterPad)}
  if(i===4){
   if(!S?.dictate?.mode){toast(why(S?.dictate?.reason||'dictate_unset'),true);return}
+  if(S.dictate.mode==='dual'){
+   press.dual=true;
+   armLong(T.longMs,()=>{
+    if(send('dictate',{phase:'press'})){press.talk=true;keepAlive(true);buzz()}
+   });
+   return
+  }
   if(send('dictate',{phase:'press'}))press.talk=true;
   keepAlive(true);
  }
@@ -659,6 +671,12 @@ function release(e){
   if(at>=0&&!p.el.dataset.place){const now=panel.querySelectorAll('.agents>*')[at];if(!now||['act','cli','place','window'].some(k=>now.dataset[k]!==p.el.dataset[k]))return}
  }
  if(p.kind==='cell'){if(!inside){if(mode==='del'||padQuick)armQuick();return}if(p.el.dataset.act==='recall.next'&&(p.fired||held>=T.longMs))showAll(p.el.dataset.cli);else tapCell(p.el);return}
+ if(p.i===4&&p.dual){
+  keepAlive(false);
+  if(p.talk)send('dictate',{phase:'release_held'});
+  else if(!p.fired&&inside&&held<T.longMs)send('dictate',{phase:'toggle'});
+  return
+ }
  if(p.i===4){keepAlive(false);if(p.talk)send('dictate',{phase:held>T.longMs?'release_held':'release'});return}
  if(p.fired||p.axis)return;
  if(p.i===1&&held>=T.lockMs){lockNow();return}
@@ -795,6 +813,7 @@ document.addEventListener('click',e=>{ // keyboard and switch access: no pointer
  if(e.detail!==0||e.pointerType||!live||!$('#sheet').hidden)return;
  const k=e.target.closest('.key'),c=e.target.closest('.cell,.act');
  if(k&&+k.dataset.key<4)tapKey(+k.dataset.key,e.timeStamp,e.timeStamp);
+ else if(k&&S?.dictate?.mode==='dual')send('dictate',{phase:'toggle'});
  else if(k&&S?.dictate?.mode){send('dictate',{phase:'press'});send('dictate',{phase:'release'})}
  else if(c)tapCell(c)});
 addEventListener('blur',cancelAll);

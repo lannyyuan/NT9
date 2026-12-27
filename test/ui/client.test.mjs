@@ -317,6 +317,20 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.tick(9900);assert.equal(await r.mode(),'快速删除');await r.tick(200);assert.equal(await r.mode(),'Agent');
     assert.deepEqual(r.errors,[]);
   });
+  await t.test('Doubao: short tap toggles once, hold and blur release right Command, no panel switch',async st=>{
+    const r=await rig(st,{edit:c=>{c.dictate={mode:'dual',hotkey:'rightalt+space',holdHotkey:'rightcmd'}}});
+    const k=r.key(4),log=()=>r.helper.effects().map(e=>[e.key,e.phase??'tap']);
+    await r.hold(k,120,'cancel');assert.deepEqual(log(),[]);
+    await r.hold(k,120);await r.hold(k,499);await sleep(80);
+    assert.deepEqual(log(),[['rightalt+space','tap'],['rightalt+space','tap']]);
+    await r.hold(r.key(3),510);await r.hold(k,800);await sleep(90);
+    assert.deepEqual(log().slice(2),[['rightcmd','down'],['rightcmd','up']]);
+    assert.equal(await r.mode(),'触控板');
+    await r.ev(k,'down',r.at());await r.tick(510);await sleep(70);
+    await r.page.evaluate(()=>dispatchEvent(new Event('blur')));await sleep(110);
+    assert.deepEqual(log().slice(4),[['rightcmd','down'],['rightcmd','up']]);
+    assert.deepEqual(r.errors,[]);
+  });
   await t.test('Dictate: starts on press; 500 ms latches, 501 ms stops; cancel and blur end a hold', async st => {
     const r = await rig(st);
     await r.ev(r.key(4), 'down', r.at()); await sleep(60); assert.deepEqual(r.sent(), ['hotkey.f5']); await r.ev(r.key(4), 'up', r.at() + 500); r.skip(1500); await sleep(60); assert.equal(r.sent().length, 1);

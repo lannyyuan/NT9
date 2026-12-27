@@ -129,6 +129,7 @@ tmux list-panes -a -F '#{session_name}:#{window_index}.#{pane_index} #{pane_curr
 
 | mode | 热键类型 | 行为 |
 |---|---|---|
+| `dual` | 豆包输入法，`hotkey` 为 `rightalt+space`，`holdHotkey` 为 `rightcmd` | 短按松手切换，按满 500ms 触发按住说话，松开、取消或断线时释放右 Command。是否录音以豆包为准 |
 | `toggle` | 同一个热键开关 | 每按一次发一次。按住说话不可用 |
 | `startstop` | 开始、停止两个不同热键 | 短按保持，按住说话均可用 |
 | `hold` | 按住才听写 | 仅按住说话，松手即停 |

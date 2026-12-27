@@ -162,3 +162,13 @@ test('desktop card targets only a current window in the named app',async()=>{
  assert.equal((await a.run({...m,window:77})).reason,'window_missing');
  assert.equal((await a.run(m)).status,'confirmed');assert.equal(active,42);assert.deepEqual(calls,['raise']);
 });
+
+test('Doubao dual: only the configured pair is accepted and disconnect releases once',async()=>{
+  const d={mode:'dual',hotkey:'rightalt+space',holdHotkey:'rightcmd'};
+  assert.deepEqual(validate({...base(),dictate:d}),[]);
+  assert(validate({...base(),dictate:{...d,holdHotkey:'rightctrl'}}).length);
+  const {a,h}=setup(c=>{c.dictate=d});
+  await a.dictate('press');assert.equal((await a.dictate('toggle')).status,'rejected');
+  await a.linkLost();await a.dictate('cancel');
+  assert.deepEqual(h.effects().map(e=>[e.key,e.phase]),[['rightcmd','down'],['rightcmd','up']]);
+});

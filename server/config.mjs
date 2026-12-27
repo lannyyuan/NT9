@@ -18,7 +18,7 @@ const str = (v, max = 80) => typeof v === 'string' && v.length > 0 && v.length <
 const strs = v => Array.isArray(v) && v.every(x => str(x, 200));
 const SESSION = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const TERMINALS = ['com.apple.Terminal', 'com.googlecode.iterm2'];
-const DICTATE = [null, 'toggle', 'startstop', 'hold'];
+const DICTATE = [null, 'toggle', 'startstop', 'hold', 'dual'];
 
 /** Returns a list of problems in plain words; empty means valid. */
 export function validate(c) {
@@ -63,8 +63,9 @@ export function validate(c) {
   need(strs(c.terminals), 'terminals 必须是字符串数组');
   if (strs(c.terminals) && Array.isArray(c.phraseApps)) for (const x of c.phraseApps) need(!c.terminals.includes(x?.bundleId), `phraseApps 不能包含终端 ${x?.bundleId}`);
   const d = c.dictate;
-  need(d && DICTATE.includes(d.mode), 'dictate.mode 必须是 null、toggle、startstop 或 hold');
+  need(d && DICTATE.includes(d.mode), 'dictate.mode 必须是 null、toggle、startstop、hold 或 dual');
   if (d?.mode) need(str(d.hotkey), 'dictate.hotkey 未填写');
+  if (d?.mode === 'dual') need(d.hotkey === 'rightalt+space' && d.holdHotkey === 'rightcmd', 'dual 需要 rightalt+space 和 rightcmd');
   if (d?.mode === 'startstop') need(str(d.stopHotkey) && d.stopHotkey !== d.hotkey, 'dictate.stopHotkey 必须填写且不同于 hotkey');
   return bad;
 }

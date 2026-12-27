@@ -163,7 +163,7 @@ async function doctor() {
   const targets = [...config.phraseApps.map(a => a.bundleId), ...config.agents.filter(a => a.phrase).map(a => a.target)];
   say(`短语授权目标：${targets.join('、') || '无，短语只显示预览'}`);
   const d = config.dictate; let hot = '未配置';
-  if (d.mode) { hot = d.mode; for (const k of [d.hotkey, d.stopHotkey].filter(Boolean)) hot += ` ${k}${(await helper.call('hotkeyValid', { key: k })).detail?.valid ? '' : '（写法无效）'}`; }
+  if (d.mode) { hot = d.mode; for (const k of [d.hotkey, d.stopHotkey, d.holdHotkey].filter(Boolean)) hot += ` ${k}${(await helper.call('hotkeyValid', { key: k })).detail?.valid ? '' : '（写法无效）'}`; }
   say(`Dictate：${hot}`);
   helper.stop();
 }

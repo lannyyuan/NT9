@@ -55,7 +55,12 @@ func post(_ e: CGEvent?, toPid pid: pid_t? = nil) {
 let modifierKeys: [CGKeyCode: CGEventFlags] = [63: .maskSecondaryFn, 55: .maskCommand, 54: .maskCommand, 58: .maskAlternate, 61: .maskAlternate, 59: .maskControl, 62: .maskControl, 56: .maskShift, 60: .maskShift]
 func key(_ code: CGKeyCode, _ flags: CGEventFlags = [], down: Bool, toPid pid: pid_t? = nil) {
     let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
-    if let own = modifierKeys[code] { e?.type = .flagsChanged; e?.flags = down ? flags.union(own) : flags } else { e?.flags = flags }
+    if let own = modifierKeys[code] {
+        // IOLLEvent.h: NX_DEVICERALTKEYMASK and NX_DEVICERCMDKEYMASK.
+        let side = CGEventFlags(rawValue: code == 61 ? 0x40 : code == 54 ? 0x10 : 0)
+        e?.type = .flagsChanged
+        e?.flags = down ? flags.union(own).union(side) : flags
+    } else { e?.flags = flags }
     post(e, toPid: pid)
 }
 func tapKey(_ code: CGKeyCode, _ flags: CGEventFlags = [], toPid pid: pid_t? = nil) {
@@ -900,6 +905,15 @@ func handle(_ m: Obj) {
         tapKey(8, .maskCommand); dispatched(id)
         wait(500, { NSPasteboard.general.changeCount != n }) { done(id, $0 ? "confirmed" : "timeout", $0 ? nil : "nothing_copied") }
     case "hotkey":
+        if m["key"] as? String == "rightalt+space" {
+            guard m["phase"] == nil, held == nil else { return done(id, "rejected", "bad_hotkey") }
+            simple {
+                key(61, down: true)
+                tapKey(49, .maskAlternate.union(CGEventFlags(rawValue: 0x40)))
+                key(61, down: false)
+            }
+            return
+        }
         guard let (c, f) = parseHotkey(m["key"] as? String ?? "") else { return done(id, "rejected", "bad_hotkey") }
         switch m["phase"] as? String {
         case "up": releaseHeld(); dispatched(id); done(id, "dispatched")
@@ -915,7 +929,9 @@ func handle(_ m: Obj) {
     case "range":
         let r = deletionRange(m["text"] as? String ?? "", m["caret"] as? Int ?? 0, m["unit"] as? String ?? "")
         done(id, "ok", nil, ["start": r.location, "length": r.length])
-    case "hotkeyValid": done(id, "ok", nil, ["valid": parseHotkey(m["key"] as? String ?? "") != nil])
+    case "hotkeyValid":
+        let s = m["key"] as? String ?? ""
+        done(id, "ok", nil, ["valid": s == "rightalt+space" || parseHotkey(s) != nil])
     case "qr":
         guard let f = CIFilter(name: "CIQRCodeGenerator") else { return done(id, "rejected", "internal") }
         f.setValue(Data((m["text"] as? String ?? "").utf8), forKey: "inputMessage"); f.setValue("L", forKey: "inputCorrectionLevel")
