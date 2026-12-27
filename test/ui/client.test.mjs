@@ -1,3 +1,4 @@
+import {EventEmitter} from 'node:events';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -41,6 +42,53 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     return { mac, recall: actions.recall, page, helper, gw, devices, ev, key, hold, mode, sent, errors, url, ctx, tick: ms => page.clock.runFor(ms), at: () => now, skip: ms => { now += ms; } };
   }
 
+  await t.test('USB loss authenticates saved BLE without chooser or action replay',async st=>{
+    const {page,gw,sent,errors}=await rig(st,{clock:false});
+    const link=new EventEmitter();link.readyState=1;
+    link.close=link.terminate=()=>{if(link.readyState===1){link.readyState=3;link.emit('close')}};
+    st.after(()=>link.close());
+    link.send=data=>page.evaluate(s=>window.notify(s),data).catch(()=>link.close());
+    await page.exposeFunction('bleLine',s=>{
+      if(s==='NT9/1')gw.open(link,'nt9:ble:v1');
+      else link.emit('message',s,false);
+    });
+    await page.evaluate(()=>{
+      const d=new EventTarget(),tx=new EventTarget();d.id='trusted';
+      window.picks=0;
+      Object.defineProperty(navigator,'bluetooth',{value:{requestDevice:async()=>{picks++;throw Error()}}});
+      window.notify=s=>{tx.value=new TextEncoder().encode(s+'\n');tx.dispatchEvent(new Event('characteristicvaluechanged'))};
+      let buf='';tx.startNotifications=async()=>{};
+      tx.writeValueWithResponse=async b=>{buf+=new TextDecoder().decode(b);if(buf.endsWith('\n')){const line=buf.trim();buf='';await window.bleLine(line)}};
+      d.gatt={connect:async()=>({getPrimaryService:async()=>({getCharacteristic:async()=>tx})}),disconnect(){}};
+      btDevice=d;store.set('blePeer',d.id);store.set('preferBLE','0');
+    });
+    for(const w of gw.wss.clients)w.terminate();
+    await page.waitForFunction(()=>live&&medium==='ble',null,{timeout:4000});
+    assert.equal(gw.active.origin,'nt9:ble:v1');
+    assert.equal(await page.evaluate(()=>picks),0);assert.deepEqual(sent(),[]);assert.deepEqual(errors,[]);
+  });
+  await t.test('USB loss with missing grant offers a tap, never opens picker automatically',async st=>{
+    const {page,gw}=await rig(st,{clock:false});
+    await page.evaluate(()=>{
+      window.picks=0;store.set('blePeer','trusted');
+      Object.defineProperty(navigator,'bluetooth',{value:{requestDevice:async()=>{picks++;throw Error()}}});
+    });
+    for(const w of gw.wss.clients)w.terminate();
+    await page.waitForSelector('[data-path="ble"]',{timeout:1500});
+    await page.waitForSelector('#app.live');
+    assert.equal(await page.evaluate(()=>picks),0);
+  });
+  await t.test('cancel automatic BLE handoff stays on USB',async st=>{
+    const {page,gw}=await rig(st,{clock:false});
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,'bluetooth',{value:{}});
+      const d=new EventTarget();d.id='trusted';store.set('blePeer',d.id);btDevice=d;
+      d.gatt={connect:()=>new Promise(()=>{}),disconnect(){}};
+    });
+    for(const w of gw.wss.clients)w.terminate();
+    await page.click('#btCancel',{timeout:1800});await page.waitForSelector('#app.live');
+    assert.equal(await page.evaluate(()=>medium),'usb');
+  });
   await t.test('BLE setup keeps GATT during system prompt, retries and cancels safely',async st=>{
     const {page,gw,errors,sent}=await rig(st);
     let hints=0;gw.on('ble_setup',()=>hints++);
