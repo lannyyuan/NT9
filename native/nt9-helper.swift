@@ -801,6 +801,25 @@ func handle(_ m: Obj) {
     case "dragEnd": endDrag(); done(id, "dispatched")
     case "move": simple { movePointer(m["dx"] as? Double ?? 0, m["dy"] as? Double ?? 0) }
     case "tap": simple { click() }
+    case "rightClick": simple {
+        let p = pointer()
+        for kind in [CGEventType.rightMouseDown, .rightMouseUp] {
+            let e = CGEvent(mouseEventSource: source, mouseType: kind, mouseCursorPosition: p, mouseButton: .right)
+            e?.setIntegerValueField(.mouseEventClickState, value: 1)
+            post(e)
+        }
+    }
+    case "scroll":
+        guard let dy = m["dy"] as? Int, (-300...300).contains(dy) else { return done(id, "rejected", "internal") }
+        simple { post(CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 1, wheel1: Int32(-dy), wheel2: 0, wheel3: 0)) }
+    case "nav", "enter", "goBack", "undo":
+        if let r = refuse() { return done(id, "rejected", r) }
+        let codes: [String:CGKeyCode] = ["left":123,"right":124,"up":126,"down":125,"prevWord":123,"nextWord":124,"enter":36,"goBack":33,"undo":6]
+        let name = cmd == "nav" ? (m["dir"] as? String ?? "") : cmd
+        let n = cmd == "nav" ? (m["count"] as? Int ?? 0) : 1
+        guard let code = codes[name], (1...6).contains(n), let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return done(id, "rejected", "internal") }
+        let flags: CGEventFlags = name.hasSuffix("Word") ? .maskAlternate : (name == "goBack" || name == "undo" ? .maskCommand : [])
+        simple { for _ in 0..<n { tapKey(code, flags, toPid: pid) } }
     case "paste": simple { tapKey(9, .maskCommand) }
     case "copy":
         if let r = refuse() { return done(id, "rejected", r) }

@@ -7,7 +7,7 @@ import path from 'node:path';
 
 const DESKTOP = new Map([['claude', 'com.anthropic.claudefordesktop'], ['codex', 'com.openai.codex'], ['dsh-tui','com.deepseek.dsh'], ['pi',null]]);
 const DEL = ['char', 'word', 'sentence', 'line', 'all'];
-export const ACTIONS = new Set(['desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.copy', 'pad.paste', 'dictate']);
+export const ACTIONS = new Set(['desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
 const PHASES = ['press', 'release', 'release_held', 'cancel'];
 const isSlot = n => Number.isInteger(n) && n >= 1 && n <= 9;
 const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
@@ -20,6 +20,8 @@ export function wellFormed(m) {
   if (m.action === 'desktop.open') return DESKTOP.has(m.cli) && (extra === 'cli'||(extra==='cli,window'&&Number.isSafeInteger(m.window)&&m.window>0));
   if (m.action === 'recall.next' || m.action === 'recall.new') return extra === 'cli' && CLI_NAMES.includes(m.cli);
   if (m.action === 'recall.go' || m.action === 'recall.resume') return extra === 'place' && typeof m.place === 'string' && PLACE_ID.test(m.place);
+  if (m.action === 'pad.scroll') return extra === 'dy' && isDelta(m.dy) && Math.abs(m.dy)<=300;
+  if (m.action === 'pad.nav') return extra === 'count,dir' && ['left','right','up','down','prevWord','nextWord'].includes(m.dir) && Number.isInteger(m.count) && m.count>=1 && m.count<=6;
   if (m.action === 'pad.move') return extra === 'dx,dy' && isDelta(m.dx) && isDelta(m.dy);
   if (m.action === 'dictate') return extra === 'phase' && PHASES.includes(m.phase);
   return extra === '';
@@ -145,6 +147,8 @@ export class Actions {
     if (group === 'del') return h.call('del', { unit: verb, terminals: c.terminals }, stage);
     if (group==='pad'&&verb==='dragStart') this.dragging=true;
     if (group==='pad'&&verb==='dragEnd') this.dragging=false;
+    if (m.action === 'pad.nav') return h.call('nav', {dir:m.dir,count:m.count}, stage);
+    if (m.action === 'pad.scroll') return h.call('scroll', {dy:m.dy}, stage);
     if (verb === 'move') return h.call('move', { dx: m.dx, dy: m.dy }, stage);
     return h.call(verb, {}, stage);
   }

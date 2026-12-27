@@ -154,12 +154,38 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     const r = await rig(st); r.helper.current = null; r.gw.refresh(); await sleep(150); await r.hold(r.key(2), 40); assert.equal(await r.page.$('.cell.cur'), null);
     r.helper.direct = Array(9).fill(false); r.gw.refresh(); await sleep(150); assert.equal((await r.page.$$('.cell')).length, 2); await r.hold('[data-act="ws.left"]', 40); assert.deepEqual(r.sent(), ['step']);
   });
+  await t.test('Keypad B: slide locks out deletion, slow/fast/vertical, scroll and toolbar',async st=>{
+    const r=await rig(st);
+    for(const [x,y,dt] of [[30,0,180],[-42,0,30],[0,18,120]]){
+      let a=r.at();await r.ev(r.key(3),'down',a);await r.ev(r.key(3),'move',a+dt,{x,y});await r.tick(600);await r.ev(r.key(3),'up',a+610,{x,y});r.skip(1000)
+    }
+    await sleep(100);assert.deepEqual(r.helper.effects().map(m=>m.dir),['right','prevWord','down']);
+    assert.equal(await r.mode(),'Agent');
+    await r.hold(r.key(3),510);let a=r.at();
+    await r.ev('#rail','down',a);await r.ev('#rail','move',a+80,{y:34});await r.tick(30);await r.ev('#rail','up',a+110,{y:34});
+    await r.hold('#pad',30);await sleep(80);assert.equal(r.sent().at(-1),'scroll');assert(!r.sent().includes('tap'));
+    for(const verb of ['enter','goBack','rightClick','undo','copy','paste']){
+      await r.hold('[data-act="pad.'+verb+'"]',50);assert.equal(r.sent().at(-1),verb)
+    }
+    await r.hold(r.key(3),80);assert.equal(await r.mode(),'触控板');await r.hold('[data-act="del.word"]',30);
+    assert.equal(r.sent().at(-1),'del.word');await r.tick(5100);assert.equal(await r.page.locator('#rail').count(),1);
+    assert.equal(await r.page.locator('[data-act="del.word"]').count(),0);await r.hold(r.key(3),550);assert.equal(await r.mode(),'Agent');assert.deepEqual(r.errors,[])
+  });
+  await t.test('Keypad B: only confirmed Browser and Editor enter Mouse',async st=>{
+    const r=await rig(st);
+    for(const i of [1,4,2,3]){
+      await r.hold(r.key(1),40);await r.hold('[data-slot="'+i+'"]',40);await sleep(90);
+      assert.equal(await r.mode(),[1,4].includes(i)?'触控板':'Magic Key')
+    }
+    r.helper.reply.app={status:'rejected',reason:'not_installed'};await r.hold('[data-slot="1"]',30);
+    assert.equal(await r.mode(),'Magic Key');assert.deepEqual(r.errors,[])
+  });
   await t.test('Backspace: 499 ms deletes one character, 500 ms opens the trackpad without deleting', async st => {
     const r = await rig(st);
     await r.hold(r.key(3), 499); assert.deepEqual(r.sent(), ['del.char']); assert.equal(await r.mode(), '快速删除');
     await r.tick(4500); await r.hold('[data-act="del.word"]', 40); await r.tick(4900); assert.equal(await r.mode(), '快速删除', 'use extends the panel'); await r.tick(200); assert.equal(await r.mode(), 'Agent');
     await r.hold(r.key(3), 500); assert.deepEqual(r.sent(), ['del.char', 'del.word']); assert.equal(await r.mode(), '触控板');
-    await r.hold(r.key(3), 5000); assert.equal(r.sent().length, 2, 'no repeat while held');
+    await r.hold(r.key(3), 5000); assert.equal(await r.mode(),'Agent');await r.hold(r.key(3),510); assert.equal(r.sent().length, 2, 'no repeat while held');
     await r.ev('#pad', 'down', r.at()); await r.ev('#pad', 'up', r.at() + 80); await r.ev('#pad', 'down', r.at() + 500); await r.ev('#pad', 'move', r.at() + 520, { x: 30 }); await r.tick(40); await r.ev('#pad', 'up', r.at() + 560, { x: 30 }); r.skip(1000); await sleep(60);
     assert.deepEqual(r.sent().slice(2), ['tap', 'move']); await r.hold('[data-act="pad.copy"]', 30); assert.equal(r.sent().at(-1), 'copy'); await r.hold('[data-act="exit"]', 30); assert.equal(await r.mode(), 'Agent');
   });
@@ -176,7 +202,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
   await t.test('Quick delete: editor-specific capabilities and late taps stay inside 5s',async st=>{
     const r=await rig(st);
     r.helper.reply.del={status:'dispatched',detail:{units:['word','line']}};
-    await r.hold(r.key(3),40);await sleep(100);
+    await r.hold(r.key(3),40);for(let n=0;n<40&&await r.page.locator('.grid .off').count()!==2;n++)await sleep(30);
     assert.equal(await r.page.locator('.grid .off').count(),2);
     await r.tick(4900);await r.hold('[data-act="del.line"]',320);
     await r.tick(4500);await r.hold('[data-act="del.word"]',40);

@@ -184,7 +184,7 @@ export class Gateway extends EventEmitter {
     if (conn !== c.id || !/^[1-9]\d{0,9}$/.test(num) || !wellFormed(m)) return this.bye(c, 'protocol');
     if (n <= c.last) { const old = c.seen.get(m.id); this.send(c, old ? { ...old, duplicate: true } : { type: 'ack', id: m.id, status: 'rejected', reason: 'duplicate', final: true }); return; }
     c.last = n;
-    const move = m.action === 'pad.move', ending = m.action === 'pad.dragEnd' || (m.action === 'dictate' && m.phase !== 'press'), t0 = this.now();
+    const move = ['pad.move','pad.scroll','pad.nav'].includes(m.action), ending = m.action === 'pad.dragEnd' || (m.action === 'dictate' && m.phase !== 'press'), t0 = this.now();
     const ack = (status, extra = {}) => {
       const a = { type: 'ack', id: m.id, status, ...extra };
       if (!move) { c.seen.set(m.id, a); if (c.seen.size > 64) c.seen.delete(c.seen.keys().next().value); }
