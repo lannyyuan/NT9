@@ -80,9 +80,9 @@ test('state greys what the host cannot do and never invents a current desktop', 
   const s = await a.state();
   assert.equal(s.workspace.current, null); assert.equal(s.workspace.direct[6], false); assert.equal(s.dictate.on, null); assert.equal(s.dictate.reason, 'dictate_unset');
 });
-test('phrases submit only to an authorised app, and autosubmit can be off', async () => {
+test('C1 phrases never submit, even with legacy autoSubmit', async () => {
   const { a, h, c } = setup(c => { c.phraseApps = [{ bundleId: 'com.example.chat', submit: 'return' }]; });
-  await a.run({ action: 'magic.trigger', slot: 6 }); assert.equal(h.effects()[0].submit, 'return'); assert.equal(h.effects()[0].text, '继续');
+  await a.run({ action: 'magic.trigger', slot: 6 }); assert.equal(h.effects()[0].submit, undefined); assert.equal(h.effects()[0].text, '继续');
   c.autoSubmit = false; await a.run({ action: 'magic.trigger', slot: 6 }); assert.equal(h.effects()[1].submit, undefined);
   h.reply.phrase = { status: 'rejected', reason: 'has_draft' }; assert.deepEqual((await a.run({ action: 'magic.trigger', slot: 6 })).detail, { preview: '继续' });
   h.front = 'com.apple.Terminal'; const n = h.effects().length; assert.equal((await a.run({ action: 'magic.trigger', slot: 6 })).reason, 'terminal'); assert.equal(h.effects().length, n);
@@ -117,8 +117,8 @@ const tmuxCase = async (over = {}) => {
   const api = { readPrompt: s => s, screenOf: async () => box, checkPane: async () => over.pane ?? { pane: { id: '%1', active: true, inMode: false } }, tmux: async a => { sent.push(a.slice(3).join(' ')); if (a.includes('-l')) box = over.garble ?? a.at(-1); if (a.includes('Enter')) box = ''; } };
   return { r: await new Actions(c, h, api).run({ action: 'magic.trigger', slot: 6 }), sent };
 };
-test('tmux phrase: verified pane only, checked again before Enter', async () => {
-  let x = await tmuxCase(); assert.equal(x.r.status, 'confirmed'); assert.deepEqual(x.sent, ['-l -- 继续', 'Enter']);
+test('tmux phrase: verified pane only, no Enter', async () => {
+  let x = await tmuxCase(); assert.equal(x.r.status, 'confirmed'); assert.deepEqual(x.sent, ['-l -- 继续']);
   x = await tmuxCase({ box: 'draft' }); assert.equal(x.r.reason, 'has_draft'); assert.deepEqual(x.sent, []);
   x = await tmuxCase({ box: null }); assert.equal(x.r.reason, 'prompt_unclear'); assert.deepEqual(x.sent, []);
   x = await tmuxCase({ pane: { reason: 'tmux_changed' } }); assert.equal(x.r.reason, 'terminal'); assert.deepEqual(x.sent, []);
@@ -171,4 +171,13 @@ test('Doubao dual: only the configured pair is accepted and disconnect releases 
   await a.dictate('press');assert.equal((await a.dictate('toggle')).status,'rejected');
   await a.linkLost();await a.dictate('cancel');
   assert.deepEqual(h.effects().map(e=>[e.key,e.phase]),[['rightcmd','down'],['rightcmd','up']]);
+});
+
+test('C1 has two apps, six phrases and retires the old lock slot',async()=>{
+ const {a,h}=setup(),state=await a.state();
+ assert.deepEqual(state.magic.map(x=>x.slot),[1,4,5,6,7,8,10,11]);
+ for(const slot of [2,3,9])assert.equal((await a.run({action:'magic.trigger',slot})).reason,'unbound');
+ assert.deepEqual(h.effects(),[]);
+ for(const slot of [10,11]){assert(wellFormed({action:'magic.trigger',slot}));await a.run({action:'magic.trigger',slot})}
+ assert.deepEqual(h.effects().map(x=>x.text),['收到','修复并跑测试，报告结果。']);
 });

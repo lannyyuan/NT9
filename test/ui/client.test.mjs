@@ -201,8 +201,8 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
       });
       assert.deepEqual(layout, {count:5, right:true, wide:true}, width+'x'+height);
     }
-    await r.page.tap(r.key(1));
-    assert.equal(await r.mode(), 'Magic Key');
+    await r.page.tap(r.key(2));
+    assert.equal(await r.mode(), '魔法键');
     await r.hold(r.key(3), 510);
     await r.ev('#pad','down',r.at());
     await r.ev('#pad','move',r.at()+20,{x:-12,y:24});
@@ -213,24 +213,29 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.deepEqual(r.errors, []);
   });
 
-  await t.test('Magic Key: 999 ms shows the panel, 1000 ms locks exactly once', async st => {
-    const r = await rig(st);
-    await r.hold(r.key(1), 999); assert.equal(await r.mode(), 'Magic Key'); assert.deepEqual(r.sent(), []);
-    await r.hold(r.key(0), 50); await r.hold(r.key(1), 1000); assert.deepEqual(r.sent(), ['lock']); assert.equal(await r.mode(), 'Agent', 'release does not switch panels');
-    await r.hold(r.key(1), 4000); assert.deepEqual(r.sent(), ['lock', 'lock']);
-    await r.ev(r.key(1), 'down', r.at()); await r.tick(900); await r.ev(r.key(1), 'cancel', r.at() + 900); await r.tick(3000); await sleep(50); assert.equal(r.sent().length, 2, 'cancel stops the hold');
-    assert.deepEqual(r.errors, []);
+  await t.test('C1: third key never locks, CONT bottom right, ACK center left, no replay',async st=>{
+    const r=await rig(st),p=r.page;
+    for(const ms of [50,1000,4000])await r.hold(r.key(2),ms);
+    assert.deepEqual(r.sent(),[]);
+    assert.deepEqual(await p.locator('.key').allTextContents(),['智能体','工作区','魔法键','退格','听写']);
+    assert.deepEqual(await p.locator('.magicC1 .cell').allTextContents(),['浏览器','编辑器','修测','进度','收到','同意','复查','继续']);
+    await p.evaluate(()=>{lang='en';render()});
+    assert.deepEqual(await p.locator('.key').allTextContents(),['Agent','Workspace','Magic Key','Backspace','Dictate']);
+    assert.deepEqual(await p.locator('.phrases button').allTextContents(),['Fix & test','Progress','ACK','Agree','Review','CONT']);
+    await r.hold('[data-slot="6"]',50,'up',{x:400});assert.deepEqual(r.sent(),[]);
+    await r.hold('[data-slot="6"]',50);await r.hold('[data-slot="6"]',50);await sleep(90);
+    assert.deepEqual(r.sent(),['phrase']);assert.deepEqual(r.errors,[]);
   });
   await t.test('Workspace: click only shows the panel, 250 ms double click goes back, 251 ms does not', async st => {
-    const r = await rig(st), tap = async gap => { await r.ev(r.key(2), 'down', r.at()); await r.ev(r.key(2), 'up', r.at() + 40); await r.ev(r.key(2), 'down', r.at() + 40 + gap); await r.ev(r.key(2), 'up', r.at() + 80 + gap); r.skip(2000); await sleep(60); };
-    await r.hold(r.key(2), 40); assert.equal(await r.mode(), 'Workspace'); assert.deepEqual(r.sent(), []); r.skip(1000);
+    const r = await rig(st), tap = async gap => { await r.ev(r.key(1), 'down', r.at()); await r.ev(r.key(1), 'up', r.at() + 40); await r.ev(r.key(1), 'down', r.at() + 40 + gap); await r.ev(r.key(1), 'up', r.at() + 80 + gap); r.skip(2000); await sleep(60); };
+    await r.hold(r.key(1), 40); assert.equal(await r.mode(), '工作区'); assert.deepEqual(r.sent(), []); r.skip(1000);
     await tap(251); assert.deepEqual(r.sent(), []); await tap(250); assert.deepEqual(r.sent(), ['back']);
-    await r.ev(r.key(2), 'down', r.at()); await r.ev(r.key(2), 'up', r.at() + 20); await r.ev('[data-slot="2"]', 'down', r.at() + 40); await r.ev('[data-slot="2"]', 'up', r.at() + 60); await r.ev(r.key(2), 'down', r.at() + 90); await r.ev(r.key(2), 'up', r.at() + 110); await sleep(60);
+    await r.ev(r.key(1), 'down', r.at()); await r.ev(r.key(1), 'up', r.at() + 20); await r.ev('[data-slot="2"]', 'down', r.at() + 40); await r.ev('[data-slot="2"]', 'up', r.at() + 60); await r.ev(r.key(1), 'down', r.at() + 90); await r.ev(r.key(1), 'up', r.at() + 110); await sleep(60);
     assert.deepEqual(r.sent(), ['back', 'goto.2'], 'choosing a desktop cancels the pending double click');
     await sleep(150); assert(await r.page.$('.cell.cur[data-slot="2"]')); await r.hold('[data-slot="8"]', 40); assert.equal(r.sent().length, 2, 'unavailable desktop sends nothing'); assert.match(await r.page.textContent('#toast'), /没有这个桌面/);
   });
   await t.test('Workspace: unknown current desktop is not drawn; without shortcuts it falls back to left and right', async st => {
-    const r = await rig(st); r.helper.current = null; r.gw.refresh(); await sleep(150); await r.hold(r.key(2), 40); assert.equal(await r.page.$('.cell.cur'), null);
+    const r = await rig(st); r.helper.current = null; r.gw.refresh(); await sleep(150); await r.hold(r.key(1), 40); assert.equal(await r.page.$('.cell.cur'), null);
     r.helper.direct = Array(9).fill(false); r.gw.refresh(); await sleep(150); assert.equal((await r.page.$$('.cell')).length, 2); await r.hold('[data-act="ws.left"]', 40); assert.deepEqual(r.sent(), ['step']);
   });
   await t.test('Remote cursor: default arrow, ring, off, persistent across reload',async st=>{
@@ -252,7 +257,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
       let a=r.at();await r.ev(r.key(3),'down',a);await r.ev(r.key(3),'move',a+dt,{x,y});await r.tick(600);await r.ev(r.key(3),'up',a+610,{x,y});r.skip(1000)
     }
     await sleep(100);assert.deepEqual(r.helper.effects().map(m=>m.dir),['right','prevWord','down']);
-    assert.equal(await r.mode(),'Agent');
+    assert.equal(await r.mode(),'智能体');
     await r.hold(r.key(3),510);let a=r.at();
     await r.ev('#pad','down',a);await r.ev('#pad','down',a+1,{id:8,x:15});
     await r.ev('#pad','move',a+18,{y:34});await r.tick(30);
@@ -265,25 +270,25 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     }
     await r.hold(r.key(3),80);assert.equal(await r.mode(),'触控板');await r.hold('[data-act="del.word"]',30);
     assert.equal(r.sent().at(-1),'del.word');await r.tick(10100);assert.equal(await r.page.locator('#pad').count(),1);
-    assert.equal(await r.page.locator('[data-act="del.word"]').count(),0);await r.hold(r.key(3),550);assert.equal(await r.mode(),'Agent');assert.deepEqual(r.errors,[])
+    assert.equal(await r.page.locator('[data-act="del.word"]').count(),0);await r.hold(r.key(3),550);assert.equal(await r.mode(),'智能体');assert.deepEqual(r.errors,[])
   });
   await t.test('Keypad B: only confirmed Browser and Editor enter Mouse',async st=>{
     const r=await rig(st);
-    for(const i of [1,4,2,3]){
-      await r.hold(r.key(1),40);await r.hold('[data-slot="'+i+'"]',40);await sleep(90);
-      assert.equal(await r.mode(),[1,4].includes(i)?'触控板':'Magic Key')
+    for(const i of [1,4,10,11]){
+      await r.hold(r.key(2),40);await r.hold('[data-slot="'+i+'"]',40);await sleep(90);
+      assert.equal(await r.mode(),[1,4].includes(i)?'触控板':'魔法键')
     }
-    r.helper.reply.app={status:'rejected',reason:'not_installed'};await r.hold('[data-slot="1"]',30);
-    assert.equal(await r.mode(),'Magic Key');assert.deepEqual(r.errors,[])
+    await r.tick(900);r.helper.reply.app={status:'rejected',reason:'not_installed'};await r.hold('[data-slot="1"]',30);
+    assert.equal(await r.mode(),'魔法键');assert.deepEqual(r.errors,[])
   });
   await t.test('Backspace: 499 ms deletes one character, 500 ms opens the trackpad without deleting', async st => {
     const r = await rig(st);
     await r.hold(r.key(3), 499); assert.deepEqual(r.sent(), ['del.char']); assert.equal(await r.mode(), '快速删除');
-    await r.tick(9500); await r.hold('[data-act="del.word"]', 40); await r.tick(9900); assert.equal(await r.mode(), '快速删除', 'use extends the panel'); await r.tick(200); assert.equal(await r.mode(), 'Agent');
+    await r.tick(9500); await r.hold('[data-act="del.word"]', 40); await r.tick(9900); assert.equal(await r.mode(), '快速删除', 'use extends the panel'); await r.tick(200); assert.equal(await r.mode(), '智能体');
     await r.hold(r.key(3), 500); assert.deepEqual(r.sent(), ['del.char', 'del.word']); assert.equal(await r.mode(), '触控板');
-    await r.hold(r.key(3), 5000); assert.equal(await r.mode(),'Agent');await r.hold(r.key(3),510); assert.equal(r.sent().length, 2, 'no repeat while held');
+    await r.hold(r.key(3), 5000); assert.equal(await r.mode(),'智能体');await r.hold(r.key(3),510); assert.equal(r.sent().length, 2, 'no repeat while held');
     await r.ev('#pad', 'down', r.at()); await r.ev('#pad', 'up', r.at() + 80); await r.ev('#pad', 'down', r.at() + 500); await r.ev('#pad', 'move', r.at() + 520, { x: 30 }); await r.tick(40); await r.ev('#pad', 'up', r.at() + 560, { x: 30 }); r.skip(1000); await sleep(60);
-    assert.deepEqual(r.sent().slice(2), ['tap', 'move']); await r.hold('[data-act="pad.copy"]', 30); assert.equal(r.sent().at(-1), 'copy'); await r.hold(r.key(3), 510); assert.equal(await r.mode(), 'Agent');
+    assert.deepEqual(r.sent().slice(2), ['tap', 'move']); await r.hold('[data-act="pad.copy"]', 30); assert.equal(r.sent().at(-1), 'copy'); await r.hold(r.key(3), 510); assert.equal(await r.mode(), '智能体');
   });
   await t.test('Trackpad: one-finger hold down, drag, release and cancellation',async st=>{
     const r=await rig(st);await r.hold(r.key(3),500);
@@ -298,7 +303,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.hold('#pad',1700);await sleep(100);
     assert.deepEqual(r.sent().slice(-4),['dragStart','move','move','dragEnd']);
     await r.tick(2000);assert.equal(r.sent().at(-1),'dragEnd');
-    await r.hold(r.key(3),510);assert.equal(await r.mode(),'Agent');
+    await r.hold(r.key(3),510);assert.equal(await r.mode(),'智能体');
   });
   await t.test('Trackpad: double click, second-touch drag, two-finger right click and precision',async st=>{
     const r=await rig(st);await r.hold(r.key(3),510);
@@ -340,7 +345,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.tick(9500);await r.hold('[data-act="del.word"]',40);
     await r.hold('[data-act="del.all"]',40);await r.hold('[data-act="del.sentence"]',40);
     assert.deepEqual(r.sent(),['del.char','del.line','del.word']);
-    await r.tick(9900);assert.equal(await r.mode(),'快速删除');await r.tick(200);assert.equal(await r.mode(),'Agent');
+    await r.tick(9900);assert.equal(await r.mode(),'快速删除');await r.tick(200);assert.equal(await r.mode(),'智能体');
     assert.deepEqual(r.errors,[]);
   });
   await t.test('Doubao: short tap toggles once, hold and blur release right Command, no panel switch',async st=>{
@@ -368,15 +373,15 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
   await t.test('sliding off, a second finger, rotation and unset slots send nothing', async st => {
     const r = await rig(st, { edit: c => { c.agentView = 'slots'; } });
     await r.hold('[data-slot="1"]', 50, 'up', { x: 400 }); await r.hold('[data-slot="5"]', 50); assert.deepEqual(r.sent(), []);
-    await r.ev(r.key(1), 'down', r.at()); await r.page.setViewportSize({ width: 390, height: 844 }); await sleep(80); await r.tick(3000); await sleep(50); assert.deepEqual(r.sent(), [], 'rotation cancels a hold');
+    await r.ev(r.key(2), 'down', r.at()); await r.page.setViewportSize({ width: 390, height: 844 }); await sleep(80); await r.tick(3000); await sleep(50); assert.deepEqual(r.sent(), [], 'rotation cancels a hold');
     assert.equal(await r.page.$('.key.down'), null);
   });
   await t.test('offline disables sending; reconnect restores the panel and replays nothing', async st => {
-    const r = await rig(st, { clock: false }); await r.hold(r.key(1), 50);
+    const r = await rig(st, { clock: false }); await r.hold(r.key(2), 50);
     for (const ws of r.gw.wss.clients) ws.terminate(); await r.page.waitForFunction(() => !document.querySelector('#app').classList.contains('live'));
     await r.hold('[data-slot="1"]', 30); await r.hold(r.key(3), 30); assert.deepEqual(r.sent(), []); assert.match(await r.page.textContent('#toast'), /未发送/);
-    await r.page.waitForSelector('#app.live'); await sleep(200); assert.deepEqual(r.sent(), []); assert.equal(await r.mode(), 'Magic Key');
-    await r.page.reload(); await r.page.waitForSelector('#app.live'); assert.equal(await r.mode(), 'Magic Key', 'return visit opens the last panel without pairing'); await r.hold('[data-slot="1"]', 30); assert.deepEqual(r.sent(), ['app']);
+    await r.page.waitForSelector('#app.live'); await sleep(200); assert.deepEqual(r.sent(), []); assert.equal(await r.mode(), '魔法键');
+    await r.page.reload(); await r.page.waitForSelector('#app.live'); assert.equal(await r.mode(), '魔法键', 'return visit opens the last panel without pairing'); await r.hold('[data-slot="1"]', 30); assert.deepEqual(r.sent(), ['app']);
     await r.page.waitForSelector('#toast:not([hidden])'); assert.match(await r.page.textContent('#toast'), /Mac 已确认/);
     r.gw.revoke('all'); await r.page.waitForSelector('#code'); await r.page.reload(); await r.page.waitForSelector('#code'); assert.deepEqual(r.errors, []);
   });
@@ -425,7 +430,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.equal(await p.evaluate(()=>seq),before);
     await r.tick(300);await r.hold(top('qwen'),520);
     assert.equal(await p.evaluate(()=>allOf),'qwen');
-    await r.hold(r.key(2),50);await r.hold(r.key(0),50);
+    await r.hold(r.key(1),50);await r.hold(r.key(0),50);
     assert.deepEqual(await names(),[...fixed,'qwen']);
     for(const [width,height] of [...VIEWS,[875,420],[720,264]]){
       await p.setViewportSize({width,height});
@@ -451,7 +456,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
   });
   await t.test('Workspace ninth slot toggles history only if desktop 9 is absent',async st=>{
     const r=await rig(st);
-    await r.hold(r.key(2),40);await r.hold('[data-slot="2"]',40);await sleep(160);
+    await r.hold(r.key(1),40);await r.hold('[data-slot="2"]',40);await sleep(160);
     for(const n of [3,2,3]){
       await r.hold('.grid>:nth-child(9)',40);await sleep(150);
       assert(await r.page.$('.cell.cur[data-slot="'+n+'"]'));
@@ -486,15 +491,15 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
   });
   await t.test('Recall: 499 ms switches, 500 ms opens all places on release; sliding off does neither', async st => {
     const r = await rig(st, { places: CODEX }); await r.hold(top('codex'), 499); await sleep(60); assert.deepEqual(r.mac.log, ['B']); r.recall.interrupt();
-    await r.hold(top('codex'), 600, 'up', { x: 500 }); assert.equal(await r.mode(), 'Agent'); await r.ev(top('pi'), 'down', r.at()); await r.tick(500); assert.match(await text(r, '#toast'), /松开/); assert.equal(await r.mode(), 'Agent', 'opens on release only'); await r.ev(top('pi'), 'cancel', r.at() + 510); assert.equal(await r.mode(), 'Agent'); r.skip(1000);
-    await r.hold(top('codex'), 500); assert.equal(await r.mode(), 'Codex'); assert.equal((await r.page.$$('[data-act="recall.go"]')).length, 4); assert.deepEqual(r.mac.log, ['B'], 'a hold never switches'); await r.hold(r.key(0), 40); assert.equal(await r.mode(), 'Agent');
+    await r.hold(top('codex'), 600, 'up', { x: 500 }); assert.equal(await r.mode(), '智能体'); await r.ev(top('pi'), 'down', r.at()); await r.tick(500); assert.match(await text(r, '#toast'), /松开/); assert.equal(await r.mode(), '智能体', 'opens on release only'); await r.ev(top('pi'), 'cancel', r.at() + 510); assert.equal(await r.mode(), '智能体'); r.skip(1000);
+    await r.hold(top('codex'), 500); assert.equal(await r.mode(), 'Codex'); assert.equal((await r.page.$$('[data-act="recall.go"]')).length, 4); assert.deepEqual(r.mac.log, ['B'], 'a hold never switches'); await r.hold(r.key(0), 40); assert.equal(await r.mode(), '智能体');
   });
   await t.test('Recall: a project goes straight there; quit sessions and new ones only by their own key', async st => {
     const r = await rig(st, { places: [...CODEX, ['pi', 'P']] }); r.mac.quit(r.mac.insts.find(i => i.project === 'C')); await r.recall.watch(); await sleep(60); await r.tick(300);
     assert(!/C/.test((await r.page.$$eval('[data-act="recall.go"]', l => l.map(e => e.querySelector('strong').textContent))).join())); assert.equal(await r.page.$('[data-act="recall.resume"]'), null, 'nothing on the main grid starts a process');
     await r.hold('[data-act="recall.go"][data-c="2"]', 40); await sleep(80); assert.deepEqual(r.mac.log, ['B']); assert.deepEqual(r.mac.opened, []);
     await r.hold(top('claude'), 40); assert(await r.page.$('[data-act="recall.new"][data-cli="claude"]')); assert.deepEqual(r.mac.opened, []); await r.hold(r.key(0), 40); await r.tick(300);
-    await r.hold(top('codex'), 520); await r.tick(300); await r.page.click('#restoreList');await r.page.click('[data-resume="0"]'); await sleep(80); assert.equal(r.mac.opened.length, 1); assert.equal(r.mac.opened[0].do, 'resume'); assert.equal(await r.mode(), 'Agent');
+    await r.hold(top('codex'), 520); await r.tick(300); await r.page.click('#restoreList');await r.page.click('[data-resume="0"]'); await sleep(80); assert.equal(r.mac.opened.length, 1); assert.equal(r.mac.opened[0].do, 'resume'); assert.equal(await r.mode(), '智能体');
     await r.page.click('#more');await r.page.click('[data-show="codex"]'); await r.tick(300); await r.hold('[data-act="recall.new"]', 40);await r.page.click('#yesNew'); await sleep(80); assert.equal(r.mac.opened[1].do, 'launch'); assert.deepEqual(r.errors, []);
   });
   await t.test('Recall: a cell that changed under the finger ignores that tap; pushes wait while a finger is down', async st => {
@@ -508,6 +513,6 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.hold(r.key(0), 40); await r.hold(top('claude'), 40); await sleep(60); for (const ws of r.gw.wss.clients) ws.terminate(); await sleep(60); assert.equal(r.recall.round, null);
   });
   await t.test('a rejected phrase shows why and what it would have sent', async st => {
-    const r = await rig(st); r.helper.reply.phrase = { status: 'rejected', reason: 'has_draft' }; await r.hold(r.key(1), 50); await r.hold('[data-slot="6"]', 50); assert.match(await r.page.textContent('#toast'), /草稿.*继续/); assert(await r.page.$('.cell.fail'));
+    const r = await rig(st); r.helper.reply.phrase = { status: 'rejected', reason: 'has_draft' }; await r.hold(r.key(2), 50); await r.hold('[data-slot="6"]', 50); assert.match(await r.page.textContent('#toast'), /草稿.*继续/); assert(await r.page.$('.cell.fail'));
   });
 });

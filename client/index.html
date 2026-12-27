@@ -225,6 +225,12 @@ svg{width:1.6em;height:1.6em;flex:none}
 #surface #pad{touch-action:none;-webkit-touch-callout:none;user-select:none;overscroll-behavior:none}
 #surface #pad.moving{border-color:var(--a)}
 @media(max-width:600px) and (orientation:landscape),(max-height:600px) and (orientation:portrait){.mouseDeck .acts{gap:2px}.mouseDeck .act{font-size:11px}}
+/* C1: app shortcuts on the left, six fixed phrase targets on the right. */
+.magicC1{display:grid;grid-template-columns:minmax(0,180fr) minmax(0,418fr);gap:2.9%;flex:1;min-height:0}
+.magicC1>div{display:grid;gap:var(--gap);grid-template-rows:repeat(2,minmax(0,1fr));min-width:0}
+.magicC1 .phrases{grid-template:repeat(3,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
+.magicC1 .cell{font-size:clamp(14px,2vmax,23px);font-weight:600;min-width:0}
+.magicC1 .ph:not(.down){background:color-mix(in srgb,var(--a) 10%,var(--bg));border-color:color-mix(in srgb,var(--a) 29%,var(--bg));color:var(--a)}
 </style>
 </head>
 <body>
@@ -323,8 +329,8 @@ const REASONS={
 const why=r=>{const x=REASONS[r]||REASONS.internal;return t(x[0],x[1])};
 
 /* ---------- view state ---------- */
-const KEYS=[['Agent','agent'],['Magic Key','magic'],['Workspace','ws'],['Backspace','del'],['Dictate','mic']];
-const BASES=['agent','magic','ws'];
+const KEYS=[['Agent','agent','智能体'],['Workspace','ws','工作区'],['Magic Key','magic','魔法键'],['Backspace','del','退格'],['Dictate','mic','听写']];
+const BASES=KEYS.slice(0,3).map(k=>k[1]);
 let T={lockMs:1000,longMs:500,doubleMs:250,quickDeleteMs:10000};
 let S=null,hostName='',live=false,linkText='';
 let base=BASES.includes(store.get('panel'))?store.get('panel'):'agent',mode=base;
@@ -344,7 +350,7 @@ function render(){
  app.classList.toggle('live',live);
  $('#gear').innerHTML=ico('settings');$('#gear').setAttribute('aria-label',t('设置','Settings'));
  if(allOf&&!channels().some(x=>x.cli===allOf))allOf=null; // it left while its places were open
- $('#mode').textContent={agent:allOf?meta(allOf)[0]:'Agent',magic:'Magic Key',ws:'Workspace',del:t('快速删除','Quick delete'),pad:t('触控板','Trackpad'),dict:'Dictate'}[mode];
+ $('#mode').textContent={agent:allOf?meta(allOf)[0]:t('智能体','Agent'),magic:t('魔法键','Magic Key'),ws:t('工作区','Workspace'),del:t('快速删除','Quick delete'),pad:t('触控板','Trackpad'),dict:t('听写','Dictate')}[mode];
  const recall=mode==='agent'&&S?.recall;$('#host').textContent=hostName+(recall&&recall.unsure?' · '+t('当前位置未确认','Current place unknown'):'');
  drawTabs();
  app.classList.toggle('mouseDeck',mode==='pad');
@@ -356,8 +362,8 @@ function render(){
  }
  $('#more').hidden=!recall;$('#more').textContent=allOf?t('返回','Back'):t('全部','All');
  $('#link').textContent=live?mediumLabel()+' · '+t('已连接','Connected'):linkText||t('未连接','Offline');
- const active={agent:0,magic:1,ws:2,del:3,pad:3,dict:4}[mode];
- document.querySelectorAll('.key').forEach((k,i)=>{k.classList.toggle('on',i===active);k.setAttribute('aria-pressed',i===active);k.setAttribute('aria-disabled',!live)});
+ const active=BASES.includes(mode)?BASES.indexOf(mode):mode==='dict'?4:3;
+ document.querySelectorAll('.key').forEach((k,i)=>{k.querySelector('span').textContent=t(KEYS[i][2],KEYS[i][0]);k.classList.toggle('on',i===active);k.setAttribute('aria-pressed',i===active);k.setAttribute('aria-disabled',!live)});
  panel.innerHTML=({agent:agentView,magic:magicView,ws:wsView,del:delView,pad:padView,dict:dictView})[mode]();
  dirty=false;stampCells();pending.forEach(p=>mark(p,p.cls));
  if($('#timer'))$('#timer').style.animationDuration=T.quickDeleteMs+'ms';
@@ -521,9 +527,16 @@ $('#more').onclick=()=>{
 function agentView(){if(S?.recall)return allOf?placesView():recallView();return nine(n=>{const a=S?.agents.find(x=>x.slot===n);
  return a?cell('data-act="agent.select" data-slot="'+n+'"',a.enabled?'':'off',glyph(a.icon)+'<span>'+esc(a.name)+'</span><small>'+esc(agentNote(a))+'</small>',n+' '+a.name+(a.do?' '+verb(a.do):''))
  :cell('data-act="agent.select" data-slot="'+n+'" data-no="unbound"','off','<b class="glyph">'+n+'</b><small>'+t('未配置','Not set')+'</small>',n+' '+t('未配置','Not set'))})}
-function magicView(){return nine(n=>{const m=S?.magic.find(x=>x.slot===n)||{kind:n===9?'lock':n>4?'phrase':'app',icon:n===9?'lock':'plus',label:{zh:n===9?'锁屏':'未配置',en:n===9?'Lock':'Not set'},enabled:n===9};
- const l=m.label[lang]||m.label.zh;
- return cell('data-act="magic.trigger" data-slot="'+n+'"'+(m.enabled?'':' data-no="'+(m.reason||'unbound')+'"'),(m.kind==='phrase'?'ph':m.kind==='lock'?'lock':'')+(m.enabled?'':' off'),ico(m.icon)+'<span>'+esc(l)+'</span>'+(m.text&&m.text!==l?'<small>'+esc(m.text)+'</small>':''),l)})}
+const magicTaps=new Map();
+function magicView(){
+ const button=n=>{
+  const item=S?.magic.find(m=>m.slot===n);
+  const label=item?.label[lang]||t('未配置','Not set');
+  const attr='data-act="magic.trigger" data-slot="'+n+'"'+(item?.enabled?'':' data-no="'+(item?.reason||'unbound')+'"');
+  return cell(attr,(n>4?'ph':'')+(item?.enabled?'':' off'),'<span>'+esc(label)+'</span>',label)
+ };
+ return '<div class="magicC1"><div>'+[1,4].map(button).join('')+'</div><div class="phrases">'+[11,8,10,5,7,6].map(button).join('')+'</div></div>'
+}
 function wsView(){const w=S?.workspace;
  if(w&&!w.direct.some(Boolean))return '<div class="grid step">'+[['ws.left','left',t('左一个桌面','Previous')],['ws.right','right',t('右一个桌面','Next')]].map(([a,i,l])=>cell('data-act="'+a+'"'+(w.step?'':' data-no="no_hotkey"'),w.step?'':'off',ico(i)+'<span>'+l+'</span>',l)).join('')+'</div>';
  return nine(n=>{
@@ -621,7 +634,6 @@ function armLong(ms,fn){
   press.fired=true;fn()},ms);
 }
 const holdHint=()=>{press.el.classList.add('held');toast(t('松开查看全部位置','Release to see all places'))};
-const lockNow=()=>send('lock',{});
 const enterPad=()=>{buzz();setMode(mode==='pad'?base:'pad')};
 function stopGlide(){cancelAnimationFrame(glide);glide=0}
 function coast(speed){
@@ -634,6 +646,9 @@ function coast(speed){
  }
  glide=requestAnimationFrame(frame)
 }
+document.addEventListener('pointermove',e=>{
+ if(press?.id===e.pointerId&&press.el.dataset.act==='magic.trigger'&&!press.el.contains(document.elementFromPoint(e.clientX,e.clientY)))press.left=true
+},true);
 function navSlide(e){
  const p=press;if(!p||p.i!==3||p.id!==e.pointerId||p.fired)return;
  const dx=wide?e.clientX-p.x:e.clientY-p.y,dy=wide?e.clientY-p.y:p.x-e.clientX;
@@ -652,8 +667,7 @@ function navSlide(e){
 function keyDown(i,el,e){
  if(press||pad)return;
  if(!live){toast(why('offline'),true);return}
- begin(el,e,'key');press.i=i;if(i!==2)lastWs=-1e9;
- if(i===1)armLong(T.lockMs,lockNow);
+ begin(el,e,'key');press.i=i;if(i!==1)lastWs=-1e9;
  if(i===3){press.x=e.clientX;press.y=e.clientY;armLong(T.longMs,enterPad)}
  if(i===4){
   if(store.get('phoneMic')==='1'){
@@ -675,7 +689,7 @@ function keyDown(i,el,e){
 }
 function release(e){
  if(!press||e.pointerId!==press.id)return;
- navSlide(e);const p=end(),held=e.timeStamp-p.t,inside=near(p.el,e);
+ navSlide(e);const p=end(),held=e.timeStamp-p.t,inside=p.el.dataset.act==='magic.trigger'?(!p.left&&p.el.contains(document.elementFromPoint(e.clientX,e.clientY))):near(p.el,e);
  if(dirty&&mode!=='del'){
   const at=[...panel.querySelectorAll('.agents>*')].indexOf(p.el);render();
   if(at>=0&&!p.el.dataset.place){const now=panel.querySelectorAll('.agents>*')[at];if(!now||['act','cli','place','window'].some(k=>now.dataset[k]!==p.el.dataset[k]))return}
@@ -693,13 +707,12 @@ function release(e){
  }
  if(p.i===4){keepAlive(false);if(p.talk)send('dictate',{phase:held>T.longMs?'release_held':'release'});return}
  if(p.fired||p.axis)return;
- if(p.i===1&&held>=T.lockMs){lockNow();return}
  if(p.i===3&&held>=T.longMs){enterPad();return}
  if(inside)tapKey(p.i,p.t,e.timeStamp);
 }
 function tapKey(i,down,up){
- if(i===2&&down-lastWs<=T.doubleMs){lastWs=-1e9;send('ws.back',{});return}
- if(i<3){setMode(BASES[i]);lastWs=i===2?up:-1e9;return}
+ if(i===1&&down-lastWs<=T.doubleMs){lastWs=-1e9;send('ws.back',{});return}
+ if(i<3){setMode(BASES[i]);lastWs=i===1?up:-1e9;return}
  if(i===3){if(send('del.char',{}))openQuick()}
 }
 function tapCell(el){
@@ -720,6 +733,12 @@ function tapCell(el){
   }
   if(!send(d.act,d.place?{place:d.place}:{cli:d.cli},el))return;
   if(allOf){allOf=null;stamps=[];render()}return;
+ }
+ if(d.act==='magic.trigger'){
+  const now=performance.now();
+  if(now-(magicTaps.get(d.slot)??-Infinity)<800)return;
+  if(send(d.act,{slot:+d.slot},el))magicTaps.set(d.slot,now);
+  return
  }
  if(d.act.startsWith('del.'))armQuick();
  send(d.act,d.slot?{slot:+d.slot}:{},el);

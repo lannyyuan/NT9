@@ -70,10 +70,10 @@ test('a phone clock that is wrong by hours still works', async t => {
   const { login } = await rig(t), { p } = await login(); p.send({ type: 'ping', t: Date.now() - 7.2e6 }); 
   const { p: q } = await login(); const id = `${q.conn}.1`; q.send({ type: 'req', id, action: 'del.char', t: Date.now() + 7.2e6 }); assert.equal((await q.final(id)).status, 'confirmed');
 });
-test('rate limits: bursts are cut, lock is spaced out', async t => {
+test('rate limits: bursts are cut, retired lock never runs', async t => {
   const { login, helper } = await rig(t), { p } = await login();
   const r = await Promise.all(Array.from({ length: 30 }, () => p.do('del.char'))); assert(r.filter(x => x.reason === 'rate_limited').length >= 15);
-  await sleep(300); await p.do('lock'); assert.equal((await p.do('magic.trigger', { slot: 9 })).reason, 'rate_limited'); assert.equal(helper.effects().filter(e => e.cmd === 'lock').length, 1);
+  await sleep(300); await p.do('lock'); assert.equal((await p.do('lock')).reason, 'rate_limited'); assert.equal(helper.effects().filter(e => e.cmd === 'lock').length, 0);
 });
 test('malformed or oversized messages close the link without effect', async t => {
   const { login, helper } = await rig(t);

@@ -203,7 +203,7 @@ export class Gateway extends EventEmitter {
     if (!ending) {
       if (late > this.limits.staleMs) return refuse('expired');
       if (!(move ? c.moves : c.rate).take()) return refuse('rate_limited');
-      if (m.action === 'lock' || (m.action === 'magic.trigger' && m.slot === 9)) { if (t0 - (this.lastLock ?? -Infinity) < this.limits.lockEveryMs) return refuse('rate_limited'); this.lastLock = t0; }
+      if (m.action === 'lock') { if (t0 - (this.lastLock ?? -Infinity) < this.limits.lockEveryMs) return refuse('rate_limited'); this.lastLock = t0; }
     }
     if (m.action === 'dictate' && m.phase !== 'toggle') { if (m.phase === 'press') this.talkLease(c); else { clearTimeout(c.talkTimer); c.talkTimer = null; } }
     if (!move) ack('accepted');

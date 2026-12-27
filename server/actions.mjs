@@ -6,6 +6,12 @@ import { MacPlaces } from './places.mjs';
 import path from 'node:path';
 
 const DESKTOP = new Map([['claude', 'com.anthropic.claudefordesktop'], ['codex', 'com.openai.codex'], ['dsh-tui','com.deepseek.dsh'], ['pi',null]]);
+// Keep stable wire IDs so old phones cannot confuse an app, a phrase and lock.
+const morePhrases = [
+  {slot:10,label:{zh:'收到',en:'ACK'},text:'收到'},
+  {slot:11,label:{zh:'修测',en:'Fix & test'},text:'修复并跑测试，报告结果。'}
+];
+const magicPhrases = c => [...c.phrases,...morePhrases];
 const DEL = ['char', 'word', 'sentence', 'line', 'all'];
 export const ACTIONS = new Set(['desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.cursorHide', 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
 const PHASES = ['toggle', 'press', 'release', 'release_held', 'cancel'];
@@ -16,7 +22,8 @@ const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
 export function wellFormed(m) {
   if (!ACTIONS.has(m.action)) return false;
   const extra = Object.keys(m).filter(k => !['v', 'type', 'id', 'action', 't'].includes(k)).sort().join();
-  if (['agent.select', 'magic.trigger', 'ws.goto'].includes(m.action)) return extra === 'slot' && isSlot(m.slot);
+  if (m.action === 'magic.trigger') return extra === 'slot' && [1,4,5,6,7,8,10,11].includes(m.slot);
+  if (['agent.select', 'ws.goto'].includes(m.action)) return extra === 'slot' && isSlot(m.slot);
   if (m.action === 'desktop.open') return DESKTOP.has(m.cli) && (extra === 'cli'||(extra==='cli,window'&&Number.isSafeInteger(m.window)&&m.window>0));
   if (m.action === 'recall.next' || m.action === 'recall.new') return extra === 'cli' && CLI_NAMES.includes(m.cli);
   if (m.action === 'recall.go' || m.action === 'recall.resume') return extra === 'place' && typeof m.place === 'string' && PLACE_ID.test(m.place);
@@ -106,16 +113,15 @@ export class Actions {
       agents.push({ slot: a.slot, name: a.name, icon: a.icon ?? 'agent', kind: a.kind, target, enabled: !reason, reason });
     }
     const magic = [
-      ...c.apps.map((a, i) => { const r = down ? 'helper_down' : items[apps.length + i] ? null : 'not_installed'; return { slot: a.slot, kind: 'app', label: a.label, icon: a.icon, enabled: !r, reason: r }; }),
-      ...c.phrases.map(p => ({ slot: p.slot, kind: 'phrase', label: p.label, icon: p.icon, text: p.text, enabled: !down, reason: down ? 'helper_down' : null })),
-      { slot: 9, kind: 'lock', label: { zh: '锁屏', en: 'Lock' }, icon: 'lock', enabled: !down, reason: down ? 'helper_down' : null },
+      ...c.apps.map((a, i) => { const r = down ? 'helper_down' : items[apps.length + i] ? null : 'not_installed'; return { slot: a.slot, kind: 'app', label: a.label, icon: a.icon, enabled: !r, reason: r }; }).filter(a=>[1,4].includes(a.slot)),
+      ...magicPhrases(c).map(p => ({ slot: p.slot, kind: 'phrase', label: {...p.label, en: ({6:'CONT',7:'Review'})[p.slot] || p.label.en}, icon: p.icon, text: p.text, enabled: !down, reason: down ? 'helper_down' : null })),
     ];
     const w = caps?.workspace;
     return {
       ...(slots ? {} : { recall: this.recall.view(), desktops: await this.desktopStatus(), fresh: CLI_NAMES.map(cli => this.fresh(cli)) }),
       agents, magic, workspace: w ? { count: w.count || null, current: w.current, direct: w.direct, step: w.step } : null,
       dictate: { mode: c.dictate.mode, on: c.dictate.mode === 'startstop' ? this.talk.on : null, reason: c.dictate.mode ? null : 'dictate_unset' },
-      autoSubmit: c.autoSubmit, locked: caps?.locked ?? false,
+      autoSubmit: false, locked: caps?.locked ?? false,
     };
   }
 
@@ -143,7 +149,7 @@ export class Actions {
     if (group === 'recall') return verb === 'next' ? this.recall.next(m.cli, stage) : verb === 'new' ? this.recall.launch(m.cli, stage) : verb === 'go' ? this.recall.go(m.place, stage) : this.recall.resume(m.place, stage);
     if (m.action === 'agent.select') return this.agent(c.agents.find(a => a.slot === m.slot), stage);
     if (m.action === 'magic.trigger') return this.magic(m.slot, stage);
-    if (m.action === 'lock') return h.call('lock', {}, stage);
+    if (m.action === 'lock') return no('unbound'); // Retired clients cannot lock the Mac.
     if (m.action === 'dictate') return this.dictate(m.phase, stage);
     if (group === 'ws') return verb === 'goto' ? h.call('goto', { n: m.slot }, stage) : verb === 'back' ? h.call('back', {}, stage) : h.call('step', { dir: verb === 'left' ? -1 : 1 }, stage);
     if (group === 'del') return h.call('del', { unit: verb, terminals: c.terminals }, stage);
@@ -177,10 +183,10 @@ export class Actions {
 
   async magic(slot, stage) {
     const c = this.config;
-    if (slot === 9) return this.helper.call('lock', {}, stage);
+    if (![1,4,5,6,7,8,10,11].includes(slot)) return no('unbound');
     const app = c.apps.find(a => a.slot === slot);
     if (app) return this.helper.call('app', { bundleIds: app.bundleIds, launch: true }, stage);
-    const p = c.phrases.find(x => x.slot === slot);
+    const p = magicPhrases(c).find(x => x.slot === slot);
     if (!p) return no('unbound');
     const r = await this.phrase(p.text, stage);
     return r.status === 'rejected' ? { ...r, detail: { preview: p.text } } : r;
@@ -189,8 +195,7 @@ export class Actions {
   async phrase(text, stage) {
     const c = this.config, front = (await this.helper.call('front')).detail?.bundleId;
     if (front && c.terminals.includes(front)) return this.phraseTmux(text, front, stage);
-    const submit = c.phraseApps.find(a => a.bundleId === front)?.submit;
-    return this.helper.call('phrase', { text, allowed: c.phraseApps.map(a => a.bundleId), terminals: c.terminals, ...(c.autoSubmit && submit ? { submit } : {}) }, stage);
+    return this.helper.call('phrase', { text, allowed: c.phraseApps.map(a => a.bundleId), terminals: c.terminals }, stage);
   }
 
   /** Types into one verified pane by its id, so the text cannot land in another window or a shell. */
@@ -215,10 +220,7 @@ export class Actions {
     let there = false;
     for (let i = 0; i < 12 && !(there = await idle(text)); i++) await sleep(50);
     if (!there || !await same()) return { status: 'timeout', reason: 'insert_unverified' };
-    if (!this.config.autoSubmit) return { status: 'confirmed', detail: { submitted: false } };
-    await t.tmux(['send-keys', '-t', id, 'Enter'], a.socket);
-    for (let i = 0; i < 20; i++) { if (!await idle(text)) return { status: 'confirmed', detail: { submitted: true } }; await sleep(50); }
-    return { status: 'timeout', reason: 'submit_unverified' };
+    return { status: 'confirmed', detail: { submitted: false } };
   }
 
   /**
