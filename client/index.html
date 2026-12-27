@@ -126,57 +126,93 @@ svg{width:1.6em;height:1.6em;flex:none}
  .sheet p{line-height:1.2;font-size:12px}
  .sheet h1{font-size:16px}
  .sheet button{padding:0 4px;font-size:13px}
- #connections{position:absolute;right:max(14px,env(safe-area-inset-right));top:4px;min-height:36px}
+ .sheet>div:has(#connections) h1{display:none!important}
  .sheet>div:has(#connections){position:relative}
  .sheet>div:has(#connections) h1{min-height:40px;display:flex;align-items:center}
 }
 @media(prefers-reduced-motion:no-preference){#timer{animation:drain linear forwards}}
 @keyframes drain{to{transform:scaleX(0)}}
 
-#quickAgents{display:flex;gap:5px;flex:1;min-width:0}
-#quickAgents>div{display:flex;flex:1;min-width:0;gap:1px}
-#quickAgents .cell,#turn{height:44px;min-width:44px;font-size:12px}
-#quickAgents .shortcut{flex:1;color:var(--c);border-radius:9px 3px 3px 9px;white-space:nowrap;font-size:11px}
-#quickAgents .gui{width:44px;border-radius:3px 9px 9px 3px;font-size:11px}
-#turn{color:var(--a);white-space:nowrap}
-#bar:has(#quickAgents:not([hidden])){gap:4px}
-#bar:has(#quickAgents:not([hidden])) #host{display:none}
-#bar:has(#quickAgents:not([hidden])) #tools{display:contents}
-#bar:has(#quickAgents:not([hidden])) #more{padding:0 4px}
-#bar:has(#quickAgents:not([hidden])) #tabs{width:calc(var(--n)*48px - 4px)}
-#bar:has(#quickAgents:not([hidden])) #toast:not([hidden]){position:absolute;z-index:9;top:46px;left:12px;max-width:70%;background:var(--tile);padding:4px 10px;border-radius:8px;pointer-events:none}
-#bar:has(#quickAgents:not([hidden])):has(#tabs:not([hidden])) :is(#mode,#link){display:none}
-#quickAgents>div{min-width:89px}
-#bar:has(#quickAgents:not([hidden])) #turn{padding:0 2px}
-#bar:has(#quickAgents:not([hidden])):has(#tabs:not([hidden])) #more{font-size:0;min-width:44px}
-#bar:has(#quickAgents:not([hidden])):has(#tabs:not([hidden])) #more:after{content:'•••';font-size:14px}
-@media(orientation:landscape) and (max-width:660px),(orientation:portrait) and (max-height:660px){
- #bar:has(#quickAgents:not([hidden])):has(#tabs:not([hidden])) #quickAgents>div .gui{display:none}
- #bar:has(#tabs:not([hidden])) #quickAgents>div{min-width:44px}
-}
-.agents.r2{grid-template-rows:repeat(2,minmax(44px,1fr))}
-.agents.r4{grid-template-rows:repeat(4,minmax(44px,1fr))}
-.agents.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
-.agents.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* Four independent lanes. Only the last lane follows the tabs. */
+.grid.agents{grid-template-rows:minmax(54px,1.55fr) repeat(2,minmax(44px,1fr)) minmax(44px,.77fr)}
 .agents .vacant{display:grid;place-items:center;color:var(--sub);border:1px dashed var(--line);border-radius:10px;opacity:.45}
-.agents .cell{gap:2px;padding:1px}
-.agents:not(.r4) .cell strong{font-size:clamp(14px,2.4vw,24px)}
-.agents.r2 .cell strong{font-size:clamp(17px,3vw,30px)}
-@media(max-width:850px),(orientation:portrait){
- #bar:has(#quickAgents:not([hidden])) :is(#mode,#link){display:none}
+.agents .cell{padding:1px;gap:2px}
+.agents .cell strong{font-size:clamp(13px,2.15vw,22px)}
+.agents .top strong{font-size:clamp(15px,2.55vw,24px)}
+.agents .gui{font-size:13px;color:var(--c)}
+.agents .who{font-size:12px}
+.opts.pairOptions{grid-template-columns:1fr 1fr}
+#laneConfig{color:var(--a)}
+#pinSet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#pinSet button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabbed #bar{gap:5px}
+.tabbed #tools{gap:4px}
+#tabs{max-width:44%;overflow:auto}
+@media(orientation:landscape) and (max-width:700px),(orientation:portrait) and (max-height:700px){
+ .tabbed #link{display:none}
+ .tabbed #tools{width:auto}
 }
 @media(orientation:landscape) and (max-height:345px),(orientation:portrait) and (max-width:345px){
- .agents.r4 .cell{gap:0;padding:0;border-bottom-width:1px}
- .agents.r4 .cell .who{line-height:12px;font-size:10px}
- .agents.r4 .cell strong{font-size:13px}
- .agents.r4 .cell small{font-size:10px}
+ .agents .cell{gap:0;padding:0;border-bottom-width:1px}
+ .agents .cell .who{line-height:12px;font-size:10px}
+ .agents .cell strong{font-size:13px}
+ .agents .cell small{font-size:10px}
+}
+#laneTools{display:flex;gap:4px;flex:none}
+#laneTools button{height:44px;min-width:44px;padding:0 7px;color:var(--a);background:var(--tile);border-radius:9px;font-size:13px}
+.directory{grid-template:repeat(4,minmax(44px,1fr))/repeat(4,minmax(0,1fr))}
+.directory strong{font-size:clamp(12px,1.9vw,18px)}
+#laneHint{color:var(--a);font-size:clamp(10px,1.55vw,14px);line-height:22px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#app.four{--gap:7px;grid-template-columns:minmax(0,3fr) minmax(0,1fr);column-gap:12px;grid-template-rows:46px minmax(0,1fr);padding-block:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-bottom));padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+.four #main{display:contents}
+.four #keys{grid-column:2;grid-row:1/3;border-left:1px solid var(--line);padding-left:10px;gap:8px}
+.four #panel{grid-column:1;grid-row:2}
+.four #keys svg{display:none}
+.four .key{justify-content:center;font-size:clamp(12px,1.8vw,16px)}
+.four #bar{gap:5px}
+.four #mode{font:600 14px ui-monospace,monospace;color:var(--a)}
+.four #mode:before{content:"NT9 / "}.four #mode{text-transform:uppercase}.four #host{text-align:center}
+.four #tools{display:contents}
+.four #link{font-size:0;gap:0}
+.four #more{padding:0 9px;background:var(--tile);border-radius:9px}
+.four .agents .who{font:600 clamp(11px,1.6vw,14px) ui-monospace,monospace}
+.four .agents small{font-size:clamp(10px,1.4vw,13px)}
+.four .agents .cell,.four .agents .top{border:1px solid var(--line)}
+.four .agents .cur,.four .agents .round{border-color:var(--a);background:color-mix(in srgb,var(--a) 12%,var(--tile))}
+.four .agents .gui{color:var(--text);font-weight:400}
+[data-theme=cool] .four{--bg:#0d161b;--tile:#1c2b34;--a:#8ce8ce;--line:#34434e;--sub:#a4bac3;background:var(--bg)}
+[data-theme=cool] .four [data-c="4"]{--c:#8ccaff}
+[data-theme=cool] .four .key{background:linear-gradient(#33424b,#23323c);box-shadow:0 3px #04090b}
+[data-theme=cool] .four .key.on{background:var(--a);color:#0e302b;box-shadow:0 3px #318773}
+.four .key.down,.four .cell.down{filter:brightness(1.3)}
+@media(orientation:landscape) and (max-width:720px),(orientation:portrait) and (max-height:720px){
+ .four #mode:before{content:""}.four #link{display:none}
+ .four #mode{max-width:95px;overflow:hidden;text-overflow:ellipsis}
+ .four #bar:has(#laneTools:not([hidden])) #mode{max-width:60px}
+ .four #laneTools button{padding:0 3px;font-size:11px}
+}
+@media(orientation:landscape) and (max-height:355px),(orientation:portrait) and (max-width:355px){
+ #app.four{--gap:4px;padding-block:4px}
+ .four .agents .who{font-size:11px}
+ .four .agents small{font-size:10px}
+ .four .agents .cell{gap:0}
+ .four .agents strong{font-size:13px}
+ #laneHint{line-height:14px}
+}
+@media(orientation:landscape) and (max-height:285px),(orientation:portrait) and (max-width:285px){
+ #laneHint{display:none}
+ #app.four{--gap:3px;grid-template-rows:44px minmax(0,1fr)}
+ .four .agents .who{font-size:10px}
+ .four .agents .cell{padding:0}
+ .four .agents .cell strong{font-size:12px}
+ .four .agents .cell small{font-size:10px}
 }
 
 </style>
 </head>
 <body>
 <div id="app">
- <div id="bar"><span id="mode"></span><span id="host"></span><span id="link"></span><span id="toast" role="status" aria-live="polite" hidden></span><div id="quickAgents" hidden></div><button id="turn" hidden></button><div id="tabs" hidden></div><div id="tools"><button id="more" hidden></button><button id="gear"></button></div></div>
+ <div id="bar"><span id="mode"></span><span id="host"></span><span id="link"></span><span id="toast" role="status" aria-live="polite" hidden></span><div id="laneTools" hidden></div><div id="tabs" hidden></div><div id="tools"><button id="more" hidden></button><button id="gear"></button></div></div>
  <div id="main"><div id="panel"></div><div id="keys"></div></div>
 </div>
 <div class="sheet" id="sheet" hidden></div>
@@ -294,13 +330,14 @@ function render(){
  $('#mode').textContent={agent:allOf?meta(allOf)[0]:'Agent',magic:'Magic Key',ws:'Workspace',del:t('快速删除','Quick delete'),pad:t('触控板','Trackpad'),dict:'Dictate'}[mode];
  const recall=mode==='agent'&&S?.recall;$('#host').textContent=hostName+(recall&&recall.unsure?' · '+t('当前位置未确认','Current place unknown'):'');
  drawTabs();
- $('#quickAgents').hidden=!recall;
- $('#quickAgents').replaceChildren();$('#turn').hidden=true;
- if(recall&&allOf){
-  const reason=S.desktops?.[allOf]?.reason||(!S.desktops?.[allOf]?'desktop_unset':'');
-  $('#quickAgents').innerHTML=colour(allOf,cell('data-act="desktop.open" data-cli="'+esc(allOf)+'"'+(reason?' data-no="'+esc(reason)+'"':''),'gui'+(reason?' off':''),'GUI',nick(allOf)+' Desktop'));
+ app.classList.toggle('four',!!recall);
+ $('#laneTools').hidden=true;
+ $('#laneTools').replaceChildren();
+ if(recall){
+  const current=channels().flatMap(x=>x.places.map(p=>[x.cli,p])).find(([,p])=>p.id===recall.here);
+  $('#host').textContent=current?nick(current[0])+' / '+current[1].name+' · '+spot(current[1]):hostName;
  }
- $('#more').hidden=!recall;$('#more').textContent=allOf?t('返回','Back'):t('全部位置','All places');
+ $('#more').hidden=!recall;$('#more').textContent=allOf?t('返回','Back'):t('全部','All');
  $('#link').textContent=live?mediumLabel()+' · '+t('已连接','Connected'):linkText||t('未连接','Offline');
  const active={agent:0,magic:1,ws:2,del:3,pad:3,dict:4}[mode];
  document.querySelectorAll('.key').forEach((k,i)=>{k.classList.toggle('on',i===active);k.setAttribute('aria-pressed',i===active);k.setAttribute('aria-disabled',!live)});
@@ -319,6 +356,13 @@ const CLI={claude:['Claude Code','claude',1,'Claude'],codex:['Codex','code',2,'C
 const known=c=>Object.hasOwn(CLI,c),meta=c=>known(c)?CLI[c]:[String(c),'agent',5,String(c)],nick=c=>meta(c)[3];
 /* Columns one to three never move. The fourth shows DSH or any newer assistant the Mac lists; choosing it stays on this phone. */
 const FIXED=['claude','codex','pi'];
+function pinOrder(){
+ try{
+  const ids=JSON.parse(store.get('laneOrder','null'));
+  if(Array.isArray(ids)&&ids.length===3&&new Set(ids).size===3&&ids.every(id=>typeof id==='string'&&id))return ids;
+ }catch{}
+ return FIXED;
+}
 let tail=store.get('tail','dsh-tui'),tailShown='',tailAt=-1e9,tabKey='';
 function channels(){
  const R=S?.recall,seen=new Map();if(!R)return [];
@@ -328,11 +372,13 @@ function channels(){
 }
 /* A remembered assistant that is gone falls back to the first one, and is shown again once it returns. */
 function lanes(){
- const all=channels(),fixed=all.filter(x=>FIXED.includes(x.cli)),rest=all.filter(x=>!FIXED.includes(x.cli));
+ const all=channels(),pins=pinOrder();
+ const fixed=pins.map(cli=>all.find(x=>x.cli===cli)||{cli,queue:[],places:[],missing:true});
+ const rest=all.filter(x=>!pins.includes(x.cli));
  return {fixed,rest,pick:rest.find(x=>x.cli===tail)||rest[0]};
 }
 function drawTabs(){
- const {rest,pick}=lanes(),on=mode==='agent'&&rest.length>1,here=S?.recall?.here,el=$('#tabs');
+ const {rest,pick}=lanes(),on=mode==='agent'&&!allOf&&rest.length>1,here=S?.recall?.here,el=$('#tabs');
  el.hidden=!on;app.classList.toggle('tabbed',on);el.style.setProperty('--n',rest.length||1);
  const key=on?JSON.stringify([lang,rest.map(x=>x.cli)]):'';
  if(key!==tabKey){ // rebuilt only when the list changes, so an update cannot swallow a tap
@@ -351,7 +397,7 @@ function pickTail(c){
 }
 $('#tabs').onclick=e=>{const b=e.target.closest('[data-tail]');if(b)pickTail(b.dataset.tail)};
 /* Right after the fourth column changed, a tap there was meant for what it showed before. */
-const tailBusy=el=>mode==='agent'&&!allOf&&performance.now()-tailAt<250&&(el.closest('.agents')||el.closest('#quickAgents'));
+const tailBusy=el=>mode==='agent'&&!allOf&&performance.now()-tailAt<250&&el.dataset.lane==='3';
 let allOf=null,page=0,dirty=false,stamps=[];
 const who=c=>'<span class="who">'+(c==='pi'?'<i>π</i>':ico(meta(c)[1]))+(known(c)?meta(c)[0]:'<span>'+esc(c)+'</span>')+'</span>';
 const desk=p=>p.desktop?t('桌面 ','Desktop ')+p.desktop:t('桌面未知','Desktop unknown');
@@ -362,57 +408,99 @@ function placeCell(c,p){
  if(!p.live)return colour(c,cell('data-act="recall.resume" data-place="'+p.id+'"','gone','<strong>'+t('恢复 · ','Resume · ')+esc(p.name)+'</strong><small>'+t('已退出 · 会话 ','Quit · session ')+esc(p.session)+'</small>',t('恢复 ','Resume ')+p.name));
  return colour(c,cell('data-act="recall.go" data-place="'+p.id+'"'+(p.reason?' data-no="'+p.reason+'"':''),(here?'cur':'')+(p.reason?' off':''),'<strong>'+esc(p.name)+'</strong><small>'+(here?t('当前 · ','Here · '):'')+esc(p.reason?why(p.reason):spot(p))+'</small>',meta(c)[0]+' '+p.name+' '+spot(p)));
 }
-let windowPage=0;
 function recallView(){
  const R=S.recall,{fixed,pick}=lanes(),shown=pick?.cli||'';
- if(tailShown&&shown!==tailShown){tailAt=performance.now();windowPage=0}
+ if(tailShown!==shown&&tailShown)tailAt=performance.now();
  tailShown=shown;
- const visible=pick?[...fixed,pick]:fixed;
- const groups=visible.map(x=>{
+ const columns=[...fixed,pick].map((x,index)=>{
+  const blank='<div class="vacant" aria-hidden="true">·</div>';
+  if(!x||x.missing)return ['<div class="cell off">'+esc(x?nick(x.cli):'—')+'<small>'+t('未连接','Unavailable')+'</small></div>',blank,blank,blank];
   const c=x.cli,attr=' data-cli="'+esc(c)+'"',w=S.desktops?.[c];
   const q=x.queue.map(id=>x.places.find(p=>p.id===id)).filter(p=>p&&p.live!==false&&!p.reason);
-  const cards=q.map((p,i)=>{
-   if(i)return placeCell(c,p).replace('<strong>',who(c)+'<strong>');
-   return colour(c,cell('data-act="recall.next"'+attr,'top'+(R.round===c?' round':''),who(c)+'<strong>'+(p.id===R.here?'':'→ ')+esc(p.name)+'</strong><small>'+esc((p.id===R.here?t('当前 · ','Here · '):'')+spot(p))+'</small>',meta(c)[0]+' → '+p.name));
-  });
+  const head=q[0], nextName=head?'→ '+head.name:t('无终端','No terminal');
+  const note=head?spot(head)+' · '+(x.step?x.step+'/'+x.total:t('共 ','')+q.length):t('点按查看','Tap to view');
+  const title='<span class="who">'+esc(nick(c))+'</span>';
+  const first=colour(c,cell('data-act="recall.next"'+attr+(head?'':' data-no="no_place"'),'top'+(R.round===c?' round':''),title+'<strong>'+esc(nextName)+'</strong><small>'+esc(note)+'</small>',nick(c)+' '+nextName));
+  const history=i=>{
+   const id=x.pinned?x.pinned[i-1]:q[i]?.id;
+   if(!id)return blank;
+   const p=x.places.find(y=>y.id===id);
+   if(!p?.live||p.reason)return '<div class="cell off">'+title+'<small>'+t('已失效','Unavailable')+'</small></div>';
+   return placeCell(c,p).replace('<strong>',title+'<strong>');
+  };
   const reason=w?.reason||(!w?'desktop_unset':'');
-  const gui=colour(c,cell('data-act="desktop.open"'+attr+(reason?' data-no="'+esc(reason)+'"':''),'gui'+(w?.active?' cur':'')+(reason?' off':''),'GUI',nick(c)+' Desktop'));
-  const head=colour(c,cell((q.length?'data-act="places"':'data-act="recall.next" data-no="no_place"')+attr,'shortcut',esc(nick(c)),nick(c)+' · '+t('全部位置','All places')));
-  const wins=reason?[]:(w.windows|| (w.count?[w]:[]));
-  wins.forEach((win,i)=>cards.push(colour(c,cell('data-act="desktop.open"'+attr+(win.id?' data-window="'+win.id+'"':''),'gui'+(win.active?' cur':''),who(c)+'<strong>GUI'+(wins.length>1?' · '+(i+1):'')+'</strong><small>'+esc(desk(win))+'</small>',nick(c)+' Desktop '+(i+1)))));
-  return {cards,head,gui};
+  const gui=colour(c,cell('data-act="desktop.open"'+attr+(reason?' data-no="'+esc(reason)+'"':''),'gui'+(w?.active?' cur':'')+(reason?' off':''),'GUI · '+esc(reason==='desktop_unset'?t('未绑定','Unbound'):nick(c))+(w?.count>1?' × '+w.count:''),nick(c)+' Desktop'));
+  return [first,history(1),history(2),gui].map(html=>html.replace('<button ','<button data-lane="'+index+'" '));
  });
- // Deal by rows, retaining each assistant's column as long as its list has entries.
- const n=groups.reduce((sum,g)=>sum+g.cards.length,0);
- const [rows,cols]=n<=4?[2,2]:n<=6?[2,3]:n<=9?[3,3]:n<=12?[3,4]:[4,4];
- const pages=Math.max(1,Math.ceil(n/16));windowPage=Math.min(windowPage,pages-1);
- const nextPage=$('#turn');nextPage.hidden=pages===1;nextPage.textContent=(windowPage+1)+'/'+pages+' ›';
- // Keep balanced lanes vertical. Excess windows fill unused cells, then new pages.
- const perPage=rows*cols, list=Array(pages*perPage), spill=[];
- groups.forEach(({cards},column)=>cards.forEach((card,row)=>{
-  if(column<cols&&row<rows&&groups.length<=cols)list[row*cols+column]=card;
-  else spill.push(card);
- }));
- for(let i=0;i<list.length;i++)if(!list[i])list[i]=spill.shift()||'<div class="vacant" aria-hidden="true">·</div>';
- $('#quickAgents').innerHTML=groups.map(g=>'<div>'+g.head+g.gui+'</div>').join('');
- const slots=list.slice(windowPage*perPage,(windowPage+1)*perPage);
- return '<div class="grid agents r'+rows+' c'+cols+'" data-windows="'+n+'">'+slots.join('')+'</div>';
+ return '<div class="grid agents">'+[0,1,2,3].map(row=>columns.map(col=>col[row]).join('')).join('')+'</div><div id="laneHint">'+t('长按首格看全部　·　连按回溯本列所有终端　·　虚线为空位','Hold top for all · Tap repeatedly to cycle terminals · Dashes are empty')+'</div>';
 }
-$('#turn').onclick=()=>{if(press||pad)return;const n=+$('.agents').dataset.windows;windowPage=(windowPage+1)%Math.ceil(n/16);tailAt=performance.now();render()};
 
-function placesView(){
- const c=allOf,all=channels().find(x=>x.cli===c).places,pages=Math.max(1,Math.ceil(all.length/7)),f=S.fresh?.find(x=>x.cli===c)||{reason:'unbound'};page%=pages;
- let out=all.slice(page*7,page*7+7).map(p=>placeCell(c,p)).join('');
- for(let i=all.slice(page*7,page*7+7).length;i<7;i++)out+=!all.length&&i===0?'<div class="cell off"><small>'+t('还没有记录','Nothing recorded yet')+'</small></div>':'<div></div>';
- out+=pages>1?cell('data-act="page"','',ico('right')+'<small>'+t('更多 ','More ')+(page+1)+'/'+pages+'</small>',t('更多','More')):'<div></div>';
- out+=colour(c,cell('data-act="recall.new" data-cli="'+esc(c)+'"'+(f.reason?' data-no="'+f.reason+'"':''),'top'+(f.reason?' off':''),'<strong>＋ '+t('新开','New')+'</strong><small>'+esc(f.folder?meta(c)[0]+' · '+f.folder:why(f.reason))+'</small>',t('新开 ','New ')+meta(c)[0]));
- return '<div class="grid">'+out+'</div>';
+// Keep seat numbers independent of MRU. Release a seat only when its terminal exits.
+const seats=new Map();
+function seatList(x){
+ if(!seats.has(x.cli)){
+  try{const saved=JSON.parse(store.get('seats.'+x.cli,'[]'));if(Array.isArray(saved))seats.set(x.cli,saved)}catch{}
+ }
+ const ids=seats.get(x.cli)||[],live=new Map(x.places.filter(p=>p.live).map(p=>[p.id,p]));
+ for(let i=0;i<ids.length;i++)if(!live.has(ids[i]))ids[i]=null;
+ const used=new Set(ids);
+ for(const id of [...x.queue,...live.keys()])if(live.has(id)&&!used.has(id)){
+  const hole=ids.indexOf(null);ids[hole<0?ids.length:hole]=id;used.add(id);
+ }
+ while(ids.length&&!ids.at(-1))ids.pop();
+ seats.set(x.cli,ids);
+ const key='seats.'+x.cli,value=JSON.stringify(ids);if(store.get(key)!==value)store.set(key,value);
+ return ids.map(id=>live.get(id));
 }
+const seatNum=n=>String(n+1).padStart(2,'0');
+function findSeat(c){
+ const list=seatList(channels().find(x=>x.cli===c));
+ openSheet('<h1>'+esc(nick(c))+' · '+t('查编号','Find number')+'</h1><input id="seat" type="number" min="1" max="'+list.length+'"><p id="seatMsg"></p><div class="opts"><button id="backSeat">'+t('返回','Back')+'</button><button id="goSeat">'+t('查看','Show')+'</button></div>',{
+  '#backSeat':closeSheet,'#goSeat':()=>{
+   const n=Number($('#seat').value)-1,p=list[n];
+   if(!Number.isInteger(n)||!p){$('#seatMsg').textContent=t('编号为空','Empty slot');return}
+   closeSheet();if(allOf!==c)return;
+   if(n<32){page=Math.floor(n/16);render();return}
+   openSheet('<h1>'+seatNum(n)+' · '+esc(p.name)+'</h1><p>'+esc(spot(p))+'</p><div class="opts"><button id="noSeat">'+t('返回','Back')+'</button><button id="yesSeat">'+t('切换','Switch')+'</button></div>',{
+    '#noSeat':closeSheet,'#yesSeat':()=>{closeSheet();if(allOf===c&&channels().find(x=>x.cli===c)?.places.some(x=>x.id===p.id&&x.live&&!x.reason)&&send('recall.go',{place:p.id})){allOf=null;render()}}});
+  }
+ });
+ $('#seat').onkeydown=e=>{if(e.key==='Enter')$('#goSeat').click()};
+}
+function placesView(){
+ const c=allOf,x=channels().find(x=>x.cli===c),list=seatList(x),tools=$('#laneTools');
+ const exited=x.places.filter(p=>!p.live),f=S.fresh?.find(x=>x.cli===c)||{reason:'unbound'};
+ const attr=' data-cli="'+esc(c)+'"';
+ if(list.length<=16)page=0;
+ tools.hidden=false;
+ tools.innerHTML=(list.length>32?cell('data-act="locate"'+attr,'',t('查编号','Find')):'')+
+  (list.length>16?cell('data-act="page"','',page?t('上一页','Prev'):t('下一页','Next')):'')+
+  (exited.length?'<button id="restoreList">'+t('恢复','Restore')+'</button>':'')+
+  cell('data-act="recall.new"'+attr+(f.reason?' data-no="'+esc(f.reason)+'"':''),f.reason?'off':'',t('＋ 新开','＋ New'),nick(c)+' New');
+ if(exited.length)$('#restoreList').onclick=()=>{
+  openSheet('<h1>'+esc(nick(c))+' · '+t('恢复会话','Restore session')+'</h1><div class="opts">'+exited.map((p,i)=>'<button data-resume="'+i+'">'+esc(p.name)+' · '+esc(p.session)+'</button>').join('')+'</div><button id="noResume">'+t('返回','Back')+'</button>',{
+   '#noResume':closeSheet,'[data-resume]':b=>{const p=exited[+b.dataset.resume];closeSheet();if(allOf===c&&channels().find(x=>x.cli===c)?.places.some(x=>x.id===p.id&&!x.live)&&send('recall.resume',{place:p.id})){allOf=null;render()}}
+  });
+ };
+ $('#host').textContent=x.queue.length+t(' 个终端',' terminals');
+ let out='';
+ for(let i=16*page;i<16*(page+1);i++){
+  const p=list[i];
+  out+=p?placeCell(c,p).replace('<strong>','<strong>'+seatNum(i)+'　'):'<div></div>';
+ }
+ return '<div class="grid directory">'+out+'</div><div id="laneHint">'+(page+1)+' / '+(list.length>16?2:1)+'　·　'+t('固定编号，切换后位置不变','Numbers stay fixed when switching')+'</div>';
+}
+
 /* When a cell gets different content just before the finger lands, that tap was meant for something else. */
 function stampCells(){const now=performance.now(),next=[...panel.querySelectorAll('.grid>*')].map((e,i)=>{const k=(e.dataset.act||'')+(e.dataset.place||e.dataset.cli||'')+(e.dataset.window||'');return stamps[i]?.k===k?stamps[i]:{k,at:now}});stamps=mode==='agent'?next:[]}
-const settled=el=>{if(el.closest('#quickAgents'))return true;const i=[...el.parentElement.children].indexOf(el);return !stamps[i]||performance.now()-stamps[i].at>=250};
+const settled=el=>{if(el.closest('#laneTools'))return true;const i=[...el.parentElement.children].indexOf(el);return !stamps[i]||performance.now()-stamps[i].at>=250};
 function showAll(c){allOf=c;page=0;stamps=[];render()}
-$('#more').onclick=()=>{if(allOf){allOf=null;stamps=[];render();return}const R=S?.recall;if(R)showAll(channels().find(x=>x.places.some(p=>p.id===R.here))?.cli||R.clis.find(x=>x.places?.length)?.cli||'claude')};
+$('#more').onclick=()=>{
+ if(press||pad)return;
+ if(allOf){allOf=null;stamps=[];render();return}
+ openSheet('<h1>'+t('全部 · 选择 Agent','All · Select agent')+'</h1><div class="opts">'+channels().map(x=>'<button data-show="'+esc(x.cli)+'">'+esc(nick(x.cli))+' · '+x.queue.length+'</button>').join('')+'</div><button id="cancelAllPlaces">'+t('返回','Back')+'</button>',{
+ '[data-show]':b=>{closeSheet();showAll(b.dataset.show)},'#cancelAllPlaces':closeSheet});
+};
 function agentView(){if(S?.recall)return allOf?placesView():recallView();return nine(n=>{const a=S?.agents.find(x=>x.slot===n);
  return a?cell('data-act="agent.select" data-slot="'+n+'"',a.enabled?'':'off',glyph(a.icon)+'<span>'+esc(a.name)+'</span><small>'+esc(agentNote(a))+'</small>',n+' '+a.name+(a.do?' '+verb(a.do):''))
  :cell('data-act="agent.select" data-slot="'+n+'" data-no="unbound"','off','<b class="glyph">'+n+'</b><small>'+t('未配置','Not set')+'</small>',n+' '+t('未配置','Not set'))})}
@@ -421,7 +509,9 @@ function magicView(){return nine(n=>{const m=S?.magic.find(x=>x.slot===n)||{kind
  return cell('data-act="magic.trigger" data-slot="'+n+'"'+(m.enabled?'':' data-no="'+(m.reason||'unbound')+'"'),(m.kind==='phrase'?'ph':m.kind==='lock'?'lock':'')+(m.enabled?'':' off'),ico(m.icon)+'<span>'+esc(l)+'</span>'+(m.text&&m.text!==l?'<small>'+esc(m.text)+'</small>':''),l)})}
 function wsView(){const w=S?.workspace;
  if(w&&!w.direct.some(Boolean))return '<div class="grid step">'+[['ws.left','left',t('左一个桌面','Previous')],['ws.right','right',t('右一个桌面','Next')]].map(([a,i,l])=>cell('data-act="'+a+'"'+(w.step?'':' data-no="no_hotkey"'),w.step?'':'off',ico(i)+'<span>'+l+'</span>',l)).join('')+'</div>';
- return nine(n=>{const ok=w&&w.direct[n-1],no=w&&w.count&&n>w.count?'no_space':'no_hotkey';
+ return nine(n=>{
+ if(n===9&&w?.count>0&&w.count<9&&!w.direct[8])return cell('data-act="ws.back"','wsBack','<b class="glyph">↩</b><span>Back</span>',t('返回上一个桌面','Back to previous desktop'));
+ const ok=w&&w.direct[n-1],no=w&&w.count&&n>w.count?'no_space':'no_hotkey';
  return cell('data-act="ws.goto" data-slot="'+n+'"'+(ok?'':' data-no="'+no+'"'),(ok?'':'off')+(w&&w.current===n?' cur':''),'<b class="glyph">'+n+'</b><small>'+(ok||!w?t('桌面','Desktop'):no==='no_space'?t('无','None'):t('无快捷键','No shortcut'))+'</small>',t('桌面 ','Desktop ')+n)})}
 function delView(){return '<div class="grid two">'+[['word','删词','Word'],['sentence','删句','Sentence'],['line','删行','Line'],['all','清空输入','Clear input']].map(([u,z,e])=>{const ok=!units||units.includes(u);
  return cell('data-act="del.'+u+'"'+(ok?'':' data-no="range_unsupported"'),ok?'':'off',ico('del')+'<span>'+t(z,e)+'</span>',t(z,e))}).join('')+'</div><div id="timer"></div>'}
@@ -520,12 +610,19 @@ function tapKey(i,down,up){
 function tapCell(el){
  lastWs=-1e9;const d=el.dataset;
  if(d.cli&&!channels().some(x=>x.cli===d.cli)){toast(why('just_changed'),true);return} // it left while the finger was down
+ if(d.act==='ws.back'&&!(S?.workspace?.count>0&&S.workspace.count<9&&!S.workspace.direct[8]))return;
  if(d.act==='exit'){setMode(base);return}
- if(d.act==='page'){page++;stamps=[];render();return}
+ if(d.act==='page'){page=1-page;stamps=[];render();return}
+ if(d.act==='locate'){findSeat(d.cli);return}
  if(d.act==='places'||(d.act==='recall.next'&&d.no==='no_place')){showAll(d.cli);return}
  if(d.no){toast(why(d.no),true);return}
  if(d.act==='desktop.open'){send(d.act,d.window?{cli:d.cli,window:+d.window}:{cli:d.cli},el);return}
  if(d.act.startsWith('recall.')){
+  if(d.act==='recall.new'&&!el.dataset.confirm){
+   const c=d.cli;
+   openSheet('<h1>'+t('确认新开 ','Start ')+esc(nick(c))+'?</h1><div class="opts"><button id="noNew">'+t('取消','Cancel')+'</button><button id="yesNew" class="go">'+t('确认','Confirm')+'</button></div>',{
+    '#noNew':closeSheet,'#yesNew':()=>{closeSheet();const button=$('#laneTools [data-act="recall.new"]');if(button&&button.dataset.cli===c&&!button.dataset.no){button.dataset.confirm='yes';tapCell(button)}}});return;
+  }
   if(!send(d.act,d.place?{place:d.place}:{cli:d.cli},el))return;
   if(allOf){allOf=null;stamps=[];render()}return;
  }
@@ -784,16 +881,27 @@ function sheetCheck(n){openSheet('<h1>'+t('在 Mac 上确认','Confirm on the Ma
 function sheetWelcome(){openSheet('<h1>'+t('已连接 ','Connected to ')+esc(hostName)+'</h1>'+choices()+'<p>'+t('选择语言和主题，之后可在设置里修改。','Choose a language and theme. You can change them later in Settings.')+'</p>'+looks()+'<button class="go" id="done">'+t('开始使用','Start')+'</button>',{...paths,...lookBind(sheetWelcome),'#done':()=>{store.set('setup','1');closeSheet()}})}
 function sheetTaken(){openSheet('<h1>'+t('已由另一台设备接管','Another device took over')+'</h1><p>'+t('同一时间只允许一台设备控制。','Only one device can control the Mac at a time.')+'</p><button class="go" id="back">'+t('在这台设备上继续','Use this device')+'</button>',{'#back':()=>{closeSheet();tries=0;connect()}})}
 let armed='';
+function laneSettings(draft=[...pinOrder()],pos=0){
+ const list=channels().map(x=>x.cli);
+ const positions=draft.map((c,i)=>'<button data-pos="'+i+'" class="'+(i===pos?'on':'')+'">'+(i+1)+' · '+esc(nick(c))+'</button>').join('');
+ const choices=list.map(c=>'<button data-pin="'+esc(c)+'" class="'+(draft[pos]===c?'on':'')+'">'+esc(nick(c))+'</button>').join('');
+ openSheet('<h1>'+t('固定前三列','Pin first 3')+'</h1><div class="opts">'+positions+'</div><p>'+t('先点列号，再选 Agent。已固定的会交换位置，其余共用第四列。','Choose a column, then an agent. Pinned agents swap positions. Others share column 4.')+'</p><div id="pinSet">'+choices+'</div><div class="opts"><button id="cancelPins">'+t('取消','Cancel')+'</button><button id="defaults">'+t('恢复默认','Defaults')+'</button><button class="go" id="savePins">'+t('保存','Save')+'</button></div>',{
+  '[data-pos]':b=>laneSettings(draft,+b.dataset.pos),
+  '[data-pin]':b=>{const c=b.dataset.pin,i=draft.indexOf(c);if(i>=0)draft[i]=draft[pos];draft[pos]=c;laneSettings(draft,(pos+1)%3)},
+  '#cancelPins':sheetSettings,'#defaults':()=>laneSettings([...FIXED],0),
+  '#savePins':()=>{store.set('laneOrder',JSON.stringify(draft));allOf=null;stamps=[];armed='';closeSheet()}
+ });
+}
 function sheetSettings(){
  const canFull=!!document.documentElement.requestFullscreen,canBuzz=!!navigator.vibrate,canWake=!!navigator.wakeLock;
  const tips=[!canWake&&t('常亮不可用：请在系统设置里延长自动锁定时间。','Keep awake is unavailable: extend auto-lock in system settings.'),!canFull&&t('全屏不可用：可从分享菜单添加到主屏幕，添加后需重新配对。','Full screen is unavailable: add to the Home Screen, then pair again.'),!canBuzz&&t('此浏览器不支持震动。','This browser has no vibration.')].filter(Boolean).join(' ');
  const tog=(k,ok,z,e)=>'<button data-tog="'+k+'" '+(ok?'':'disabled ')+'class="'+(ok&&store.get(k,'1')==='1'?'on':'')+'" aria-pressed="'+(ok&&store.get(k,'1')==='1')+'">'+t(z,e)+'</button>';
- openSheet('<h1>'+t('设置','Settings')+'</h1><button id="connections">'+t('连接方式','Connection')+' · '+mediumLabel()+'</button>'+looks()+'<div class="opts">'+tog('wake',canWake,'常亮','Keep awake')+tog('buzz',canBuzz,'震动','Vibrate')+'<button id="full" '+(canFull?'':'disabled')+'>'+t('全屏','Full screen')+'</button><button data-arm="unpair" '+(ident?'':'disabled')+'>'+(armed==='unpair'?t('再点确认','Tap again'):t('解除配对','Unpair'))+'</button><button data-arm="wipe">'+(armed==='wipe'?t('再点确认','Tap again'):t('清除偏好','Clear preferences'))+'</button><button class="go" id="close">'+t('完成','Done')+'</button></div>'+(tips?'<p>'+tips+'</p>':''),{
- ...lookBind(sheetSettings),'#connections':()=>connections(),
+ openSheet('<h1>'+t('设置','Settings')+'</h1><div class="opts pairOptions"><button id="laneConfig">'+t('固定前三列','Pin first 3')+'</button><button id="connections">'+t('连接方式','Connection')+' · '+mediumLabel()+'</button></div>'+looks()+'<div class="opts">'+tog('wake',canWake,'常亮','Keep awake')+tog('buzz',canBuzz,'震动','Vibrate')+'<button id="full" '+(canFull?'':'disabled')+'>'+t('全屏','Full screen')+'</button><button data-arm="unpair" '+(ident?'':'disabled')+'>'+(armed==='unpair'?t('再点确认','Tap again'):t('解除配对','Unpair'))+'</button><button data-arm="wipe">'+(armed==='wipe'?t('再点确认','Tap again'):t('清除偏好','Clear preferences'))+'</button><button class="go" id="close">'+t('完成','Done')+'</button></div>'+(tips?'<p>'+tips+'</p>':''),{
+ ...lookBind(sheetSettings),'#connections':()=>connections(),'#laneConfig':()=>laneSettings(),
  '[data-tog]':b=>{const k=b.dataset.tog,on=store.get(k,'1')!=='1';store.set(k,on?'1':'0');if(k==='wake'){if(on)keepAwake();else wake?.release()}sheetSettings()},
  '#full':toggleFull,'#close':()=>{armed='';ident?closeSheet():sheetPair()},
  '[data-arm]':b=>{const k=b.dataset.arm;if(armed!==k){armed=k;sheetSettings();return}armed='';
-  if(k==='wipe'){store.clear();tail='dsh-tui';lang='zh';theme='cool';base=mode='agent';store.set('setup','1');render();sheetSettings()}
+  if(k==='wipe'){seats.clear();store.clear();tail='dsh-tui';lang='zh';theme='cool';base=mode='agent';store.set('setup','1');render();sheetSettings()}
   else{send0({type:'unpair'});ident=null;dropId();parked=true;const w=ws;ws=null;if(w){w.onclose=w.onmessage=null;setTimeout(()=>w.close(),150)}goOffline();sheetPair(t('已解除配对。','Unpaired.'))}}});
 }
 $('#gear').onclick=()=>{armed='';sheetSettings()};

@@ -9,7 +9,7 @@ export class FakeHelper extends EventEmitter {
     this.log.push({ cmd, ...args });
     if (cmd === 'desktopInventory') return {status:'ok',detail:{apps:Object.fromEntries(args.bundles.map(b=>[b,{running:true, windows:this.front===b?[{id:70,desktop:1,active:true}]:[]}]))}};
     if (cmd === 'app' && args.bundleIds) this.front=args.bundleIds[0];
-    if (cmd === 'caps') return { status: 'ok', detail: { ax: true, post: true, locked: false, workspace: { count: 6, current: this.current, direct: this.direct ?? [1, 1, 1, 1, 1, 1, 0, 0, 0].map(Boolean), step: true } } };
+    if (cmd === 'caps') return { status: 'ok', detail: { ax: true, post: true, locked: false, workspace: { count: this.count ?? 6, current: this.current, direct: this.direct ?? [1, 1, 1, 1, 1, 1, 0, 0, 0].map(Boolean), step: true } } };
     if (cmd === 'resolve') return { status: 'ok', detail: { items: args.items.map(([b]) => ({ bundleId: b, name: b.split('.').at(-1), running: this.running })) } };
     if (cmd === 'procs') return { status: 'ok', detail: { procs: [] } };
     if (cmd === 'windows') return { status: 'ok', detail: { windows: {} } };
@@ -18,7 +18,8 @@ export class FakeHelper extends EventEmitter {
     if (this.delay) await new Promise(r => setTimeout(r, this.delay));
     if (this.reply[cmd]) return this.reply[cmd];
     stage?.({ status: 'dispatched' });
-    if (cmd === 'goto') { this.current = args.n; this.emit('event', 'space'); }
+    if(cmd==='back'&&this.previous!=null){[this.current,this.previous]=[this.previous,this.current];this.emit('event','space')}
+    if (cmd === 'goto') { this.previous=this.current;this.current = args.n; this.emit('event', 'space'); }
     return { status: ['hotkey', 'move', 'tap', 'paste'].includes(cmd) ? 'dispatched' : 'confirmed', ...(cmd === 'del' ? { detail: { units: ['word', 'sentence', 'line', 'all'] } } : {}) };
   }
 }

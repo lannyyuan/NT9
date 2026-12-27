@@ -160,3 +160,18 @@ test('a replaced terminal window rebinds the same pane without adding a visit', 
   assert.equal(old.visited,0);
   done();
 });
+
+test('an entire 33-place walk preserves slots two and three; overflow stays addressable', async () => {
+ const x=await rig(Array.from({length:33},(_,i)=>'proj-'+i));
+ try{
+  const channel=()=>x.r.view().clis.find(c=>c.cli==='codex');
+  const ids=channel().queue;
+  assert.equal(channel().places.length,33);
+  for(let i=0;i<34;i++){
+   const target=ids[i%33];assert.equal((await x.press()).detail.place,target);
+   const after=channel();assert.equal(after.queue[0],ids[(i+1)%33]);
+   assert.deepEqual(after.pinned,ids.slice(1,3));assert.equal(after.step,i%33+1);
+   x.pass(200);
+  }
+ }finally{x.done()}
+});

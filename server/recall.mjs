@@ -221,7 +221,8 @@ export class Recall extends EventEmitter {
     const channel = cli => {
         const r = this.round?.cli === cli ? this.round : null, ids = r ? [...r.ids.slice(r.i), ...r.ids.slice(0, r.i)].filter(id => this.get(id)?.live && !this.get(id).lost) : this.order(cli);
         const mine = this.places.filter(p => p.cli === cli).sort((a, b) => b.live - a.live || recent(a, b));
-        return { cli, queue: ids, places: mine.slice(0, 21).map(show) };
+        return { cli, queue: ids, places: mine.map(show),
+          ...(r ? { pinned: r.ids.slice(1,3), step: r.i || r.ids.length, total: r.ids.length } : {}) };
     };
     // Keep older three-column clients functional throughout a rolling upgrade.
     return { here: this.here, unsure: !!this.unsure, round: this.round?.cli ?? null,

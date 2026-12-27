@@ -187,51 +187,86 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     r.gw.revoke('all'); await r.page.waitForSelector('#code'); await r.page.reload(); await r.page.waitForSelector('#code'); assert.deepEqual(r.errors, []);
   });
   const top = c => `[data-act="recall.next"][data-cli="${c}"]`, text = (r, s) => r.page.textContent(s), CODEX = ['D', 'C', 'B', 'A'].map(n => ['codex', n]);
-  await t.test('A2 adaptive grid, paging and tail switch stay local',async st=>{
-    const r=await rig(st), p=r.page;
-    // Freeze only the fixture's periodic snapshots while injecting channel counts.
+  await t.test('Strict A2: pinned order, tail only, sparse and overflow columns',async st=>{
+    const r=await rig(st),p=r.page;
     const send=r.gw.send.bind(r.gw);
     r.gw.send=(c,m)=>['state','recall'].includes(m.type)?undefined:send(c,m);
-    await sleep(200);
+    await sleep(180);
+    const names=()=>p.$$eval('.agents .top',es=>es.map(e=>e.dataset.cli));
+    const fixed=['claude','codex','pi'];
+    assert.deepEqual(await names(),[...fixed,'dsh-tui']);
     const populate=n=>p.evaluate(n=>{
       const x=S.recall.clis.find(x=>x.cli==='codex');
       x.places=Array.from({length:n},(_,i)=>({id:'demo'+i,name:'Project '+i,cli:x.cli,live:true,desktop:2}));
       x.queue=x.places.map(p=>p.id);render();
-      const grid=document.querySelector('.agents'),css=getComputedStyle(grid);
-      return [css.gridTemplateRows.split(' ').length,css.gridTemplateColumns.split(' ').length];
+      return [...document.querySelectorAll('.agents>*')].map(e=>[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight]);
     },n);
-    for(const [n,rows,cols] of [[0,2,2],[1,2,2],[4,2,2],[5,2,3],[6,2,3],[7,3,3],[9,3,3],[10,3,4],[12,3,4],[13,4,4],[16,4,4],[17,4,4]]){
-      assert.deepEqual(await populate(n),[rows,cols]);
-      assert.equal(await p.locator('.agents button').count(),Math.min(n,16));
+    const geometry=await populate(0);
+    assert.equal(geometry.length,16);
+    for(const n of [1,2,3,4,5,7,16,17,32,33]){
+      assert.deepEqual(await populate(n),geometry);
+      assert.equal(await p.locator('.agents [data-act="recall.go"]').count(),Math.min(n-1,2));
+      assert.equal(await p.locator('.agents .gui').count(),4);
     }
-    await p.click('#turn');assert.equal(await p.locator('.agents button').count(),1);
-    await p.click('#turn');await populate(2);
-    const addChannel=cli=>p.evaluate(cli=>{
-      const place={id:cli+'1',name:'Demo',cli,live:true,desktop:5};
-      S.recall.clis.push({cli,queue:[place.id],places:[place]});render();
-    },cli);
-    const choose=c=>p.locator('[data-tail="'+c+'"]').click();
+    await r.hold(top('codex'),520);
+    assert.equal(await p.locator('.directory button').count(),16);
+    await r.hold('[data-act=page]',40);
+    assert.match(await p.locator('.directory button').first().textContent(),/^17/);
+    await r.hold('[data-act=locate]',40);await p.fill('#seat','33');await p.click('#goSeat');
+    assert.match(await p.textContent('#sheet'),/Project 32/);await p.click('#noSeat');
+    await p.click('#more');
+    await p.click('#gear');await p.click('#laneConfig');
+    await p.click('[data-pin="codex"]');await p.click('[data-pin="dsh-tui"]');await p.click('#savePins');
+    assert.deepEqual(await names(),['codex','dsh-tui','pi','claude']);
+    await p.click('#gear');await p.click('#laneConfig');await p.click('#defaults');await p.click('#savePins');
+    assert.deepEqual(await names(),[...fixed,'dsh-tui']);
+    await p.evaluate(()=>{
+      for(const cli of ['gemini','qwen']){
+        const place={id:cli+'1',name:'Demo',cli,live:true,desktop:5};
+        S.recall.clis.push({cli,queue:[place.id],places:[place]});
+      }render();
+    });
     const before=await p.evaluate(()=>seq);
-    await addChannel('gemini');await choose('gemini');
-    assert.equal(await p.locator('.agents .top[data-cli="gemini"]').count(),1);
-    await addChannel('qwen');await choose('qwen');
-    assert.equal(await p.locator('.agents .top[data-cli="qwen"]').count(),1);
-    await r.hold(top('qwen'),40);
+    await p.click('[data-tail="qwen"]');await r.hold(top('qwen'),40);
     assert.equal(await p.evaluate(()=>seq),before);
     await r.tick(300);await r.hold(top('qwen'),520);
     assert.equal(await p.evaluate(()=>allOf),'qwen');
     await r.hold(r.key(2),50);await r.hold(r.key(0),50);
-    assert.equal(await p.locator('.agents .top[data-cli="qwen"]').count(),1);
-    await populate(17);
-    for(const [width,height] of VIEWS){
+    assert.deepEqual(await names(),[...fixed,'qwen']);
+    for(const [width,height] of [...VIEWS,[875,420],[720,264]]){
       await p.setViewportSize({width,height});
-      assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('.agents button,[data-tail],#quickAgents button,#turn,#gear')].filter(el=>{
-        const b=el.getBoundingClientRect();return !!b.width&&(b.width<43.99||b.height<43.99||b.left<-.1||b.top<-.1||b.right>innerWidth+.1||b.bottom>innerHeight+.1)
+      assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('.agents button,[data-tail],#more,#gear,.key')].filter(el=>{
+        const b=el.getBoundingClientRect();return b.width<43.99||b.height<43.99||b.left<-.1||b.top<-.1||b.right>innerWidth+.1||b.bottom>innerHeight+.1||el.scrollHeight>el.clientHeight+1
       }).map(el=>el.textContent)),[],width+'x'+height);
     }
     await p.evaluate(()=>{S.recall.clis=S.recall.clis.slice(0,3);render()});
-    assert.equal(await p.locator('#quickAgents [data-cli="dsh-tui"]').count(),2);
+    assert.deepEqual(await names(),[...fixed,'dsh-tui']);
     assert.deepEqual(r.mac.log,[]);assert.deepEqual(r.errors,[]);
+  });
+  await t.test('Seven presses walk the complete queue, only preview changes',async st=>{
+    const r=await rig(st,{places:['G','F','E','D','C','B','A'].map(n=>['codex',n])});
+    const history=()=>r.page.$$eval('.agents [data-act="recall.go"] strong',es=>es.map(e=>e.textContent));
+    const fixed=await history();assert.deepEqual(fixed,['C','D']);
+    for(const next of ['C','D','E','F','G','A','B','C']){
+      await r.hold(top('codex'),40);await sleep(110);
+      assert.match(await text(r,top('codex')),new RegExp('→ '+next));assert.deepEqual(await history(),fixed);
+    }
+    assert.deepEqual(r.mac.log,['B','C','D','E','F','G','A','B']);
+    await sleep(1750);assert.equal(r.recall.round,null);assert.match(await text(r,top('codex')),/→ A/);
+    assert.deepEqual(r.errors,[]);
+  });
+  await t.test('Workspace ninth slot toggles history only if desktop 9 is absent',async st=>{
+    const r=await rig(st);
+    await r.hold(r.key(2),40);await r.hold('[data-slot="2"]',40);await sleep(160);
+    for(const n of [3,2,3]){
+      await r.hold('.grid>:nth-child(9)',40);await sleep(150);
+      assert(await r.page.$('.cell.cur[data-slot="'+n+'"]'));
+    }
+    assert.deepEqual(r.sent(),['goto.2','back','back','back']);
+    r.helper.count=9;r.helper.direct=Array(9).fill(true);r.gw.refresh();await sleep(160);
+    await r.hold('[data-slot="9"]',40);assert.equal(r.sent().at(-1),'goto.9');
+    r.helper.direct[8]=false;r.gw.refresh();await sleep(160);
+    assert(await r.page.$('[data-slot="9"].off'));assert.equal(await r.page.$('[data-act="ws.back"]'),null);
   });
 
   await t.test('four agents expose separate terminal and GUI controls on the same screen', async st => {
@@ -265,16 +300,16 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert(!/C/.test((await r.page.$$eval('[data-act="recall.go"]', l => l.map(e => e.querySelector('strong').textContent))).join())); assert.equal(await r.page.$('[data-act="recall.resume"]'), null, 'nothing on the main grid starts a process');
     await r.hold('[data-act="recall.go"][data-c="2"]', 40); await sleep(80); assert.deepEqual(r.mac.log, ['B']); assert.deepEqual(r.mac.opened, []);
     await r.hold(top('claude'), 40); assert(await r.page.$('[data-act="recall.new"][data-cli="claude"]')); assert.deepEqual(r.mac.opened, []); await r.hold(r.key(0), 40); await r.tick(300);
-    await r.hold(top('codex'), 520); await r.tick(300); await r.hold('[data-act="recall.resume"]', 40); await sleep(80); assert.equal(r.mac.opened.length, 1); assert.equal(r.mac.opened[0].do, 'resume'); assert.equal(await r.mode(), 'Agent');
-    await r.page.click('#more'); await r.tick(300); await r.hold('[data-act="recall.new"]', 40); await sleep(80); assert.equal(r.mac.opened[1].do, 'launch'); assert.deepEqual(r.errors, []);
+    await r.hold(top('codex'), 520); await r.tick(300); await r.page.click('#restoreList');await r.page.click('[data-resume="0"]'); await sleep(80); assert.equal(r.mac.opened.length, 1); assert.equal(r.mac.opened[0].do, 'resume'); assert.equal(await r.mode(), 'Agent');
+    await r.page.click('#more');await r.page.click('[data-show="codex"]'); await r.tick(300); await r.hold('[data-act="recall.new"]', 40);await r.page.click('#yesNew'); await sleep(80); assert.equal(r.mac.opened[1].do, 'launch'); assert.deepEqual(r.errors, []);
   });
   await t.test('Recall: a cell that changed under the finger ignores that tap; pushes wait while a finger is down', async st => {
     const r = await rig(st, { places: CODEX }); await r.tick(300); const second = () => r.page.textContent('.agents [data-act="recall.go"][data-c="2"] strong'); assert.equal(await second(), 'C');
     await r.ev('.agents [data-act="recall.go"][data-c="2"]', 'down', r.at()); r.mac.front = r.mac.insts.find(i => i.project === 'D'); await r.recall.watch(); await sleep(60); assert.equal(await second(), 'C', 'no redraw while pressed'); await r.ev('.agents [data-act="recall.go"][data-c="2"]', 'up', r.at() + 40); await sleep(80); assert.deepEqual(r.mac.log, ['C'], 'the place that was shown'); r.skip(1000);
     await r.hold('.agents [data-act="recall.go"][data-c="2"]', 40); assert.deepEqual(r.mac.log, ['C']); assert.match(await text(r, '#toast'), /刚刚变化/); await r.tick(260); await r.hold('.agents [data-act="recall.go"][data-c="2"]', 40); await sleep(80); assert.equal(r.mac.log.length, 2);
   });
-  await t.test('Recall: more than seven places are paged; another key or a lost link ends the round', async st => {
-    const r = await rig(st, { places: Array.from({ length: 9 }, (_, i) => ['claude', 'P' + i]) }); await r.hold(top('claude'), 520); assert.equal((await r.page.$$('[data-act="recall.go"]')).length, 7); await r.hold('[data-act="page"]', 40); assert.equal((await r.page.$$('[data-act="recall.go"]')).length, 2);
+  await t.test('Recall: more than sixteen places are paged; another key or a lost link ends the round', async st => {
+    const r = await rig(st, { places: Array.from({ length: 18 }, (_, i) => ['claude', 'P' + i]) }); await r.hold(top('claude'), 520); assert.equal((await r.page.$$('[data-act="recall.go"]')).length, 16); await r.hold('[data-act="page"]', 40); assert.equal((await r.page.$$('[data-act="recall.go"]')).length, 2);
     await r.hold(r.key(0), 40); await r.hold(top('claude'), 40); await sleep(60); assert.equal(r.recall.round.cli, 'claude'); await r.hold(r.key(3), 40); await sleep(40); assert.equal(r.recall.round, null);
     await r.hold(r.key(0), 40); await r.hold(top('claude'), 40); await sleep(60); for (const ws of r.gw.wss.clients) ws.terminate(); await sleep(60); assert.equal(r.recall.round, null);
   });
