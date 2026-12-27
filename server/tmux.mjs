@@ -2,7 +2,7 @@
 import { execFile } from 'node:child_process';
 
 export const tmux = (args, socket) => new Promise(ok =>
-  execFile('tmux', [...(socket ? ['-L', socket] : []), ...args], { timeout: 1500 }, (err, out) => ok(err ? null : out)));
+  execFile('tmux', ['-u', ...(socket ? ['-L', socket] : []), ...args], { timeout: 1500 }, (err, out) => ok(err ? null : out)));
 
 const FMT = '#{pane_id}\t#{session_name}:#{window_index}.#{pane_index}\t#{pane_current_command}\t#{pane_dead}\t#{session_attached}\t#{window_active}#{pane_active}\t#{pane_in_mode}';
 export async function findPane(a) {

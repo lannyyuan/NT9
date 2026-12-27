@@ -29,13 +29,21 @@ export class MacPlaces {
   /** @param o {helper, cli, config: () => config} */
   constructor(o) { Object.assign(this, o); this.sockets = new Map(); this.heard = new Set(); }
   get terminals() { return this.config().terminals; }
-  tm(socket, ...args) { return new Promise(ok => execFile(this.cli.which('tmux') ?? 'tmux', ['-S', socket, ...args], { env: this.cli.env, timeout: 1500 }, (e, out) => ok(e ? null : out))); }
+  tm(socket, ...args) { return new Promise(ok => execFile(this.cli.which('tmux') ?? 'tmux', ['-u', '-S', socket, ...args], { env: this.cli.env, timeout: 1500 }, (e, out) => ok(e ? null : out))); }
   rows(text, fields) { return (text ?? '').split('\n').filter(Boolean).map(l => { const v = l.split('\t'); return Object.fromEntries(fields.map((f, i) => [f, v[i] ?? ''])); }); }
 
   /** The socket of a running tmux server. Asks only when an assistant runs under a server not seen before. */
   async socketOf(server) {
     if (!this.sockets.has(server)) {
       const dir = path.join(this.cli.env.TMUX_TMPDIR || '/tmp', `tmux-${process.getuid()}`);
+      // Ignore stale sockets from terminated test servers on the normal path.
+      const paths = await new Promise(ok => execFile('/usr/sbin/lsof', ['-nP','-a','-p',String(server),'-U','-Fn'], {timeout: 800}, (_, out) => ok(out || '')));
+      for (const line of paths.split('\n')) {
+        if (!line.startsWith('n/')) continue;
+        const s = path.join(dir, path.basename(line.slice(1)));
+        if (![s, '/private' + s].includes(line.slice(1))) continue;
+        if (Number(await this.tm(s, 'display-message', '-p', '#{pid}')) === server) { this.sockets.set(server, s); return s; }
+      }
       let names = []; try { names = fs.readdirSync(dir); } catch { }
       for (const n of names) { const s = path.join(dir, n); if ([...this.sockets.values()].includes(s)) continue; const pid = Number((await this.tm(s, 'display-message', '-p', '#{pid}'))?.trim()); if (pid) this.sockets.set(pid, s); }
       if (!this.sockets.has(server)) this.sockets.set(server, null);
@@ -65,7 +73,7 @@ export class MacPlaces {
       for (const i of insts.filter(x => x.server === server)) {
         const mine = panes.filter(p => p.pane_tty === `/dev/${i.tty}`), p = mine.find(q => clients.some(c => c.session_name === q.session_name)) ?? mine[0]; if (!p) continue;
         i.tmux = { socket, pane: p.pane_id, session: p.session_name, index: p.window_index, name: p.window_name, visible: p.pane_active === '1' && p.window_active === '1', clients: clients.filter(c => c.session_name === p.session_name) };
-        if (p['@nt9_cli'] === i.cli) { i.owned = true; i.name = p.session_name; i.known = p['@nt9_session'] || null; }
+        if (p['@nt9_cli'] === i.cli && path.basename(socket) === this.cli.socket) { i.owned = true; i.name = p.session_name; i.known = p['@nt9_session'] || null; }
       }
     }
     return insts;
@@ -86,15 +94,16 @@ export class MacPlaces {
         cands.push({ i, c, k: `${i.key}@${c.client_tty}`, ttys: [path.basename(c.client_tty)], titles: i.owned ? [this.cli.title(i)] : std ? [`${i.tmux.session}:${i.tmux.index}:${i.tmux.name} - `] : [] });
       }
     }
-    const r = (await this.helper.call('focused', { cands: cands.map(({ k, ttys, titles, name, folder }) => ({ k, ttys, titles, ...(folder ? { name, folder } : {}) })) })).detail;
+    const r = (await this.helper.call('focused', { tty: true, cands: cands.map(({ k, ttys, titles, name, folder }) => ({ k, ttys, titles, ...(folder ? { name, folder } : {}) })) })).detail;
     if (!r || r.pid !== front.pid || !r.window) return { sig: null, inst: null, terminal: true };
     const flagged = [...new Set(insts.flatMap(i => i.tmux?.clients ?? []))].filter(c => c.focused && this.heard.has(c.key) && inApp(c.parents)).map(c => c.key);
-    const ways = [r.hits.title, r.hits.tty, new Set(flagged).size === 1 ? cands.filter(x => x.c?.key === flagged[0]).map(x => x.k) : [], r.hits.folder];
+    const ways = r.terminalTTY ? [cands.filter(x => x.ttys.includes(path.basename(r.terminalTTY))).map(x => x.k)] : [r.hits.title, r.hits.tty, new Set(flagged).size === 1 ? cands.filter(x => x.c?.key === flagged[0]).map(x => x.k) : [], r.hits.folder];
     const found = new Set(ways.filter(w => w.length === 1).map(w => w[0])); // two kinds of evidence must not disagree
     const hit = found.size === 1 ? cands.find(x => found.has(x.k)) : null;
-    return { sig: `${r.pid}:${r.window}:${r.space}:${hit?.k ?? '?'}`, inst: hit?.i ?? null, terminal: true, term: front.bundleId, pid: r.pid, window: r.window, space: r.space, desktop: r.desktop, client: hit?.c?.key ?? null };
+    return { verifiedTTY: !!r.terminalTTY, sig: `${r.pid}:${r.window}:${r.space}:${hit?.k ?? '?'}`, inst: hit?.i ?? null, terminal: true, term: front.bundleId, pid: r.pid, window: r.window, space: r.space, desktop: r.desktop, client: hit?.c?.key ?? null };
   }
   async still(f) { const r = (await this.helper.call('focused', { cands: [] })).detail; return !!r && r.pid === f.pid && r.window === f.window; }
+  project(i) { return projectName(i.folder); }
   async identify(i) { return { session: await this.cli.sessionOf({ cli: i.cli, pid: i.pid, session: i.known ?? null }), project: projectName(i.folder) }; }
   async windows(ids) { return (await this.helper.call('windows', { ids })).detail?.windows ?? null; }
   /** Why a running place cannot be switched to, or null. */

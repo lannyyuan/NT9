@@ -483,6 +483,28 @@ func windowOwners() -> [CGWindowID: pid_t] {
     return m
 }
 /// Which candidates a window title and folder point to. The title itself never leaves this process.
+// Read only the selected terminal device. Never prompt for Automation permission.
+private var terminalQueries: [String: NSAppleScript] = [:]
+func terminalDevice(_ app: String, _ window: CGWindowID?) -> String? {
+    guard let window, let pid = frontPid else { return nil }
+    let query: String
+    switch app {
+    case "com.googlecode.iterm2": query = "tty of current session of current window"
+    case "com.apple.Terminal": query = "tty of selected tab of front window"
+    default: return nil
+    }
+    let target = NSAppleEventDescriptor(bundleIdentifier: app)
+    guard AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, false) == noErr else { return nil }
+    var error: NSDictionary?
+    let source = "with timeout of 1 second\n tell application id \"\(app)\" to return \(query)\nend timeout"
+    guard let script = terminalQueries[app] ?? NSAppleScript(source: source) else { return nil }
+    terminalQueries[app] = script
+    let result = script.executeAndReturnError(&error)
+    guard error == nil,
+          frontPid == pid, focusedWindow(pid).flatMap(windowNumber) == window,
+          let tty = result.stringValue, tty.hasPrefix("/dev/tty") else { return nil }
+    return tty
+}
 func matches(_ title: String, _ folder: String?, _ cands: [Obj]) -> Obj {
     let words = Set(title.components(separatedBy: CharacterSet.alphanumerics.inverted))
     func hits(_ f: (Obj) -> Bool) -> [String] { cands.filter(f).compactMap { $0["k"] as? String } }
@@ -607,7 +629,8 @@ func handle(_ m: Obj) {
         guard !locked, AXIsProcessTrusted(), let pid = frontPid else { return done(id, "rejected", locked ? "screen_locked" : "no_accessibility") }
         let w = focusedWindow(pid), n = w.flatMap(windowNumber), space = n.flatMap(spaceOf) ?? readSpaces()?.current
         let folder = w.flatMap { attr($0, kAXDocumentAttribute) as? String }.flatMap { URL(string: $0) }.flatMap { $0.isFileURL ? $0.resolvingSymlinksInPath().path : nil }
-        done(id, "ok", nil, ["bundleId": frontBundle ?? "", "pid": pid, "window": n.map { Int($0) } as Any? ?? NSNull(), "space": space as Any? ?? NSNull(), "desktop": desktopNumber(space),
+        let device = m["tty"] as? Bool == true ? terminalDevice(frontBundle ?? "", n) : nil
+        done(id, "ok", nil, ["terminalTTY": device as Any? ?? NSNull(), "bundleId": frontBundle ?? "", "pid": pid, "window": n.map { Int($0) } as Any? ?? NSNull(), "space": space as Any? ?? NSNull(), "desktop": desktopNumber(space),
                              "hits": matches(w.flatMap { attr($0, kAXTitleAttribute) as? String } ?? "", folder, m["cands"] as? [Obj] ?? [])])
     case "match": done(id, "ok", nil, ["hits": matches(m["title"] as? String ?? "", m["folder"] as? String, m["cands"] as? [Obj] ?? [])])
     case "windows":

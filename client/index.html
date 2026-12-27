@@ -261,7 +261,8 @@ function recallView(){
  const R=S.recall,by=R.clis.map(x=>({c:x.cli,q:x.queue.map(id=>x.places.find(p=>p.id===id)).filter(Boolean)}));
  let out='';
  for(let row=0;row<3;row++)for(const {c,q} of by){const p=q[row];
-  if(row===0)out+=colour(c,cell('data-act="recall.next" data-cli="'+c+'"'+(p?'':' data-no="no_place"'),'top'+(R.round===c?' round':''),who(c)+'<strong>'+(p?(p.id===R.here?'':'→ ')+esc(p.name):'—')+'</strong><small>'+(p?(p.id===R.here?t('当前 · ','Here · '):'')+desk(p):t('长按恢复或新开','Hold to resume or start'))+'</small>',CLI[c][0]+(p?' → '+p.name:'')));
+  if(row===0)out+=colour(c,cell('data-act="recall.next" data-cli="'+c+'"'+(p?'':' data-no="no_place"'),'top'+(R.round===c?' round':''),who(c)+'<strong>'+(p?(p.id===R.here?'':'→ ')+esc(p.name):'—')+'</strong><small>'+(p?(p.id===R.here?t('当前 · ','Here · '):'')+desk(p):t('点按查看或新开','Tap for options'))+'</small>',CLI[c][0]+(p?' → '+p.name:'')));
+  else if(!p&&row===2)out+=colour(c,cell('data-act="places" data-cli="'+c+'"','top','<strong>＋ '+t('新开 / 恢复','New / Resume')+'</strong><small>'+CLI[c][0]+'</small>',CLI[c][0]+t(' 新开 / 恢复',' New / Resume')));
   else out+=p?placeCell(c,p):'<div class="cell off"><small>—</small></div>';
  }
  return '<div class="grid">'+out+'</div>';
@@ -383,6 +384,7 @@ function tapCell(el){
  lastWs=-1e9;const d=el.dataset;
  if(d.act==='exit'){setMode(base);return}
  if(d.act==='page'){page++;stamps=[];render();return}
+ if(d.act==='places'||(d.act==='recall.next'&&d.no==='no_place')){showAll(d.cli);return}
  if(d.no){toast(why(d.no),true);return}
  if(d.act.startsWith('recall.')){
   if(!send(d.act,d.place?{place:d.place}:{cli:d.cli},el))return;

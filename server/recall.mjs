@@ -29,7 +29,7 @@ export class Recall extends EventEmitter {
 
   save() {
     if (!this.file) return;
-    const text = JSON.stringify({ v: 1, places: this.places.map(pick) });
+    const text = JSON.stringify({ v: 1, places: this.places.filter(p => p.visited > 0).map(pick) });
     if (text === this.saved) return;
     const tmp = `${this.file}.${process.pid}`;
     fs.writeFileSync(tmp, text, { mode: 0o600 }); fs.renameSync(tmp, this.file); this.saved = text;
@@ -69,6 +69,15 @@ export class Recall extends EventEmitter {
     if (epoch !== this.epoch) return null; // something newer started meanwhile
     this.mark(insts);
     if (f?.inst && same) this.visit(f, who); else this.here = null;
+    // Offer attached sibling panes without manufacturing visits or persisting them.
+    if (same && f?.verifiedTTY && f.inst && f.client) {
+      for (const i of insts) {
+        if (!i.fg || !i.tmux?.clients.some(c => c.key === f.client) || this.places.some(p => p.key === i.key)) continue;
+        this.places.push({ id: crypto.randomBytes(6).toString('base64url'), cli: i.cli, key: i.key, session: null,
+          project: this.mac.project(i), tty: i.tty, owned: !!i.owned, socket: i.tmux.socket, pane: i.tmux.pane,
+          client: f.client, term: f.term, window: f.window, space: f.space, desktop: f.desktop, live: true, inst: i, visited: 0 });
+      }
+    }
     this.terminal = !!f?.terminal;
     this.unsure = !!(f?.terminal && !(f.inst && same));
     await this.locateWindows();

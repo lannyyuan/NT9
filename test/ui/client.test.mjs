@@ -189,7 +189,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
   const top = c => `[data-act="recall.next"][data-cli="${c}"]`, text = (r, s) => r.page.textContent(s), CODEX = ['D', 'C', 'B', 'A'].map(n => ['codex', n]);
   await t.test('Recall: a tap goes at once, repeats walk back, the preview shows the next target', async st => {
     const r = await rig(st, { places: CODEX }); assert.match(await text(r, top('codex')), /Codex→ B/);
-    await r.hold(top('codex'), 40); await sleep(80); assert.deepEqual(r.mac.log, ['B']); assert.match(await text(r, top('codex')), /→ C/); assert(await r.page.$('.cell.top.round[data-cli="codex"]'));
+    await r.hold(top('codex'), 40); await r.page.waitForFunction(s=>document.querySelector(s)?.textContent.includes('→ C'), top('codex'), {timeout:1200}); assert.deepEqual(r.mac.log, ['B']); assert.match(await text(r, top('codex')), /→ C/); assert(await r.page.$('.cell.top.round[data-cli="codex"]'));
     await r.hold(top('codex'), 40); await sleep(80); await r.hold(top('codex'), 40); await sleep(80); assert.deepEqual(r.mac.log, ['B', 'C', 'D']); assert.match(await text(r, '#toast'), /已到 D · 桌面 1/);
     await sleep(1750); assert.equal(await r.page.$('.cell.top.round'), null, 'a pause ends the round'); assert.match(await text(r, top('codex')), /→ C/); assert.deepEqual(r.errors, []);
   });
@@ -206,7 +206,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     const r = await rig(st, { places: [...CODEX, ['pi', 'P']] }); r.mac.quit(r.mac.insts.find(i => i.project === 'C')); await r.recall.watch(); await sleep(60); await r.tick(300);
     assert(!/C/.test((await r.page.$$eval('[data-act="recall.go"]', l => l.map(e => e.querySelector('strong').textContent))).join())); assert.equal(await r.page.$('[data-act="recall.resume"]'), null, 'nothing on the main grid starts a process');
     await r.hold('[data-act="recall.go"][data-c="2"]', 40); await sleep(80); assert.deepEqual(r.mac.log, ['B']); assert.deepEqual(r.mac.opened, []);
-    await r.hold(top('claude'), 40); assert.match(await text(r, '#toast'), /没有可切换/); assert.deepEqual(r.mac.opened, []);
+    await r.hold(top('claude'), 40); assert(await r.page.$('[data-act="recall.new"][data-cli="claude"]')); assert.deepEqual(r.mac.opened, []); await r.hold(r.key(0), 40); await r.tick(300);
     await r.hold(top('codex'), 520); await r.tick(300); await r.hold('[data-act="recall.resume"]', 40); await sleep(80); assert.equal(r.mac.opened.length, 1); assert.equal(r.mac.opened[0].do, 'resume'); assert.equal(await r.mode(), 'Agent');
     await r.page.click('#more'); await r.tick(300); await r.hold('[data-act="recall.new"]', 40); await sleep(80); assert.equal(r.mac.opened[1].do, 'launch'); assert.deepEqual(r.errors, []);
   });

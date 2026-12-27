@@ -48,7 +48,7 @@ export class Cli {
     this.home = { claude: this.env.CLAUDE_CONFIG_DIR ?? expand('~/.claude'), codex: this.env.CODEX_HOME ?? expand('~/.codex'), pi: this.env.PI_CODING_AGENT_DIR ?? expand('~/.pi/agent') };
     this.lastLaunch = {}; this.chain = Promise.resolve();
   }
-  tmux(...args) { return exec(this.which('tmux') ?? 'tmux', ['-L', this.socket, '-f', path.join(ROOT, 'config', 'agents.tmux.conf'), ...args], this.env); }
+  tmux(...args) { return exec(this.which('tmux') ?? 'tmux', ['-u', '-L', this.socket, '-f', path.join(ROOT, 'config', 'agents.tmux.conf'), ...args], this.env); }
   which(name) {
     for (const d of [...(this.env.PATH ?? '').split(':'), expand('~/.local/bin'), '/opt/homebrew/bin', '/usr/local/bin']) {
       if (!d.startsWith('/')) continue;

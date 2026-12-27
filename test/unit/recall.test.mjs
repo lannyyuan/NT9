@@ -104,3 +104,18 @@ test('the file is private and holds positions only; a damaged file is ignored', 
   fs.writeFileSync(x.file, '{oops'); assert.deepEqual(new Recall({ mac: x.mac, file: x.file }).places, []); x.done();
 });
 function tick(ms = 3) { return new Promise(r => setTimeout(r, ms)); }
+
+test('verified client exposes only its own live siblings, never invents visits', async () => {
+  const { mac, r, file, names, visit, done } = await rig([]);
+  const add = (name, key) => mac.add('codex', name, { fg: true, tmux: { clients: [{ key }] } });
+  const a = add('A', 'a'), b = add('B', 'a'); add('C', 'c');
+  const locate = mac.locate.bind(mac);
+  mac.locate = async () => ({ ...await locate(), verifiedTTY: true, client: 'a' });
+  mac.project = i => i.project;
+  await visit(a);
+  assert.deepEqual(names(), ['B', 'A']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)).places.map(p => p.project), ['A']);
+  await visit(b);
+  assert.deepEqual(names(), ['A', 'B']);
+  done();
+});
