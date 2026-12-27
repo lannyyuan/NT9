@@ -122,9 +122,24 @@ test('tmux phrase: verified pane only, checked again before Enter', async () => 
 });
 
 test('desktop targets are fixed and separate from interactive DSH', () => {
-  for (const cli of ['claude','codex']) assert(wellFormed({ action:'desktop.open', cli }));
-  for (const cli of ['dsh-tui','pi','constructor','com.apple.Terminal']) assert(!wellFormed({ action:'desktop.open', cli }));
+  for (const cli of ['claude','codex','pi','dsh-tui']) assert(wellFormed({ action:'desktop.open', cli }));
+  for (const cli of ['constructor','com.apple.Terminal']) assert(!wellFormed({ action:'desktop.open', cli }));
   assert(!wellFormed({ action:'desktop.open', cli:'claude', args:['x'] }));
   assert(wellFormed({ action:'recall.next', cli:'dsh-tui' }));
   assert(wellFormed({ action:'recall.new', cli:'dsh-tui' }));
+});
+
+test('desktop targets require verified windows and never accept unbound Pi', async () => {
+  const calls = [];
+  const helper = {call: async (cmd,args) => {
+    calls.push(cmd);
+    if (cmd==='desktopInventory') return {status:'ok',detail:{apps:{'com.openai.codex':{running:true,windows:[{id:40,active:false,desktop:3}]}}}};
+    return {status:'confirmed'};
+  }};
+  const a = new Actions(JSON.parse(fs.readFileSync(DEFAULT_CONFIG)),helper);
+  assert.equal((await a.run({action:'desktop.open',cli:'pi'})).reason,'desktop_unset');
+  assert.deepEqual(calls,[]);
+  const r = await a.run({action:'desktop.open',cli:'codex'});
+  assert.equal(r.status,'timeout'); assert.equal(r.reason,'window_unverified');
+  assert(calls.includes('raise'));
 });

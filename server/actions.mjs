@@ -5,7 +5,7 @@ import { CLI_NAMES, PLACE_ID, Recall } from './recall.mjs';
 import { MacPlaces } from './places.mjs';
 import path from 'node:path';
 
-const DESKTOP = new Map([['claude', 'com.anthropic.claudefordesktop'], ['codex', 'com.openai.codex']]);
+const DESKTOP = new Map([['claude', 'com.anthropic.claudefordesktop'], ['codex', 'com.openai.codex'], ['dsh-tui','com.deepseek.dsh'], ['pi',null]]);
 const DEL = ['char', 'word', 'sentence', 'line', 'all'];
 export const ACTIONS = new Set(['desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.move', 'pad.tap', 'pad.copy', 'pad.paste', 'dictate']);
 const PHASES = ['press', 'release', 'release_held', 'cancel'];
@@ -31,7 +31,54 @@ export class Actions {
   constructor(config, helper, tmuxApi = tm, cli = {}, recall = {}) {
     this.config = config; this.helper = helper; this.tmux = tmuxApi; this.cli = new Cli({ helper, ...cli });
     this.recall = new Recall({ mac: new MacPlaces({ helper, cli: this.cli, config: () => this.config }), disabled: () => this.config.agentView === 'slots', ...recall });
+    this.desktopApps = new Map(DESKTOP);
+    if (config.piDesktopBundleId) this.desktopApps.set("pi", config.piDesktopBundleId);
     this.talk = { on: false, momentary: false };
+  }
+
+  async inventory() {
+    const bundles = [...this.desktopApps.values()].filter(Boolean);
+    const result = await this.helper.call('desktopInventory', { bundles });
+    return result.detail?.apps;
+  }
+
+  async desktopStatus() {
+    const apps = await this.inventory();
+    return Object.fromEntries([...this.desktopApps].map(([cli, id]) => {
+      const app = apps?.[id], wins = app?.windows ?? [];
+      const first = wins.find(w => w.active) ?? wins[0];
+      return [cli, { count:wins.length, active:!!first?.active, desktop:first?.desktop ?? null,
+        running:!!app?.running, reason:!id ? 'desktop_unset' : !apps ? 'helper_down' : !app ? 'not_installed' : null }];
+    }));
+  }
+
+  async desktopOpen(cli, stage) {
+    const bundleId = this.desktopApps.get(cli);
+    if (!bundleId) return no('desktop_unset');
+    const apps = await this.inventory();
+    if (!apps) return no('helper_down');
+    const app = apps[bundleId];
+    if (!app) return no('not_installed');
+    const wins = app.windows, at = wins.findIndex(w => w.active);
+    // Walk a stable sequence even though macOS reorders windows on activation.
+    const ordered = [...wins].sort((a,b) => a.id-b.id);
+    const target = at < 0 ? wins[0] : ordered[(ordered.findIndex(w=>w.active)+1)%ordered.length];
+    const raise = () => this.helper.call('raise', {bundleId,window:target.id}, stage);
+    const activate = () => this.helper.call('app',{bundleIds:[bundleId],launch:true},stage);
+    let result = target ? await raise() : await activate();
+    if (target && ['window_hidden','no_hotkey','window_missing'].includes(result.reason)) result = await activate();
+    if (result.status === 'rejected') return result;
+    let last;
+    for (let i=0;i<16;i++) {
+      const now = (await this.inventory())?.[bundleId]?.windows ?? [];
+      const front = now.find(w=>w.active);
+      if (front && (!target || front.id===target.id || !now.some(w=>w.id===target.id))) {
+        if (last===front.id) return {status:'confirmed',detail:{did:'activated',desktop:front.desktop,gui:cli}};
+        last=front.id;
+      } else last=null;
+      await sleep(85);
+    }
+    return {status:'timeout',reason:'window_unverified'};
   }
 
   /** What the phone may show as available right now. Contains names from the host config only. */
@@ -60,7 +107,7 @@ export class Actions {
     ];
     const w = caps?.workspace;
     return {
-      ...(slots ? {} : { recall: this.recall.view(), fresh: CLI_NAMES.map(cli => this.fresh(cli)) }),
+      ...(slots ? {} : { recall: this.recall.view(), desktops: await this.desktopStatus(), fresh: CLI_NAMES.map(cli => this.fresh(cli)) }),
       agents, magic, workspace: w ? { count: w.count || null, current: w.current, direct: w.direct, step: w.step } : null,
       dictate: { mode: c.dictate.mode, on: c.dictate.mode === 'startstop' ? this.talk.on : null, reason: c.dictate.mode ? null : 'dictate_unset' },
       autoSubmit: c.autoSubmit, locked: caps?.locked ?? false,
@@ -76,7 +123,9 @@ export class Actions {
   /** Notices desktops and assistants that changed without any event. Returns true when the phone should be told. */
   async recheck() {
     this.helper.call('recheck');
-    if (this.config.agentView !== 'slots') { this.recall.poke(); return false; }
+    if (this.config.agentView !== 'slots') { this.recall.poke();
+      const key = JSON.stringify(await this.desktopStatus());
+      const changed = this.lastDesktop !== key; this.lastDesktop = key; return changed; }
     if (!this.config.agents.some(a => a.kind === 'cli') || this.now() - (this.checked ?? 0) < 4000) return false;
     this.checked = this.now();
     const s = await this.cli.signature(), changed = this.panes !== undefined && s !== this.panes; this.panes = s; return changed;
@@ -85,7 +134,7 @@ export class Actions {
 
   run(m, stage) {
     const h = this.helper, c = this.config, [group, verb] = m.action.split('.');
-    if (m.action === 'desktop.open') return DESKTOP.has(m.cli) ? h.call('app', { bundleIds: [DESKTOP.get(m.cli)], launch: true }, stage) : no('not_installed');
+    if (m.action === 'desktop.open') return this.desktopOpen(m.cli, stage);
     if (group === 'recall') return verb === 'next' ? this.recall.next(m.cli, stage) : verb === 'new' ? this.recall.launch(m.cli, stage) : verb === 'go' ? this.recall.go(m.place, stage) : this.recall.resume(m.place, stage);
     if (m.action === 'agent.select') return this.agent(c.agents.find(a => a.slot === m.slot), stage);
     if (m.action === 'magic.trigger') return this.magic(m.slot, stage);

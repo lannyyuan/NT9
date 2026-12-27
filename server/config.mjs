@@ -25,6 +25,7 @@ export function validate(c) {
   const bad = [];
   const need = (ok, msg) => { if (!ok) bad.push(msg); };
   if (!c || typeof c !== 'object') return ['配置不是 JSON 对象'];
+  need(c.piDesktopBundleId === undefined || (str(c.piDesktopBundleId, 160) && /^[a-zA-Z0-9-]+(?:[.][a-zA-Z0-9-]+)+$/.test(c.piDesktopBundleId)), 'Pi Desktop bundle ID 无效');
   need(c.version === 1, 'version 必须是 1');
   need(typeof c.autoSubmit === 'boolean', 'autoSubmit 必须是 true 或 false');
   need(c.agentView === undefined || ['recall', 'slots'].includes(c.agentView), 'agentView 必须是 recall 或 slots');

@@ -109,15 +109,21 @@ export class MacPlaces {
   }
   async still(f) { const r = (await this.helper.call('focused', { cands: [] })).detail; return !!r && r.pid === f.pid && r.window === f.window; }
   async discover(insts) {
-    if (!this.terminals.includes(ITERM)) return new Map();
-    const inITerm = c => c.parents.some(p => p.name.startsWith('iTermServer') || p.name === 'iTerm2');
-    const candidates = insts.filter(i => i.fg && i.tmux?.clients.some(inITerm));
-    if (!candidates.length) return new Map();
-    const devices = (await this.helper.call('itermWindows')).detail?.devices ?? {};
+
     const found = new Map();
-    for (const i of candidates) {
-      const matches = i.tmux.clients.filter(c => devices[c.client_tty] && inITerm(c));
-      if (matches.length === 1) found.set(i.key, { term: ITERM, window: devices[matches[0].client_tty], client: matches[0].key });
+    for (const term of [ITERM, 'com.apple.Terminal']) {
+      if (!this.terminals.includes(term)) continue;
+      const belongs = parents => parents.some(p => term === ITERM ? p.name.startsWith('iTermServer') || p.name === 'iTerm2' : p.name === 'Terminal');
+      const rows = insts.filter(i => i.fg).flatMap(i => {
+        if (!i.server && !i.tmux) return belongs(i.parents ?? []) ? [{i, tty:'/dev/' + i.tty, client:null}] : [];
+        return (i.tmux?.clients ?? []).filter(c => belongs(c.parents)).map(c => ({i, tty:c.client_tty, client:c.key}));
+      });
+      if (!rows.length) continue;
+      const devices = (await this.helper.call('itermWindows', {bundleId:term})).detail?.devices ?? {};
+      for (const {i,tty,client} of rows) {
+        if (!devices[tty] || rows.filter(x => x.i === i && devices[x.tty]).length !== 1) continue;
+        found.set(i.key, {term, window:devices[tty], client});
+      }
     }
     return found;
   }
@@ -141,7 +147,7 @@ export class MacPlaces {
     }
     const r = await this.helper.call('raise', { bundleId: p.term, window: p.window }, stage);
     if (r.status !== 'confirmed' || !i.tmux) return r;
-    if (p.term === ITERM) {
+    if (p.term === ITERM || (p.term === 'com.apple.Terminal' && i.tmux.clients.some(c=>c.parents.some(p=>p.name==='Terminal')))) {
       const client = i.tmux.clients.find(c => c.key === p.client);
       const now = (await this.helper.call('focused', { tty: true, cands: [] })).detail;
       if (!client || now?.window !== p.window || now.terminalTTY !== client.client_tty) return no('place_moved');

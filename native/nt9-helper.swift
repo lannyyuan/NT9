@@ -534,14 +534,15 @@ func terminalDevice(_ app: String, _ window: CGWindowID?) -> String? {
     return tty
 }
 // Inventory selected sessions without activating a window. Reject reordered snapshots.
-func iTermWindows() -> [String: Int] {
-    let app = "com.googlecode.iterm2"
+func terminalWindows(_ app: String) -> [String: Int] {
+    guard ["com.apple.Terminal", "com.googlecode.iterm2"].contains(app) else { return [:] }
     guard let pid = running(app)?.processIdentifier else { return [:] }
     let target = NSAppleEventDescriptor(bundleIdentifier: app)
     guard AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, false) == noErr else { return [:] }
+    let selected = app == "com.apple.Terminal" ? "selected tab" : "current session"
     let source = """
     with timeout of 2 seconds
-        tell application id "com.googlecode.iterm2" to return {id of windows, tty of current session of windows, id of windows}
+        tell application id "\(app)" to return {id of windows, tty of \(selected) of windows, id of windows}
     end timeout
     """
     var error: NSDictionary?
@@ -551,7 +552,8 @@ func iTermWindows() -> [String: Int] {
     let owners = windowOwners()
     var found: [String: Int] = [:]
     for i in 1...ids.numberOfItems {
-        guard let id = ids.atIndex(i)?.int32Value, id > 0, check.atIndex(i)?.int32Value == id else { return [:] }
+        guard let id = ids.atIndex(i)?.int32Value, check.atIndex(i)?.int32Value == id else { return [:] }
+        if id <= 0 { continue }
         guard owners[CGWindowID(id)] == pid, let tty = devices.atIndex(i)?.stringValue, tty.hasPrefix("/dev/tty") else { continue }
         guard found[tty] == nil else { return [:] }
         found[tty] = Int(id)
@@ -568,6 +570,36 @@ func matches(_ title: String, _ folder: String?, _ cands: [Obj]) -> Obj {
 }
 func desktopNumber(_ space: Int?) -> Any { space.flatMap { s in readSpaces()?.ids.firstIndex(of: s) }.map { $0 + 1 } as Any? ?? NSNull() }
 /// Brings one window forward by its number and proves that it has the focus. Follows it to its desktop by the user's own shortcut.
+// Only ordinary app windows. Do not return window titles or AX text.
+func desktopInventory(_ bundles: [String]) -> Obj {
+    let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [Obj] ?? []
+    var out: Obj = [:]
+    let spaces = readSpaces()
+    for b in bundles {
+        guard let app = running(b) else {
+            if resolve([b]) != nil { out[b] = ["running": false, "windows": []] as Obj }
+            continue
+        }
+        let pid = app.processIdentifier
+        let focus = frontPid == pid && AXIsProcessTrusted() ? focusedWindow(pid).flatMap(windowNumber) : nil
+        var windows: [Obj] = []
+        for w in list {
+            guard w[kCGWindowOwnerPID as String] as? pid_t == pid,
+                  w[kCGWindowLayer as String] as? Int == 0,
+                  let n = w[kCGWindowNumber as String] as? CGWindowID,
+                  let rect = w[kCGWindowBounds as String] as? Obj,
+                  (rect["Width"] as? Double ?? 0) >= 240, (rect["Height"] as? Double ?? 0) >= 150 else { continue }
+            let space = spaceOf(n)
+            let visible = w[kCGWindowIsOnscreen as String] as? Bool == true
+            let active = focus == n && visible && (space == nil || space == spaces?.current)
+            let desk = space.flatMap { spaces?.ids.firstIndex(of: $0) }.map { $0 + 1 }
+            guard space != nil || active else { continue }
+            windows.append(["id": Int(n), "desktop": desk as Any? ?? NSNull(), "active": active] as Obj)
+        }
+        out[b] = ["running": true, "windows": windows] as Obj
+    }
+    return out
+}
 func raiseWindow(_ id: Int, _ bundle: String, _ win: CGWindowID) {
     if let r = refuse(ax: true, secureOk: true) { return done(id, "rejected", r) }
     guard let run = running(bundle), windowOwners()[win] == run.processIdentifier else { return done(id, "rejected", "window_missing") }
@@ -687,9 +719,12 @@ func handle(_ m: Obj) {
         done(id, "ok", nil, ["terminalTTY": device as Any? ?? NSNull(), "bundleId": frontBundle ?? "", "pid": pid, "window": n.map { Int($0) } as Any? ?? NSNull(), "space": space as Any? ?? NSNull(), "desktop": desktopNumber(space),
                              "hits": matches(w.flatMap { attr($0, kAXTitleAttribute) as? String } ?? "", folder, m["cands"] as? [Obj] ?? [])])
     case "match": done(id, "ok", nil, ["hits": matches(m["title"] as? String ?? "", m["folder"] as? String, m["cands"] as? [Obj] ?? [])])
+    case "desktopInventory":
+        guard !locked else { return done(id, "rejected", "screen_locked") }
+        done(id, "ok", nil, ["apps": desktopInventory(m["bundles"] as? [String] ?? [])])
     case "itermWindows":
         guard !locked && AXIsProcessTrusted() else { return done(id, "rejected", "unavailable") }
-        done(id, "ok", nil, ["devices": iTermWindows()])
+        done(id, "ok", nil, ["devices": terminalWindows(m["bundleId"] as? String ?? "com.googlecode.iterm2")])
     case "windows":
         let owners = windowOwners(); var out: Obj = [:]
         for n in m["ids"] as? [Int] ?? [] where owners[CGWindowID(n)] != nil { let s = spaceOf(CGWindowID(n)); out["\(n)"] = ["space": s as Any? ?? NSNull(), "desktop": desktopNumber(s)] as Obj }

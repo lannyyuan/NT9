@@ -187,15 +187,15 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     r.gw.revoke('all'); await r.page.waitForSelector('#code'); await r.page.reload(); await r.page.waitForSelector('#code'); assert.deepEqual(r.errors, []);
   });
   const top = c => `[data-act="recall.next"][data-cli="${c}"]`, text = (r, s) => r.page.textContent(s), CODEX = ['D', 'C', 'B', 'A'].map(n => ['codex', n]);
-  await t.test('DSH recall and desktop shortcuts stay separate from the primary grid', async st => {
+  await t.test('four agents expose separate terminal and GUI controls on the same screen', async st => {
     const r = await rig(st, { places: [['dsh-tui','DSHA'],['dsh-tui','DSHB']] });
-    await r.page.click('#extras'); await r.tick(300);
-    assert.equal((await r.page.$$('[data-act="desktop.open"]')).length, 2);
+    await r.tick(300);
+    assert.equal((await r.page.$$('[data-act="desktop.open"]')).length, 4);
     await r.hold(top('dsh-tui'), 40); await sleep(120);
     assert.deepEqual(r.mac.log, ['DSHA']);
     await r.hold('[data-act="desktop.open"][data-cli="claude"]', 40); await sleep(120);
     assert(r.sent().includes('app'));
-    await r.page.click('#extras'); assert.equal((await r.page.$$('[data-act="recall.next"]')).length, 3);
+    assert.equal((await r.page.$$('[data-act="recall.next"]')).length, 4);
     assert.deepEqual(r.errors, []);
   });
   await t.test('Recall: a tap goes at once, repeats walk back, the preview shows the next target', async st => {
@@ -222,9 +222,9 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.page.click('#more'); await r.tick(300); await r.hold('[data-act="recall.new"]', 40); await sleep(80); assert.equal(r.mac.opened[1].do, 'launch'); assert.deepEqual(r.errors, []);
   });
   await t.test('Recall: a cell that changed under the finger ignores that tap; pushes wait while a finger is down', async st => {
-    const r = await rig(st, { places: CODEX }); await r.tick(300); const second = () => r.page.textContent('.grid>:nth-child(5) strong'); assert.equal(await second(), 'C');
-    await r.ev('.grid>:nth-child(5)', 'down', r.at()); r.mac.front = r.mac.insts.find(i => i.project === 'D'); await r.recall.watch(); await sleep(60); assert.equal(await second(), 'C', 'no redraw while pressed'); await r.ev('.grid>:nth-child(5)', 'up', r.at() + 40); await sleep(80); assert.deepEqual(r.mac.log, ['C'], 'the place that was shown'); r.skip(1000);
-    await r.hold('.grid>:nth-child(5)', 40); assert.deepEqual(r.mac.log, ['C']); assert.match(await text(r, '#toast'), /刚刚变化/); await r.tick(260); await r.hold('.grid>:nth-child(5)', 40); await sleep(80); assert.equal(r.mac.log.length, 2);
+    const r = await rig(st, { places: CODEX }); await r.tick(300); const second = () => r.page.textContent('.grid>:nth-child(6) strong'); assert.equal(await second(), 'C');
+    await r.ev('.grid>:nth-child(6)', 'down', r.at()); r.mac.front = r.mac.insts.find(i => i.project === 'D'); await r.recall.watch(); await sleep(60); assert.equal(await second(), 'C', 'no redraw while pressed'); await r.ev('.grid>:nth-child(6)', 'up', r.at() + 40); await sleep(80); assert.deepEqual(r.mac.log, ['C'], 'the place that was shown'); r.skip(1000);
+    await r.hold('.grid>:nth-child(6)', 40); assert.deepEqual(r.mac.log, ['C']); assert.match(await text(r, '#toast'), /刚刚变化/); await r.tick(260); await r.hold('.grid>:nth-child(6)', 40); await sleep(80); assert.equal(r.mac.log.length, 2);
   });
   await t.test('Recall: more than seven places are paged; another key or a lost link ends the round', async st => {
     const r = await rig(st, { places: Array.from({ length: 9 }, (_, i) => ['claude', 'P' + i]) }); await r.hold(top('claude'), 520); assert.equal((await r.page.$$('[data-act="recall.go"]')).length, 7); await r.hold('[data-act="page"]', 40); assert.equal((await r.page.$$('[data-act="recall.go"]')).length, 2);

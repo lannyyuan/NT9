@@ -63,7 +63,10 @@ export class Recall extends EventEmitter {
    */
   async look(epoch = this.epoch) {
     const insts = await this.mac.scan();
-    const unknown = (insts ?? []).filter(i => !this.places.some(p => p.key === i.key));
+    const unknown = (insts ?? []).filter(i => {
+      const p = this.places.find(p => p.key === i.key);
+      return !p || p.lost || (i.tmux && !i.tmux.clients?.some(c => c.key === p.client));
+    });
     const found = unknown.length ? await this.mac.discover?.(unknown) : null;
     const f = insts ? await this.mac.locate(insts) : null;
     const who = f?.inst ? await this.mac.identify(f.inst) : null;
@@ -73,11 +76,16 @@ export class Recall extends EventEmitter {
     if (f?.inst && same) this.visit(f, who); else this.here = null;
     // Offer attached sibling panes without manufacturing visits or persisting them.
     if (insts) {
-      for (const i of unknown) {
-        const loc = same && f?.verifiedTTY && f.inst && f.client && i.tmux?.clients.some(c => c.key === f.client) ? f : found?.get(i.key);
-        if (!loc || !i.fg || this.places.some(p => p.key === i.key)) continue;
+      for (const i of insts) {
+        const loc = same && f?.verifiedTTY && f.inst && f.client && i.tmux?.clients?.some(c => c.key === f.client) ? f : found?.get(i.key);
+        if (!loc || !i.fg || i === f?.inst) continue;
+        const existing = this.places.find(p => p.key === i.key);
+        if (existing) {
+          Object.assign(existing, { client: loc.client, term: loc.term, window: loc.window, lost: null });
+          continue;
+        }
         this.places.push({ id: crypto.randomBytes(6).toString('base64url'), cli: i.cli, key: i.key, session: null,
-          project: this.mac.project(i), tty: i.tty, owned: !!i.owned, socket: i.tmux.socket, pane: i.tmux.pane,
+          project: this.mac.project(i), tty: i.tty, owned: !!i.owned, socket: i.tmux?.socket ?? null, pane: i.tmux?.pane ?? null,
           client: loc.client, term: loc.term, window: loc.window, space: loc.space, desktop: loc.desktop, live: true, inst: i, visited: 0 });
       }
     }

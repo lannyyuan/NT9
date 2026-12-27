@@ -54,7 +54,15 @@ svg{width:1.6em;height:1.6em;flex:none}
 .cell.top{border-color:color-mix(in srgb,var(--c) 45%,transparent);border-bottom-width:3px}
 .cell.top.round{background:color-mix(in srgb,var(--c) 18%,var(--tile))}
 .cell.gone strong{font-weight:500}
-#extras,#more{min-width:44px;min-height:44px;padding:0 10px;color:var(--a);font-size:13px;white-space:nowrap;flex:none}
+.grid.agents{grid-template-columns:repeat(4,minmax(0,1fr))}
+.agents .cell{padding:3px;gap:3px}
+.agents .cell strong{font-size:clamp(12px,1.8vw,16px)}
+.agents .cell small{max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.agents .cell.gui{border-top:2px solid var(--c)}
+.agents .cell.gui strong{color:var(--c)}
+.agents .who{gap:3px;font-size:11px}
+[data-c="4"]{--c:var(--a)}
+#more{min-width:44px;min-height:44px;padding:0 10px;color:var(--a);font-size:13px;white-space:nowrap;flex:none}
 .cell:after{content:'';position:absolute;right:7px;top:7px;width:9px;height:9px;border-radius:50%}
 .cell.wait:after{background:var(--sub)}.cell.sent:after{background:var(--a)}.cell.done:after{background:var(--ok)}.cell.fail:after{background:var(--bad)}
 .key{background:var(--key);gap:8px;padding:0 8px;font-size:14px;font-weight:600;justify-content:flex-start}
@@ -117,7 +125,7 @@ svg{width:1.6em;height:1.6em;flex:none}
 </head>
 <body>
 <div id="app">
- <div id="bar"><span id="mode"></span><span id="host"></span><span id="link"></span><span id="toast" role="status" aria-live="polite" hidden></span><button id="extras" hidden></button><button id="more" hidden></button><button id="gear"></button></div>
+ <div id="bar"><span id="mode"></span><span id="host"></span><span id="link"></span><span id="toast" role="status" aria-live="polite" hidden></span><button id="more" hidden></button><button id="gear"></button></div>
  <div id="main"><div id="panel"></div><div id="keys"></div></div>
 </div>
 <div class="sheet" id="sheet" hidden></div>
@@ -203,6 +211,8 @@ const REASONS={
  rate_limited:['操作太快，已忽略','Too fast. Ignored'],
  helper_down:['Mac 端辅助进程未运行','The Mac helper is not running'],
  dry_run:['演练模式，Mac 未执行','Dry run. The Mac did nothing'],
+ desktop_unset:['尚未绑定桌面应用','No desktop app linked'],
+ window_unverified:['目标窗口未到前台','Target window is not in front'],
  no_confirm:['已发出，Mac 未确认结果','Sent. The Mac did not confirm'],
  internal:['Mac 端出错，未执行','The Mac reported an error']
 };
@@ -231,8 +241,7 @@ function render(){
  $('#gear').innerHTML=ico('settings');$('#gear').setAttribute('aria-label',t('设置','Settings'));
  $('#mode').textContent={agent:allOf?CLI[allOf][0]:'Agent',magic:'Magic Key',ws:'Workspace',del:t('快速删除','Quick delete'),pad:t('触控板','Trackpad'),dict:'Dictate'}[mode];
  const recall=mode==='agent'&&S?.recall;$('#host').textContent=hostName+(recall&&recall.unsure?' · '+t('当前位置未确认','Current place unknown'):'');
- if(!recall?.dsh){extras=false;if(allOf==='dsh-tui')allOf=null}
- $('#extras').hidden=!recall?.dsh||!!allOf;$('#extras').textContent=extras?t('返回 CLI','Back to CLI'):t('DSH · 桌面','DSH · Desktop');
+ if(!recall?.dsh){if(allOf==='dsh-tui')allOf=null}
  $('#more').hidden=!recall;$('#more').textContent=allOf?t('返回','Back'):t('全部位置','All places');
  $('#link').textContent=live?mediumLabel()+' · '+t('已连接','Connected'):linkText||t('未连接','Offline');
  const active={agent:0,magic:1,ws:2,del:3,pad:3,dict:4}[mode];
@@ -248,8 +257,8 @@ const short={cli_none:['无运行中','None running'],session_unset:['未指定�
 const agentNote=a=>!a.do?(a.enabled?a.target:why(a.reason)):verb(a.do)+' · '+(a.enabled?a.target+(a.session?' '+a.session:''):short[a.reason]?t(...short[a.reason]):why(a.reason));
 const glyph=k=>k==='pi'?'<b class="glyph">π</b>':ico(k);
 /* Agent Recall: the top row walks back through one assistant, the two rows below go straight to a place. */
-const CLI={claude:['Claude Code','claude',1],codex:['Codex','code',2],pi:['Pi','pi',3],'dsh-tui':['DSH TUI','code',2]};
-let extras=false,allOf=null,page=0,dirty=false,stamps=[];
+const CLI={claude:['Claude Code','claude',1],codex:['Codex','code',2],pi:['Pi','pi',3],'dsh-tui':['DSH TUI','code',4]};
+let allOf=null,page=0,dirty=false,stamps=[];
 const who=c=>'<span class="who">'+(c==='pi'?'<i>π</i>':ico(CLI[c][1]))+CLI[c][0]+'</span>';
 const desk=p=>p.desktop?t('桌面 ','Desktop ')+p.desktop:t('桌面未知','Desktop unknown');
 const spot=p=>desk(p)+(p.pane?' · '+p.pane:p.tty?' · '+p.tty:'');
@@ -260,28 +269,25 @@ function placeCell(c,p){
  return colour(c,cell('data-act="recall.go" data-place="'+p.id+'"'+(p.reason?' data-no="'+p.reason+'"':''),(here?'cur':'')+(p.reason?' off':''),'<strong>'+esc(p.name)+'</strong><small>'+(here?t('当前 · ','Here · '):'')+esc(p.reason?why(p.reason):spot(p))+'</small>',CLI[c][0]+' '+p.name+' '+spot(p)));
 }
 function recallView(){
- const R=S.recall,by=R.clis.map(x=>({c:x.cli,q:x.queue.map(id=>x.places.find(p=>p.id===id)).filter(Boolean)}));
+ const R=S.recall, channels=R.dsh?[...R.clis,R.dsh]:R.clis;
+ const names={claude:'Claude',codex:'Codex',pi:'Pi','dsh-tui':'DSH'};
+ const by=channels.map(x=>({c:x.cli,q:x.queue.map(id=>x.places.find(p=>p.id===id)).filter(Boolean)}));
  let out='';
- for(let row=0;row<3;row++)for(const {c,q} of by){const p=q[row];
-  if(row===0)out+=colour(c,cell('data-act="recall.next" data-cli="'+c+'"'+(p?'':' data-no="no_place"'),'top'+(R.round===c?' round':''),who(c)+'<strong>'+(p?(p.id===R.here?'':'→ ')+esc(p.name):'—')+'</strong><small>'+(p?(p.id===R.here?t('当前 · ','Here · '):'')+desk(p):t('点按查看或新开','Tap for options'))+'</small>',CLI[c][0]+(p?' → '+p.name:'')));
-  else if(!p&&row===2)out+=colour(c,cell('data-act="places" data-cli="'+c+'"','top','<strong>＋ '+t('新开 / 恢复','New / Resume')+'</strong><small>'+CLI[c][0]+'</small>',CLI[c][0]+t(' 新开 / 恢复',' New / Resume')));
-  else out+=p?placeCell(c,p):'<div class="cell off"><small>—</small></div>';
+ for(const {c,q} of by){
+  const p=q[0],note=p?(p.id===R.here?t('当前 · ','Here · '):'')+spot(p):t('点按查看','Tap for options');
+  out+=colour(c,cell('data-act="recall.next" data-cli="'+c+'"'+(p?'':' data-no="no_place"'),'top'+(R.round===c?' round':''),who(c)+'<strong>'+(p?(p.id===R.here?'':'→ ')+esc(p.name):'—')+'</strong><small>'+esc(note)+'</small>',CLI[c][0]+(p?' → '+p.name:'')));
  }
- return '<div class="grid">'+out+'</div>';
-}
-function extraView(){
- const c='dsh-tui',r=S.recall.dsh,q=r.queue.map(id=>r.places.find(p=>p.id===id)).filter(Boolean),p=q[0];
- const f=S.fresh.find(x=>x.cli===c);
- let out=colour(c,cell('data-act="recall.next" data-cli="dsh-tui"'+(p?'':' data-no="no_place"'),'top'+(S.recall.round===c?' round':''),who(c)+'<strong>'+esc(p?p.name:t('查看位置','All places'))+'</strong><small>'+(p?spot(p):t('点按查看或新开','Tap for options'))+'</small>','DSH TUI'));
- for(const id of ['claude','codex']){
-  const name=id==='claude'?'Claude':'Codex';
-  out+=colour(id,cell('data-act="desktop.open" data-cli="'+id+'"','top',ico(CLI[id][1])+'<strong>'+name+'</strong><small>'+t('桌面应用','Desktop')+'</small>',name+' Desktop'));
+ for(const {c,q} of by){
+  const p=q[1];
+  out+=p?placeCell(c,p):colour(c,cell('data-act="places" data-cli="'+c+'"','','<strong>＋ '+t('新开','New')+'</strong><small>'+names[c]+' · '+t('全部位置','All places')+'</small>',names[c]+' '+t('全部位置','All places')));
  }
- for(let i=0;i<5;i++)out+=q[i]?placeCell(c,q[i]):'<div class="cell off"><small>—</small></div>';
- out+=colour(c,cell('data-act="recall.new" data-cli="dsh-tui"'+(f?.reason?' data-no="'+f.reason+'"':''),'top','<strong>＋ '+t('新开','New')+'</strong><small>DSH TUI</small>','New DSH TUI'));
- return '<div class="grid">'+out+'</div>';
+ for(const {c} of by){
+  const w=S.desktops?.[c],reason=w?.reason||(!w?'desktop_unset':'');
+  const note=reason?why(reason):w.active?t('当前窗口','In front'):w.desktop?desk(w):w.running?t('显示窗口','Show window'):t('启动','Launch');
+  out+=colour(c,cell('data-act="desktop.open" data-cli="'+c+'"'+(reason?' data-no="'+reason+'"':''),'gui'+(w?.active?' cur':'')+(reason?' off':''),'<strong>'+names[c]+' '+t('桌面','GUI')+'</strong><small>'+esc(note)+(w?.count>1?' · '+w.count:'')+'</small>',names[c]+' Desktop'));
+ }
+ return '<div class="grid'+(by.length===4?' agents':'')+'">'+out+'</div>';
 }
-$('#extras').onclick=()=>{if(press||!live)return;extras=!extras;allOf=null;stamps=[];render()};
 function placesView(){
  const c=allOf,all=(c==='dsh-tui'?S.recall.dsh:S.recall.clis.find(x=>x.cli===c)).places,pages=Math.max(1,Math.ceil(all.length/7)),f=S.fresh.find(x=>x.cli===c);page%=pages;
  let out=all.slice(page*7,page*7+7).map(p=>placeCell(c,p)).join('');
@@ -294,8 +300,8 @@ function placesView(){
 function stampCells(){const now=performance.now(),next=[...panel.querySelectorAll('.grid>*')].map((e,i)=>{const k=(e.dataset.act||'')+(e.dataset.place||e.dataset.cli||'');return stamps[i]?.k===k?stamps[i]:{k,at:now}});stamps=mode==='agent'?next:[]}
 const settled=el=>{const i=[...el.parentElement.children].indexOf(el);return !stamps[i]||performance.now()-stamps[i].at>=250};
 function showAll(c){allOf=c;page=0;stamps=[];render()}
-$('#more').onclick=()=>{if(allOf){allOf=null;stamps=[];render();return}if(extras){showAll('dsh-tui');return}const R=S?.recall;if(R)showAll(R.clis.find(x=>x.places.some(p=>p.id===R.here))?.cli||R.clis.find(x=>x.places.length)?.cli||'claude')};
-function agentView(){if(S?.recall)return allOf?placesView():extras?extraView():recallView();return nine(n=>{const a=S?.agents.find(x=>x.slot===n);
+$('#more').onclick=()=>{if(allOf){allOf=null;stamps=[];render();return}const R=S?.recall;if(R)showAll((R.dsh?[...R.clis,R.dsh]:R.clis).find(x=>x.places.some(p=>p.id===R.here))?.cli||R.clis.find(x=>x.places.length)?.cli||'claude')};
+function agentView(){if(S?.recall)return allOf?placesView():recallView();return nine(n=>{const a=S?.agents.find(x=>x.slot===n);
  return a?cell('data-act="agent.select" data-slot="'+n+'"',a.enabled?'':'off',glyph(a.icon)+'<span>'+esc(a.name)+'</span><small>'+esc(agentNote(a))+'</small>',n+' '+a.name+(a.do?' '+verb(a.do):''))
  :cell('data-act="agent.select" data-slot="'+n+'" data-no="unbound"','off','<b class="glyph">'+n+'</b><small>'+t('未配置','Not set')+'</small>',n+' '+t('未配置','Not set'))})}
 function magicView(){return nine(n=>{const m=S?.magic.find(x=>x.slot===n)||{kind:n===9?'lock':n>4?'phrase':'app',icon:n===9?'lock':'plus',label:{zh:n===9?'锁屏':'未配置',en:n===9?'Lock':'Not set'},enabled:n===9};
@@ -310,7 +316,7 @@ function delView(){return '<div class="grid two">'+[['word','删词','Word'],['s
 function padView(){return '<div id="pad">'+t('滑动移动指针，轻点单击','Slide to move, tap to click')+'</div><div class="acts">'+[['pad.copy','复制','Copy'],['pad.paste','粘贴','Paste'],['exit','退出','Exit']].map(([a,z,e])=>'<button class="act" data-act="'+a+'">'+t(z,e)+'</button>').join('')+'</div>'}
 function dictView(){return '<div class="center">'+ico('mic')+'<b>'+esc(dictNote)+'</b><p>'+t('手机不采音。是否在录音，以 Mac 上的听写软件为准。','The phone does not record. Check the dictation app on the Mac for its real state.')+'</p></div>'}
 
-function setMode(m){extras=false;allOf=null;stamps=[];clearTimeout(quickTimer);if(m!=='dict')clearTimeout(dictTimer);mode=m;if(BASES.includes(m)){base=m;store.set('panel',m)}render()}
+function setMode(m){allOf=null;stamps=[];clearTimeout(quickTimer);if(m!=='dict')clearTimeout(dictTimer);mode=m;if(BASES.includes(m)){base=m;store.set('panel',m)}render()}
 function openQuick(){units=null;setMode('del');armQuick()}
 function armQuick(){clearTimeout(quickTimer);quickTimer=setTimeout(()=>{if(mode==='del')setMode(base)},T.quickDeleteMs);const b=$('#timer');if(b){b.style.animation='none';void b.offsetWidth;b.style.animation='';b.style.animationDuration=T.quickDeleteMs+'ms'}}
 
@@ -322,7 +328,7 @@ function send(action,extra,el){
  ws.send(JSON.stringify({v:1,type:'req',id,action,t:Date.now(),...extra}));
  if(action==='pad.move')return true;
  const p={action,slot:extra?.slot,t0:performance.now(),sel:el?.dataset?.act?['act','slot','cli','place'].filter(k=>el.dataset[k]).map(k=>'[data-'+k+'="'+el.dataset[k]+'"]').join(''):null};
- p.timer=setTimeout(()=>{pending.delete(id);mark(p,'fail');toast(why('no_confirm'),true)},/^(agent\.select|recall\.(resume|new))$/.test(action)?40000:action.startsWith('recall.')?15000:5000);
+ p.timer=setTimeout(()=>{pending.delete(id);mark(p,'fail');toast(why('no_confirm'),true)},/^(agent\.select|recall\.(resume|new))$/.test(action)?40000:(action.startsWith('recall.')||action==='desktop.open')?18000:5000);
  pending.set(id,p);mark(p,'wait');return true;
 }
 function mark(p,cls){p.cls=cls;if(!p.sel)return;const el=panel.querySelector('.cell'+p.sel);if(!el)return;el.classList.remove('wait','sent','done','fail');el.classList.add(cls);if(cls!=='wait')setTimeout(()=>el.classList.remove(cls),1500)}
@@ -337,6 +343,7 @@ function onAck(m){
  if(p.action.startsWith('dictate'))return onDictate(m);
  if(m.status==='rejected'||m.status==='timeout'){mark(p,'fail');toast(why(m.reason)+(m.detail?.preview?' · '+m.detail.preview:''),true);return}
  mark(p,m.status==='confirmed'?'done':'sent');
+ if(m.detail?.gui){toast(({claude:'Claude',codex:'Codex',pi:'Pi','dsh-tui':'DSH'})[m.detail.gui]+' · '+desk(m.detail));return}
  if(m.detail?.project){toast((m.detail.desktop?t('已到 ','Now at ')+m.detail.project+' · '+desk(m.detail):t('已到 ','Now at ')+m.detail.project));return}
  if(m.detail?.did){toast({activated:t('已切到前台','In front now'),launched:t('已新开','Started'),resumed:t('已恢复','Resumed')}[m.detail.did]+(m.detail.session?' · '+m.detail.session:''));return}
  if(p.action!=='del.char')toast(m.status==='confirmed'?t('Mac 已确认','Confirmed by the Mac'):t('已发出','Sent'));

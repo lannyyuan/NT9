@@ -209,7 +209,7 @@ export class Gateway extends EventEmitter {
       try {
         const r = await this.actions.run(m, () => ack('dispatched'));
         ack(r.status, { final: true, ...(r.reason ? { reason: r.reason } : {}), ...(r.detail ? { detail: r.detail } : {}) });
-        if (m.action === 'agent.select' && r.status !== 'rejected') this.refresh();
+        if (['agent.select','desktop.open'].includes(m.action) && r.status !== 'rejected') this.refresh();
         if (c.gone && m.action === 'dictate') await this.actions.linkLost();
       } catch (e) { this.emit('fault', e); refuse('internal'); }
     };

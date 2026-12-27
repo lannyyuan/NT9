@@ -142,3 +142,21 @@ test('DSH has a private recall queue and preserves the three legacy columns', as
   assert.equal(seen(await x.press()),'A');
   x.done();
 });
+
+test('a replaced terminal window rebinds the same pane without adding a visit', async () => {
+  const {mac,r,done} = await rig([]);
+  const i = mac.add('pi','test',{fg:true,pane:'%2'});
+  i.tmux.clients = [{key:'one'}];
+  mac.project = x=>x.project;
+  mac.discover = async () => new Map([[i.key,{client:'one',window:i.window,term:'com.googlecode.iterm2'}]]);
+  await r.look();
+  const old = r.places[0];
+  mac.gone.add(i.window); i.window += 100;
+  await r.look(); await r.look();
+  assert.equal(r.places.length,1);
+  assert.equal(r.places[0].id,old.id);
+  assert.equal(old.window,i.window);
+  assert.equal(old.lost,null);
+  assert.equal(old.visited,0);
+  done();
+});

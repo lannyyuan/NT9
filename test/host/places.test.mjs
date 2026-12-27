@@ -74,13 +74,13 @@ test('one-shot runs and helpers of an assistant are not places', async () => {
 
 test('Terminal-only clients never cause an iTerm inventory on a key press', async () => {
   const mac = rig().recall.mac;
-  let calls = 0;
-  mac.helper = { call: async () => { calls++; return {detail:{devices:{'/dev/ttys100':700}}}; } };
+  let calls = [];
+  mac.helper = { call: async (_,args) => { calls.push(args.bundleId); return {detail:{devices:{'/dev/ttys100':700}}}; } };
   const client = {key:'t',client_tty:'/dev/ttys100',parents:[{name:'Terminal'}]};
   const inst = {key:'a',fg:true,tmux:{clients:[client]}};
-  assert.equal((await mac.discover([inst])).size,0);
-  assert.equal(calls,0);
+  assert.equal((await mac.discover([inst])).get("a").window,700);
+  assert.deepEqual(calls,['com.apple.Terminal']);
   client.parents = [{name:'iTermServer-3.7'}];
   assert.equal((await mac.discover([inst])).get('a').window,700);
-  assert.equal(calls,1);
+  assert.deepEqual(calls,['com.apple.Terminal','com.googlecode.iterm2']);
 });
