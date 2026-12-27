@@ -150,7 +150,6 @@ svg{width:1.6em;height:1.6em;flex:none}
 .tabbed #tools{gap:4px}
 #tabs{max-width:44%;overflow:auto}
 @media(orientation:landscape) and (max-width:700px),(orientation:portrait) and (max-height:700px){
- .tabbed #link{display:none}
  .tabbed #tools{width:auto}
 }
 @media(orientation:landscape) and (max-height:345px),(orientation:portrait) and (max-width:345px){
@@ -175,6 +174,10 @@ svg{width:1.6em;height:1.6em;flex:none}
 .four #mode{font:600 14px ui-monospace,monospace;color:var(--a)}
 .four #mode:before{content:"NT9 / "}.four #mode{text-transform:uppercase}.four #host{text-align:center}
 .four #tools{display:contents}
+#app #link{order:1}
+#app #more{order:2}
+#app #more[hidden]{display:block!important;visibility:hidden;pointer-events:none}
+#app #gear{order:3}
 .four #link{font-size:0;gap:0}
 .four #more{padding:0 9px;background:var(--tile);border-radius:9px}
 .four .agents .who{font:600 clamp(11px,1.6vw,14px) ui-monospace,monospace}

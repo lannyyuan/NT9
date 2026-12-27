@@ -167,10 +167,9 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
           const display=rect('#panel'), rail=rect('#keys');
           for(const s of ['#bar','#link','#gear']){
             const box=rect(s);
-            if(!box.width && s==='#link')continue;
             if(!box.width || (portrait ? box.bottom>display.bottom+.5 || box.bottom>=rail.top : box.right>display.right+.5 || box.right>=rail.left)) failures.push(m+s);
           }
-          const geometry=JSON.stringify([...document.querySelectorAll('.key,#gear')].map(el=>el.getBoundingClientRect()));
+          const geometry=JSON.stringify([...document.querySelectorAll('.key,#gear,#link')].map(el=>el.getBoundingClientRect()));
           baseline??=geometry;
           if(geometry!==baseline) failures.push(m+' moved');
         }
