@@ -2,14 +2,15 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · **Italiano** · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
+Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 
 Trasforma uno smartphone inutilizzato in un comando a cinque tasti per Mac. Dalla pagina web in orizzontale puoi ritrovare le sessioni degli agenti, cambiare scrivania, aprire app, muovere il puntatore e controllare la dettatura. L’Host locale sul Mac esegue le azioni.
 
 [Avvio rapido](#quick-start) · [Sorgenti e verifiche di R4][r4]
 
-![La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio.](docs/screenshots/03-agent.png)
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Scrivanie raggiungibili e casella Indietro."> <img width="760" src="docs/screenshots/06-magic.png" alt="Tasto magico con due app e sei frasi."> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="Cancellazione rapida dopo un tasto simulato."> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dettatura con risposta simulata al comando di avvio."> <img width="760" src="docs/screenshots/10-settings.png" alt="Panoramica delle impostazioni e accesso alla prova del microfono."></pre>
 
-*La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio.*
+[↔ Scorri in orizzontale · Scarica la galleria](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 Le [schermate](#screenshots) sono state acquisite con Playwright Chromium a 844×390 pixel CSS in loopback. USB-C è l’etichetta mostrata per questa connessione. Il Wi-Fi è disattivato nella simulazione. Non sono serviti un telefono fisico, input di sistema o un microfono reale.
 
@@ -103,58 +104,12 @@ Il **microfono del telefono** è facoltativo e richiede acquisizione da microfon
 
 ## Schermate
 
-<details>
-<summary>Apri il percorso illustrato in inglese</summary>
-
-![Abbinamento con il campo del codice vuoto.](docs/screenshots/01-pairing.png)
-
-*Abbinamento con il campo del codice vuoto.*
-
-![Configurazione iniziale di microfono, lingua e tema.](docs/screenshots/02-setup.png)
-
-*Configurazione iniziale di microfono, lingua e tema.*
-
-![Tutte le posizioni di una colonna Codex di esempio.](docs/screenshots/04-agent-places.png)
-
-*Tutte le posizioni di una colonna Codex di esempio.*
-
-![Scrivanie raggiungibili e casella Indietro.](docs/screenshots/05-workspace.png)
-
-*Scrivanie raggiungibili e casella Indietro.*
-
-![Tasto magico con due app e sei frasi.](docs/screenshots/06-magic.png)
-
-*Tasto magico con due app e sei frasi.*
-
-![Cancellazione rapida dopo un tasto simulato.](docs/screenshots/07-quick-delete.png)
-
-*Cancellazione rapida dopo un tasto simulato.*
-
-![Trackpad e i suoi quattro controlli.](docs/screenshots/08-trackpad.png)
-
-*Trackpad e i suoi quattro controlli.*
-
-![Dettatura con risposta simulata al comando di avvio.](docs/screenshots/09-dictate.png)
-
-*Dettatura con risposta simulata al comando di avvio.*
-
-![Panoramica delle impostazioni e accesso alla prova del microfono.](docs/screenshots/10-settings.png)
-
-*Panoramica delle impostazioni e accesso alla prova del microfono.*
-
-![Impostazioni di connessione nell’ambiente di loopback.](docs/screenshots/11-connections.png)
-
-*Impostazioni di connessione nell’ambiente di loopback.*
-
-![Lingua dell’interfaccia in Generali.](docs/screenshots/12-interface-language.png)
-
-*Lingua dell’interfaccia in Generali.*
-
-![Frasi in francese, con interfaccia in inglese.](docs/screenshots/13-phrase-language.png)
-
-*Frasi in francese, con interfaccia in inglese.*
-
-</details>
+1. [La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio.](docs/screenshots/03-agent.png)
+2. [Scrivanie raggiungibili e casella Indietro.](docs/screenshots/05-workspace.png)
+3. [Tasto magico con due app e sei frasi.](docs/screenshots/06-magic.png)
+4. [Cancellazione rapida dopo un tasto simulato.](docs/screenshots/07-quick-delete.png)
+5. [Dettatura con risposta simulata al comando di avvio.](docs/screenshots/09-dictate.png)
+6. [Panoramica delle impostazioni e accesso alla prova del microfono.](docs/screenshots/10-settings.png)
 
 ## Test e limiti
 

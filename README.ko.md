@@ -2,14 +2,15 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · **한국어** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
+Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 
 쓰지 않는 휴대폰을 Mac용 다섯 키 컨트롤러로 바꿉니다. 가로 화면의 웹 키패드로 에이전트 세션과 데스크톱으로 돌아가고, 앱을 열고, 포인터와 받아쓰기를 조작할 수 있습니다. 작업은 Mac에서 실행되는 로컬 Host가 처리합니다.
 
 [빠른 시작](#quick-start) · [R4 소스와 검증][r4]
 
-![모의 Mac에 연결해 예시 세션을 표시한 실제 영문 에이전트 화면.](docs/screenshots/03-agent.png)
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="모의 Mac에 연결해 예시 세션을 표시한 실제 영문 에이전트 화면."> <img width="760" src="docs/screenshots/05-workspace.png" alt="이동 가능한 데스크톱과 뒤로 칸."> <img width="760" src="docs/screenshots/06-magic.png" alt="앱 두 개와 문구 여섯 개가 있는 매직 키."> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="모의 지우기 뒤에 열리는 빠른 삭제."> <img width="760" src="docs/screenshots/09-dictate.png" alt="모의 시작 단축키를 보냈다는 받아쓰기 화면."> <img width="760" src="docs/screenshots/10-settings.png" alt="설정 개요와 마이크 테스트 입구."></pre>
 
-*모의 Mac에 연결해 예시 세션을 표시한 실제 영문 에이전트 화면.*
+[↔ 좌우로 밀기 · 갤러리 다운로드](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 [스크린샷](#screenshots)은 Playwright Chromium에서 루프백으로 연결해 844×390 CSS 픽셀로 캡처했습니다. USB-C는 이 연결에 표시되는 이름이며, 모의 환경에서 Wi-Fi는 비활성 상태입니다. 실제 휴대폰, 시스템 입력, 마이크는 사용하지 않았습니다.
 
@@ -103,58 +104,12 @@ Mac 마이크를 쓰려면 Host 설정의 `dictate`를 편집합니다. Doubao�
 
 ## 스크린샷
 
-<details>
-<summary>영문 조작 과정 펼치기</summary>
-
-![코드 칸을 비워 둔 페어링 화면.](docs/screenshots/01-pairing.png)
-
-*코드 칸을 비워 둔 페어링 화면.*
-
-![마이크, 언어, 테마를 고르는 초기 설정.](docs/screenshots/02-setup.png)
-
-*마이크, 언어, 테마를 고르는 초기 설정.*
-
-![예시 Codex 열의 전체 위치.](docs/screenshots/04-agent-places.png)
-
-*예시 Codex 열의 전체 위치.*
-
-![이동 가능한 데스크톱과 뒤로 칸.](docs/screenshots/05-workspace.png)
-
-*이동 가능한 데스크톱과 뒤로 칸.*
-
-![앱 두 개와 문구 여섯 개가 있는 매직 키.](docs/screenshots/06-magic.png)
-
-*앱 두 개와 문구 여섯 개가 있는 매직 키.*
-
-![모의 지우기 뒤에 열리는 빠른 삭제.](docs/screenshots/07-quick-delete.png)
-
-*모의 지우기 뒤에 열리는 빠른 삭제.*
-
-![트랙패드와 도구 네 개.](docs/screenshots/08-trackpad.png)
-
-*트랙패드와 도구 네 개.*
-
-![모의 시작 단축키를 보냈다는 받아쓰기 화면.](docs/screenshots/09-dictate.png)
-
-*모의 시작 단축키를 보냈다는 받아쓰기 화면.*
-
-![설정 개요와 마이크 테스트 입구.](docs/screenshots/10-settings.png)
-
-*설정 개요와 마이크 테스트 입구.*
-
-![루프백 모의 환경의 연결 설정.](docs/screenshots/11-connections.png)
-
-*루프백 모의 환경의 연결 설정.*
-
-![일반 설정의 화면 언어.](docs/screenshots/12-interface-language.png)
-
-*일반 설정의 화면 언어.*
-
-![화면은 영어, 문구는 프랑스어로 설정한 예.](docs/screenshots/13-phrase-language.png)
-
-*화면은 영어, 문구는 프랑스어로 설정한 예.*
-
-</details>
+1. [모의 Mac에 연결해 예시 세션을 표시한 실제 영문 에이전트 화면.](docs/screenshots/03-agent.png)
+2. [이동 가능한 데스크톱과 뒤로 칸.](docs/screenshots/05-workspace.png)
+3. [앱 두 개와 문구 여섯 개가 있는 매직 키.](docs/screenshots/06-magic.png)
+4. [모의 지우기 뒤에 열리는 빠른 삭제.](docs/screenshots/07-quick-delete.png)
+5. [모의 시작 단축키를 보냈다는 받아쓰기 화면.](docs/screenshots/09-dictate.png)
+6. [설정 개요와 마이크 테스트 입구.](docs/screenshots/10-settings.png)
 
 ## 테스트와 한계
 

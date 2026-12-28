@@ -2,14 +2,15 @@
 
 [English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
+Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 
 把闲置手机变成 Mac 的五键遥控键盘。横屏网页可找回智能体会话、切换桌面、打开应用、移动指针和控制听写。操作由 Mac 上的本地 Host 执行。
 
 [快速开始](#quick-start) · [R4 源码与验证][r4]
 
-![真实英文手机页的智能体面板，连接模拟 Mac，显示合成会话。](docs/screenshots/03-agent.png)
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="真实英文手机页的智能体面板，连接模拟 Mac，显示合成会话。"> <img width="760" src="docs/screenshots/05-workspace.png" alt="工作区、可达桌面和返回格。"> <img width="760" src="docs/screenshots/06-magic.png" alt="魔法键的两个应用与六个常用语。"> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="模拟退格后弹出的快速删除。"> <img width="760" src="docs/screenshots/09-dictate.png" alt="听写页显示模拟的开始快捷键回执。"> <img width="760" src="docs/screenshots/10-settings.png" alt="设置概览和试音入口。"></pre>
 
-*真实英文手机页的智能体面板，连接模拟 Mac，显示合成会话。*
+[↔ 左右滑动 · 下载交互图册](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 [截图](#screenshots)由 Playwright Chromium 在临时回环环境中以 844×390 CSS 像素捕获。USB-C 是页面对该连接的标记，模拟环境未启用 Wi-Fi。拍摄未使用实机、系统输入或真实麦克风。
 
@@ -103,58 +104,12 @@ node bin/nt9.mjs stop
 
 ## 截图
 
-<details>
-<summary>展开英文操作流程</summary>
-
-![配对页，配对码输入框为空。](docs/screenshots/01-pairing.png)
-
-*配对页，配对码输入框为空。*
-
-![初始设置，可选 Mac 麦克风、语言和主题。](docs/screenshots/02-setup.png)
-
-*初始设置，可选 Mac 麦克风、语言和主题。*
-
-![示例 Codex 列的全部位置。](docs/screenshots/04-agent-places.png)
-
-*示例 Codex 列的全部位置。*
-
-![工作区、可达桌面和返回格。](docs/screenshots/05-workspace.png)
-
-*工作区、可达桌面和返回格。*
-
-![魔法键的两个应用与六个常用语。](docs/screenshots/06-magic.png)
-
-*魔法键的两个应用与六个常用语。*
-
-![模拟退格后弹出的快速删除。](docs/screenshots/07-quick-delete.png)
-
-*模拟退格后弹出的快速删除。*
-
-![触控板和四个控件。](docs/screenshots/08-trackpad.png)
-
-*触控板和四个控件。*
-
-![听写页显示模拟的开始快捷键回执。](docs/screenshots/09-dictate.png)
-
-*听写页显示模拟的开始快捷键回执。*
-
-![设置概览和试音入口。](docs/screenshots/10-settings.png)
-
-*设置概览和试音入口。*
-
-![回环模拟环境中的连接设置。](docs/screenshots/11-connections.png)
-
-*回环模拟环境中的连接设置。*
-
-![通用设置中的界面语言。](docs/screenshots/12-interface-language.png)
-
-*通用设置中的界面语言。*
-
-![界面保持英文时把常用语设为法语。](docs/screenshots/13-phrase-language.png)
-
-*界面保持英文时把常用语设为法语。*
-
-</details>
+1. [真实英文手机页的智能体面板，连接模拟 Mac，显示合成会话。](docs/screenshots/03-agent.png)
+2. [工作区、可达桌面和返回格。](docs/screenshots/05-workspace.png)
+3. [魔法键的两个应用与六个常用语。](docs/screenshots/06-magic.png)
+4. [模拟退格后弹出的快速删除。](docs/screenshots/07-quick-delete.png)
+5. [听写页显示模拟的开始快捷键回执。](docs/screenshots/09-dictate.png)
+6. [设置概览和试音入口。](docs/screenshots/10-settings.png)
 
 ## 测试与限制
 

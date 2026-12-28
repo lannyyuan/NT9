@@ -2,14 +2,15 @@
 
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
+Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 
 Turn a spare phone into a five-key Mac controller. The landscape web keypad recalls agent sessions and desktops, opens apps, moves the pointer and controls dictation. A local Mac Host performs the actions.
 
 [Quick start](#quick-start) · [R4 source and verification][r4]
 
-![The Agent panel on the real English phone page, connected to a simulated Mac with sample sessions.](docs/screenshots/03-agent.png)
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="The Agent panel on the real English phone page, connected to a simulated Mac with sample sessions."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Workspace with reachable Spaces and the Back cell."> <img width="760" src="docs/screenshots/06-magic.png" alt="Magic Key with two apps and six phrases."> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="Quick delete panel after a simulated Backspace."> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dictate showing a simulated start shortcut."> <img width="760" src="docs/screenshots/10-settings.png" alt="Settings overview and microphone test entry."></pre>
 
-*The Agent panel on the real English phone page, connected to a simulated Mac with sample sessions.*
+[↔ Swipe sideways · Download interactive gallery](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 The [screenshots](#screenshots) use Playwright Chromium at 844×390 CSS pixels on loopback. USB-C is the page’s label for this connection. Wi-Fi is disabled in the fixture. No physical phone, system input or live microphone was used.
 
@@ -103,58 +104,12 @@ For the optional **phone mic**, use a browser with microphone capture and WebCod
 
 ## Screenshots
 
-<details>
-<summary>Open the English walkthrough</summary>
-
-![Pairing screen with the code field empty.](docs/screenshots/01-pairing.png)
-
-*Pairing screen with the code field empty.*
-
-![First setup with Mac mic, language and theme.](docs/screenshots/02-setup.png)
-
-*First setup with Mac mic, language and theme.*
-
-![All places for a sample Codex lane.](docs/screenshots/04-agent-places.png)
-
-*All places for a sample Codex lane.*
-
-![Workspace with reachable Spaces and the Back cell.](docs/screenshots/05-workspace.png)
-
-*Workspace with reachable Spaces and the Back cell.*
-
-![Magic Key with two apps and six phrases.](docs/screenshots/06-magic.png)
-
-*Magic Key with two apps and six phrases.*
-
-![Quick delete panel after a simulated Backspace.](docs/screenshots/07-quick-delete.png)
-
-*Quick delete panel after a simulated Backspace.*
-
-![Trackpad with its four controls.](docs/screenshots/08-trackpad.png)
-
-*Trackpad with its four controls.*
-
-![Dictate showing a simulated start shortcut.](docs/screenshots/09-dictate.png)
-
-*Dictate showing a simulated start shortcut.*
-
-![Settings overview and microphone test entry.](docs/screenshots/10-settings.png)
-
-*Settings overview and microphone test entry.*
-
-![Connection settings with the loopback fixture active.](docs/screenshots/11-connections.png)
-
-*Connection settings with the loopback fixture active.*
-
-![Interface language in General.](docs/screenshots/12-interface-language.png)
-
-*Interface language in General.*
-
-![Phrase language set to French while the interface stays English.](docs/screenshots/13-phrase-language.png)
-
-*Phrase language set to French while the interface stays English.*
-
-</details>
+1. [The Agent panel on the real English phone page, connected to a simulated Mac with sample sessions.](docs/screenshots/03-agent.png)
+2. [Workspace with reachable Spaces and the Back cell.](docs/screenshots/05-workspace.png)
+3. [Magic Key with two apps and six phrases.](docs/screenshots/06-magic.png)
+4. [Quick delete panel after a simulated Backspace.](docs/screenshots/07-quick-delete.png)
+5. [Dictate showing a simulated start shortcut.](docs/screenshots/09-dictate.png)
+6. [Settings overview and microphone test entry.](docs/screenshots/10-settings.png)
 
 ## Tests and limits
 

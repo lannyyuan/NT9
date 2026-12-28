@@ -2,14 +2,15 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · **Deutsch** · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
+Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 
 Mit NT9 wird ein ungenutztes Smartphone zur Mac-Fernbedienung mit fünf Tasten. Über die Webseite im Querformat lassen sich Agentensitzungen und Schreibtische wieder aufrufen, Apps öffnen, der Zeiger bewegen und das Diktat steuern. Der lokale Host auf dem Mac führt die Aktionen aus.
 
 [Schnellstart](#quick-start) · [R4-Quellcode und Prüfung][r4]
 
-![Die echte Agentenansicht auf Englisch, mit einem simulierten Mac und Beispielsitzungen.](docs/screenshots/03-agent.png)
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="Die echte Agentenansicht auf Englisch, mit einem simulierten Mac und Beispielsitzungen."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Erreichbare Schreibtische und das Feld Zurück."> <img width="760" src="docs/screenshots/06-magic.png" alt="Magietaste mit zwei Apps und sechs Texten."> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="Schnelllöschen nach einem simulierten Tastendruck."> <img width="760" src="docs/screenshots/09-dictate.png" alt="Diktat mit einem simulierten Startbefehl."> <img width="760" src="docs/screenshots/10-settings.png" alt="Einstellungsübersicht und Mikrofontest."></pre>
 
-*Die echte Agentenansicht auf Englisch, mit einem simulierten Mac und Beispielsitzungen.*
+[↔ Seitlich wischen · Galerie herunterladen](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 Die [Screenshots](#screenshots) stammen aus Playwright Chromium bei 844×390 CSS-Pixeln über Loopback. USB-C ist die Bezeichnung dieser Verbindung auf der Seite. WLAN ist in der Simulation deaktiviert. Ein echtes Telefon, Systemeingaben und ein echtes Mikrofon wurden bei der Aufnahme nicht verwendet.
 
@@ -103,58 +104,12 @@ Das optionale **Telefonmikrofon** braucht Browser-Mikrofonzugriff und WebCodecs 
 
 ## Screenshots
 
-<details>
-<summary>Englische Schrittfolge öffnen</summary>
-
-![Kopplungsseite mit leerem Codefeld.](docs/screenshots/01-pairing.png)
-
-*Kopplungsseite mit leerem Codefeld.*
-
-![Ersteinrichtung mit Mikrofon, Sprache und Design.](docs/screenshots/02-setup.png)
-
-*Ersteinrichtung mit Mikrofon, Sprache und Design.*
-
-![Alle Positionen in einer Codex-Beispielspalte.](docs/screenshots/04-agent-places.png)
-
-*Alle Positionen in einer Codex-Beispielspalte.*
-
-![Erreichbare Schreibtische und das Feld Zurück.](docs/screenshots/05-workspace.png)
-
-*Erreichbare Schreibtische und das Feld Zurück.*
-
-![Magietaste mit zwei Apps und sechs Texten.](docs/screenshots/06-magic.png)
-
-*Magietaste mit zwei Apps und sechs Texten.*
-
-![Schnelllöschen nach einem simulierten Tastendruck.](docs/screenshots/07-quick-delete.png)
-
-*Schnelllöschen nach einem simulierten Tastendruck.*
-
-![Trackpad mit vier Bedienelementen.](docs/screenshots/08-trackpad.png)
-
-*Trackpad mit vier Bedienelementen.*
-
-![Diktat mit einem simulierten Startbefehl.](docs/screenshots/09-dictate.png)
-
-*Diktat mit einem simulierten Startbefehl.*
-
-![Einstellungsübersicht und Mikrofontest.](docs/screenshots/10-settings.png)
-
-*Einstellungsübersicht und Mikrofontest.*
-
-![Verbindungseinstellungen im Loopback-Aufbau.](docs/screenshots/11-connections.png)
-
-*Verbindungseinstellungen im Loopback-Aufbau.*
-
-![Oberflächensprache in Allgemein.](docs/screenshots/12-interface-language.png)
-
-*Oberflächensprache in Allgemein.*
-
-![Texte auf Französisch bei englischer Oberfläche.](docs/screenshots/13-phrase-language.png)
-
-*Texte auf Französisch bei englischer Oberfläche.*
-
-</details>
+1. [Die echte Agentenansicht auf Englisch, mit einem simulierten Mac und Beispielsitzungen.](docs/screenshots/03-agent.png)
+2. [Erreichbare Schreibtische und das Feld Zurück.](docs/screenshots/05-workspace.png)
+3. [Magietaste mit zwei Apps und sechs Texten.](docs/screenshots/06-magic.png)
+4. [Schnelllöschen nach einem simulierten Tastendruck.](docs/screenshots/07-quick-delete.png)
+5. [Diktat mit einem simulierten Startbefehl.](docs/screenshots/09-dictate.png)
+6. [Einstellungsübersicht und Mikrofontest.](docs/screenshots/10-settings.png)
 
 ## Tests und Grenzen
 

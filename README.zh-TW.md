@@ -2,14 +2,15 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
+Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 
 把閒置手機變成 Mac 的五鍵遙控鍵盤。橫向網頁可以叫回代理工作階段、切換桌面、開啟應用程式、移動指標及控制聽寫。操作由 Mac 上的本機 Host 執行。
 
 [快速開始](#quick-start) · [R4 原始碼與驗證][r4]
 
-![真實英文手機介面的代理面板，連上模擬 Mac 並顯示範例工作階段。](docs/screenshots/03-agent.png)
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="真實英文手機介面的代理面板，連上模擬 Mac 並顯示範例工作階段。"> <img width="760" src="docs/screenshots/05-workspace.png" alt="工作區、可直達的桌面和返回格。"> <img width="760" src="docs/screenshots/06-magic.png" alt="魔法鍵的兩個應用程式和六個常用語。"> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="模擬退格後的快速刪除面板。"> <img width="760" src="docs/screenshots/09-dictate.png" alt="聽寫頁顯示模擬的開始快速鍵回覆。"> <img width="760" src="docs/screenshots/10-settings.png" alt="設定總覽與試音入口。"></pre>
 
-*真實英文手機介面的代理面板，連上模擬 Mac 並顯示範例工作階段。*
+[↔ 左右滑動 · 下載互動畫廊](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 [螢幕截圖](#screenshots)由 Playwright Chromium 在暫時的回送環境以 844×390 CSS 像素擷取。USB-C 是介面對此連線的標記，模擬環境未開啟 Wi-Fi。擷取過程未使用實體手機、系統輸入或真實麥克風。
 
@@ -103,58 +104,12 @@ node bin/nt9.mjs stop
 
 ## 螢幕截圖
 
-<details>
-<summary>展開英文操作流程</summary>
-
-![配對頁，配對碼欄位留空。](docs/screenshots/01-pairing.png)
-
-*配對頁，配對碼欄位留空。*
-
-![初始設定，可選 Mac 麥克風、語言和主題。](docs/screenshots/02-setup.png)
-
-*初始設定，可選 Mac 麥克風、語言和主題。*
-
-![Codex 範例欄的所有位置。](docs/screenshots/04-agent-places.png)
-
-*Codex 範例欄的所有位置。*
-
-![工作區、可直達的桌面和返回格。](docs/screenshots/05-workspace.png)
-
-*工作區、可直達的桌面和返回格。*
-
-![魔法鍵的兩個應用程式和六個常用語。](docs/screenshots/06-magic.png)
-
-*魔法鍵的兩個應用程式和六個常用語。*
-
-![模擬退格後的快速刪除面板。](docs/screenshots/07-quick-delete.png)
-
-*模擬退格後的快速刪除面板。*
-
-![觸控板及其四個控制項。](docs/screenshots/08-trackpad.png)
-
-*觸控板及其四個控制項。*
-
-![聽寫頁顯示模擬的開始快速鍵回覆。](docs/screenshots/09-dictate.png)
-
-*聽寫頁顯示模擬的開始快速鍵回覆。*
-
-![設定總覽與試音入口。](docs/screenshots/10-settings.png)
-
-*設定總覽與試音入口。*
-
-![回送模擬環境中的連線設定。](docs/screenshots/11-connections.png)
-
-*回送模擬環境中的連線設定。*
-
-![一般設定中的介面語言。](docs/screenshots/12-interface-language.png)
-
-*一般設定中的介面語言。*
-
-![介面維持英文、常用語改為法文。](docs/screenshots/13-phrase-language.png)
-
-*介面維持英文、常用語改為法文。*
-
-</details>
+1. [真實英文手機介面的代理面板，連上模擬 Mac 並顯示範例工作階段。](docs/screenshots/03-agent.png)
+2. [工作區、可直達的桌面和返回格。](docs/screenshots/05-workspace.png)
+3. [魔法鍵的兩個應用程式和六個常用語。](docs/screenshots/06-magic.png)
+4. [模擬退格後的快速刪除面板。](docs/screenshots/07-quick-delete.png)
+5. [聽寫頁顯示模擬的開始快速鍵回覆。](docs/screenshots/09-dictate.png)
+6. [設定總覽與試音入口。](docs/screenshots/10-settings.png)
 
 ## 測試與限制
 

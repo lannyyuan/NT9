@@ -2,14 +2,15 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **日本語** · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
+Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 
 使っていないスマートフォンを、Mac を操作する 5 キーの入力パネルにします。横画面のウェブページからエージェントのセッションやデスクトップに戻り、アプリを開き、ポインターや音声入力を操作できます。各操作は Mac 上のローカル Host が実行します。
 
 [クイックスタート](#quick-start) · [R4 のソースと検証][r4]
 
-![実際の英語版エージェント画面。模擬 Mac に接続し、サンプルのセッションを表示しています。](docs/screenshots/03-agent.png)
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="実際の英語版エージェント画面。模擬 Mac に接続し、サンプルのセッションを表示しています。"> <img width="760" src="docs/screenshots/05-workspace.png" alt="移動可能なデスクトップと戻るボタン。"> <img width="760" src="docs/screenshots/06-magic.png" alt="2 種類のアプリと 6 つの定型文。"> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="削除キーの模擬操作後に出るクイック削除。"> <img width="760" src="docs/screenshots/09-dictate.png" alt="開始ショートカットの模擬通知。"> <img width="760" src="docs/screenshots/10-settings.png" alt="設定一覧とマイクのテスト。"></pre>
 
-*実際の英語版エージェント画面。模擬 Mac に接続し、サンプルのセッションを表示しています。*
+[↔ 左右にスワイプ · ギャラリーをダウンロード](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 [画面例](#screenshots)は Playwright Chromium を使い、ループバック接続で 844×390 CSS ピクセルの画面を撮影したものです。USB-C はこの接続に対する画面上の表示で、模擬環境では Wi-Fi が無効です。実機、システムへの入力、実際のマイクは使用していません。
 
@@ -103,58 +104,12 @@ Mac のマイクを使うには Host 設定の `dictate` を編集します。Do
 
 ## 画面例
 
-<details>
-<summary>英語版の操作例を開く</summary>
-
-![コード欄が空のペア設定画面。](docs/screenshots/01-pairing.png)
-
-*コード欄が空のペア設定画面。*
-
-![マイク、表示言語、テーマを選べる初期設定。](docs/screenshots/02-setup.png)
-
-*マイク、表示言語、テーマを選べる初期設定。*
-
-![サンプルの Codex 列の全場所。](docs/screenshots/04-agent-places.png)
-
-*サンプルの Codex 列の全場所。*
-
-![移動可能なデスクトップと戻るボタン。](docs/screenshots/05-workspace.png)
-
-*移動可能なデスクトップと戻るボタン。*
-
-![2 種類のアプリと 6 つの定型文。](docs/screenshots/06-magic.png)
-
-*2 種類のアプリと 6 つの定型文。*
-
-![削除キーの模擬操作後に出るクイック削除。](docs/screenshots/07-quick-delete.png)
-
-*削除キーの模擬操作後に出るクイック削除。*
-
-![トラックパッドと 4 個の操作。](docs/screenshots/08-trackpad.png)
-
-*トラックパッドと 4 個の操作。*
-
-![開始ショートカットの模擬通知。](docs/screenshots/09-dictate.png)
-
-*開始ショートカットの模擬通知。*
-
-![設定一覧とマイクのテスト。](docs/screenshots/10-settings.png)
-
-*設定一覧とマイクのテスト。*
-
-![ループバック環境の接続設定。](docs/screenshots/11-connections.png)
-
-*ループバック環境の接続設定。*
-
-![一般設定の表示言語。](docs/screenshots/12-interface-language.png)
-
-*一般設定の表示言語。*
-
-![表示は英語のまま、定型文はフランス語。](docs/screenshots/13-phrase-language.png)
-
-*表示は英語のまま、定型文はフランス語。*
-
-</details>
+1. [実際の英語版エージェント画面。模擬 Mac に接続し、サンプルのセッションを表示しています。](docs/screenshots/03-agent.png)
+2. [移動可能なデスクトップと戻るボタン。](docs/screenshots/05-workspace.png)
+3. [2 種類のアプリと 6 つの定型文。](docs/screenshots/06-magic.png)
+4. [削除キーの模擬操作後に出るクイック削除。](docs/screenshots/07-quick-delete.png)
+5. [開始ショートカットの模擬通知。](docs/screenshots/09-dictate.png)
+6. [設定一覧とマイクのテスト。](docs/screenshots/10-settings.png)
 
 ## テストと制約
 

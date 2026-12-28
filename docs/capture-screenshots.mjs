@@ -73,14 +73,12 @@ try {
   await page.goto(origin);
   await heading('#sheet h1', 'Connect to your Mac');
   assert.equal(await page.locator('#code').inputValue(), '');
-  await shot('01-pairing');
   await page.locator('#code').fill(devices.newCode());
   await tap('#go');
   await show('#check');
   assert.equal(await page.locator('#check').textContent(), gateway.waiting.check);
   assert.equal(gateway.confirm(true), true);
   await heading('#sheet h1', 'Connected to Demo Mac');
-  await shot('02-setup');
   await tap('#done');
   await heading('#mode', 'Agent');
   await show('.agents');
@@ -88,7 +86,6 @@ try {
   await tap('#more');
   await tap('[data-show="codex"]');
   await heading('#mode', 'Codex');
-  await shot('04-agent-places');
   await tap(key(1));
   await heading('#mode', 'Workspace');
   await show('[data-act="ws.back"]');
@@ -103,7 +100,6 @@ try {
   await page.locator(key(3)).click({ delay: 650 });
   await heading('#mode', 'Trackpad');
   await show('#pad');
-  await shot('08-trackpad');
   await tap(key(4));
   await heading('#mode', 'Dictate');
   await heading('#panel .center b', 'Start sent. Press again to stop');
@@ -115,21 +111,19 @@ try {
   await shot('10-settings');
   await tap('#connections');
   await show('[data-path="usb"]');
-  await shot('11-connections');
   await tap('#tab_general');
   await show('[data-lang="en"][aria-pressed="true"]');
-  await shot('12-interface-language');
   await tap('#tab_keys');
   await tap('#editPhrases');
   await tap('[data-turn="phrase"][data-by="1"]');
   await tap('[data-phrase="fr"]');
   await show('[data-phrase="fr"][aria-pressed="true"]');
-  await shot('13-phrase-language');
 
   assert.deepEqual(errors, []);
   assert.deepEqual(helper.effects().map(({ cmd }) => cmd), ['del', 'hotkey', 'hotkey']);
   await fs.mkdir(output, { recursive: true });
   for (const file of screenshots) await fs.copyFile(path.join(scratch, file), path.join(output, file));
+  await import("./build-gallery.mjs");
   console.log(`Captured ${screenshots.length} English screenshots at 1688×780.`);
 } finally {
   try {

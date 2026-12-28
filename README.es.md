@@ -2,14 +2,15 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **Español** · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
+Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 
 Convierte un teléfono que ya no usas en un mando de cinco teclas para Mac. Desde la página web en horizontal puedes volver a sesiones de agentes y escritorios, abrir aplicaciones, mover el puntero y controlar el dictado. El Host local del Mac ejecuta las acciones.
 
 [Inicio rápido](#quick-start) · [Código y verificación de R4][r4]
 
-![Vista real de agentes en inglés, conectada a un Mac simulado con sesiones de ejemplo.](docs/screenshots/03-agent.png)
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="Vista real de agentes en inglés, conectada a un Mac simulado con sesiones de ejemplo."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Escritorios accesibles y celda Volver."> <img width="760" src="docs/screenshots/06-magic.png" alt="Tecla mágica con dos apps y seis frases."> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="Borrado rápido tras un retroceso simulado."> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dictado con el aviso simulado de inicio."> <img width="760" src="docs/screenshots/10-settings.png" alt="Vista general de ajustes y acceso a la prueba del micrófono."></pre>
 
-*Vista real de agentes en inglés, conectada a un Mac simulado con sesiones de ejemplo.*
+[↔ Desliza horizontalmente · Descargar galería](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 Las [capturas](#screenshots) se tomaron con Playwright Chromium a 844×390 píxeles CSS en bucle local. USB-C es el nombre que muestra la página para esa conexión. La simulación tiene Wi-Fi deshabilitado y no usa un teléfono físico, entradas del sistema ni un micrófono real.
 
@@ -103,58 +104,12 @@ El **micrófono del teléfono** es opcional y requiere captura desde el navegado
 
 ## Capturas de pantalla
 
-<details>
-<summary>Abrir la guía visual en inglés</summary>
-
-![Pantalla de enlace con el campo de código vacío.](docs/screenshots/01-pairing.png)
-
-*Pantalla de enlace con el campo de código vacío.*
-
-![Configuración inicial de micrófono, idioma y tema.](docs/screenshots/02-setup.png)
-
-*Configuración inicial de micrófono, idioma y tema.*
-
-![Todas las ubicaciones de una columna Codex de ejemplo.](docs/screenshots/04-agent-places.png)
-
-*Todas las ubicaciones de una columna Codex de ejemplo.*
-
-![Escritorios accesibles y celda Volver.](docs/screenshots/05-workspace.png)
-
-*Escritorios accesibles y celda Volver.*
-
-![Tecla mágica con dos apps y seis frases.](docs/screenshots/06-magic.png)
-
-*Tecla mágica con dos apps y seis frases.*
-
-![Borrado rápido tras un retroceso simulado.](docs/screenshots/07-quick-delete.png)
-
-*Borrado rápido tras un retroceso simulado.*
-
-![Panel táctil y sus cuatro controles.](docs/screenshots/08-trackpad.png)
-
-*Panel táctil y sus cuatro controles.*
-
-![Dictado con el aviso simulado de inicio.](docs/screenshots/09-dictate.png)
-
-*Dictado con el aviso simulado de inicio.*
-
-![Vista general de ajustes y acceso a la prueba del micrófono.](docs/screenshots/10-settings.png)
-
-*Vista general de ajustes y acceso a la prueba del micrófono.*
-
-![Ajustes de conexión en la simulación de bucle local.](docs/screenshots/11-connections.png)
-
-*Ajustes de conexión en la simulación de bucle local.*
-
-![Idioma de la interfaz en General.](docs/screenshots/12-interface-language.png)
-
-*Idioma de la interfaz en General.*
-
-![Frases en francés con la interfaz aún en inglés.](docs/screenshots/13-phrase-language.png)
-
-*Frases en francés con la interfaz aún en inglés.*
-
-</details>
+1. [Vista real de agentes en inglés, conectada a un Mac simulado con sesiones de ejemplo.](docs/screenshots/03-agent.png)
+2. [Escritorios accesibles y celda Volver.](docs/screenshots/05-workspace.png)
+3. [Tecla mágica con dos apps y seis frases.](docs/screenshots/06-magic.png)
+4. [Borrado rápido tras un retroceso simulado.](docs/screenshots/07-quick-delete.png)
+5. [Dictado con el aviso simulado de inicio.](docs/screenshots/09-dictate.png)
+6. [Vista general de ajustes y acceso a la prueba del micrófono.](docs/screenshots/10-settings.png)
 
 ## Pruebas y límites
 

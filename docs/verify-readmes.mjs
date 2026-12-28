@@ -9,11 +9,7 @@ import { catalog, LOCALES } from '../test/catalog.mjs';
 
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const filename = locale => locale === 'en' ? 'README.md' : `README.${locale}.md`;
-const gallery = [
-  '03-agent', '01-pairing', '02-setup', '04-agent-places', '05-workspace',
-  '06-magic', '07-quick-delete', '08-trackpad', '09-dictate', '10-settings',
-  '11-connections', '12-interface-language', '13-phrase-language',
-].map(name => `docs/screenshots/${name}.png`);
+const gallery = ['03-agent', '05-workspace', '06-magic', '07-quick-delete', '09-dictate', '10-settings'].map(name => `docs/screenshots/${name}.png`);
 const codeFences = /^```([^\n]*)\n([\s\S]*?)^```$/gm;
 const history = 'docs/engineering-guide-2026-12-28.zh-CN.md';
 const counts = { local: 0, external: 0, images: 0 };
@@ -29,6 +25,9 @@ function markdown(file) {
     .map(([, id, target]) => [id, target]));
   const links = [...prose.matchAll(/(!?)\[([^\]\n]+)\]\(<?([^\s)<>]+)>?\)/g)]
     .map(([, image, label, target]) => ({ label, target, image: Boolean(image) }));
+  for (const [, target, label] of prose.matchAll(/<img width="760" src="([^"]+)" alt="([^"]+)">/g)) {
+    links.push({image:true,target,label:label.replaceAll('&quot;','"').replaceAll('&#x27;',"'").replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')});
+  }
   for (const [, label, id] of prose.matchAll(/\[([^\]\n]+)\]\[([^\]\n]+)\]/g)) {
     assert(definitions.has(id), `${file}: undefined reference [${id}]`);
     links.push({ label, target: definitions.get(id), image: false });
@@ -126,7 +125,7 @@ for (const [index, locale] of LOCALES.entries()) {
   assert(!translated.has(intro), `${file}: intro duplicates another locale`);
   translated.add(intro);
   for (const image of doc.links.filter(link => link.image)) {
-    assert(doc.text.includes(`![${image.label}](${image.target})\n\n*${image.label}*`), `${file}: missing visible caption`);
+    assert(doc.text.includes(`[${image.label}](${image.target})`), `${file}: missing visible caption`);
     if (locale !== 'en') assert.notEqual(image.label, canonical.links.find(link => link.target === image.target).label, `${file}: untranslated caption`);
   }
   for (const link of doc.links) verifyTarget(file, link);
@@ -143,3 +142,7 @@ for (const file of documents) {
 
 console.log(`Verified ${LOCALES.length} equivalent README structures, ${gallery.length} distinct 1688×780 PNGs, ${counts.images} localized image references, and ${counts.local} local links with anchors where present.`);
 console.log(`Checked ${checked.size} Markdown files and ${counts.external} HTTPS reference occurrences offline (URL syntax only).`);
+
+const htmlGallery = read('docs/NT9-Gallery.html');
+for(const file of gallery) assert(htmlGallery.includes(fs.readFileSync(path.join(ROOT,file)).toString('base64')),file);
+assert.equal(htmlGallery.match(/data:image\/png;base64,/g).length,6);

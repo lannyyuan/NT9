@@ -2,14 +2,15 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **Français** · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
+Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 
 Transformez un téléphone inutilisé en clavier de commande à cinq touches pour Mac. La page Web en mode paysage permet de retrouver des sessions d’agents, de changer de bureau, d’ouvrir des apps et de commander le pointeur ou la dictée. Les actions sont exécutées par un hôte local sur le Mac.
 
 [Démarrage rapide](#quick-start) · [Sources et vérification de R4][r4]
 
-![L’écran Agent de la véritable page en anglais, connecté à un Mac simulé avec des sessions d’exemple.](docs/screenshots/03-agent.png)
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="L’écran Agent de la véritable page en anglais, connecté à un Mac simulé avec des sessions d’exemple."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Bureaux accessibles et case Retour."> <img width="760" src="docs/screenshots/06-magic.png" alt="Touche magique avec deux apps et six phrases."> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="Suppression rapide après un effacement simulé."> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dictée avec confirmation simulée de l’envoi du raccourci."> <img width="760" src="docs/screenshots/10-settings.png" alt="Aperçu des réglages et accès au test du micro."></pre>
 
-*L’écran Agent de la véritable page en anglais, connecté à un Mac simulé avec des sessions d’exemple.*
+[↔ Balayez horizontalement · Télécharger la galerie](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 Les [captures](#screenshots) ont été réalisées dans Playwright Chromium sur l’interface de bouclage, à 844×390 pixels CSS. La page affiche USB-C pour cette connexion. Le Wi-Fi est désactivé dans la simulation. La capture n’a utilisé ni téléphone physique, ni saisie système, ni microphone réel.
 
@@ -103,58 +104,12 @@ Le **micro du téléphone**, facultatif, requiert un navigateur compatible avec 
 
 ## Captures d’écran
 
-<details>
-<summary>Afficher le parcours en anglais</summary>
-
-![Écran de jumelage, champ du code vide.](docs/screenshots/01-pairing.png)
-
-*Écran de jumelage, champ du code vide.*
-
-![Installation initiale avec choix du micro, de la langue et du thème.](docs/screenshots/02-setup.png)
-
-*Installation initiale avec choix du micro, de la langue et du thème.*
-
-![Tous les emplacements d’une colonne Codex d’exemple.](docs/screenshots/04-agent-places.png)
-
-*Tous les emplacements d’une colonne Codex d’exemple.*
-
-![Bureaux accessibles et case Retour.](docs/screenshots/05-workspace.png)
-
-*Bureaux accessibles et case Retour.*
-
-![Touche magique avec deux apps et six phrases.](docs/screenshots/06-magic.png)
-
-*Touche magique avec deux apps et six phrases.*
-
-![Suppression rapide après un effacement simulé.](docs/screenshots/07-quick-delete.png)
-
-*Suppression rapide après un effacement simulé.*
-
-![Pavé tactile et ses quatre commandes.](docs/screenshots/08-trackpad.png)
-
-*Pavé tactile et ses quatre commandes.*
-
-![Dictée avec confirmation simulée de l’envoi du raccourci.](docs/screenshots/09-dictate.png)
-
-*Dictée avec confirmation simulée de l’envoi du raccourci.*
-
-![Aperçu des réglages et accès au test du micro.](docs/screenshots/10-settings.png)
-
-*Aperçu des réglages et accès au test du micro.*
-
-![Réglages de connexion avec l’environnement de bouclage actif.](docs/screenshots/11-connections.png)
-
-*Réglages de connexion avec l’environnement de bouclage actif.*
-
-![Langue de l’interface dans Général.](docs/screenshots/12-interface-language.png)
-
-*Langue de l’interface dans Général.*
-
-![Phrases en français avec une interface en anglais.](docs/screenshots/13-phrase-language.png)
-
-*Phrases en français avec une interface en anglais.*
-
-</details>
+1. [L’écran Agent de la véritable page en anglais, connecté à un Mac simulé avec des sessions d’exemple.](docs/screenshots/03-agent.png)
+2. [Bureaux accessibles et case Retour.](docs/screenshots/05-workspace.png)
+3. [Touche magique avec deux apps et six phrases.](docs/screenshots/06-magic.png)
+4. [Suppression rapide après un effacement simulé.](docs/screenshots/07-quick-delete.png)
+5. [Dictée avec confirmation simulée de l’envoi du raccourci.](docs/screenshots/09-dictate.png)
+6. [Aperçu des réglages et accès au test du micro.](docs/screenshots/10-settings.png)
 
 ## Tests et limites
 
