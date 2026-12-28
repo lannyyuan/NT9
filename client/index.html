@@ -736,7 +736,7 @@ function inputRail(){
  });
  app.classList.toggle('inputLayer',inInput());
  const title=$('#mode');
- if(inInput())title.textContent='⇄ '+t(mouse?'mode.pad':'input.keyboard');
+ if(inInput())title.textContent='⇄ '+t(mouse?'input.keyboard':'mode.pad');
  if(mode==='magic'&&enabled)title.textContent=(magicPage?t('tiles.title'):t('key.magic'))+' '+(magicPage+1)+'/2';
  const toggle=inInput()||mode==='magic'&&enabled;
  title.classList.toggle('switchable',!!toggle);

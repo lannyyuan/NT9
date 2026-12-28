@@ -95,9 +95,15 @@ try {
   assert.equal(await page.locator('.magicC1 button').count(), 8);
   await shot('06-magic');
   await tap(key(3));
-  await heading('#mode', '⇄ Trackpad');
+  await heading('#mode', '⇄ Keyboard');
   await show('#pad');
   await shot('07-input');
+  await tap('#mode');
+  await heading('#mode', '⇄ Trackpad');
+  await show('.vk');
+  await tap('#mode');
+  await heading('#mode', '⇄ Keyboard');
+  await show('#pad');
   await tap(key(4));
   await show('#vTidy');
   await page.waitForTimeout(650);

@@ -245,8 +245,10 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.deepEqual(await p.evaluate(()=>Array.from("abcdefghijklmnopqrstuvwxyz",k=>vkMap.get(k))),[0,11,8,2,14,3,5,4,34,38,40,37,46,45,31,35,12,15,1,17,32,9,13,7,16,6]);
     await r.ev(k,'down',at);await r.ev(k,'up',at+40);
     assert.equal(await p.evaluate(()=>mode),'mouse');
+    assert.equal(await p.textContent('#mode'),await p.evaluate(()=>'⇄ '+t('input.keyboard')));
     await r.ev(k,'down',at+180);await r.ev(k,'up',at+230);
-    assert.equal(await p.evaluate(()=>mode),'keyboard');assert.deepEqual(r.sent(),[]);
+    assert.equal(await p.evaluate(()=>mode),'keyboard');
+    assert.equal(await p.textContent('#mode'),await p.evaluate(()=>'⇄ '+t('mode.pad')));assert.deepEqual(r.sent(),[]);
     await r.hold('[data-vk="⌃"]',40);await r.hold('[data-vk="c"]',40);await r.hold('[data-vk="j"]',40);
     assert.deepEqual(r.helper.effects().slice(-2),[{cmd:'inputKey',code:8,mods:4},{cmd:'inputKey',code:38,mods:0}]);
     await r.hold(k,40);await r.hold(r.key(1),40);await r.hold(r.key(2),40);
