@@ -10,7 +10,9 @@ Transforme um celular que está parado em um controle de cinco teclas para Mac. 
 
 [Início rápido](#quick-start) · [Código e verificação do R4][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="Tela real de agentes em inglês, conectada a um Mac simulado com sessões de exemplo."> <img width="760" src="docs/screenshots/05-workspace.gif" alt="Áreas de trabalho acessíveis e a célula Voltar."> <img width="760" src="docs/screenshots/06-magic.gif" alt="Tecla mágica com dois apps e seis frases."> <img width="760" src="docs/screenshots/07-input.gif" alt="Trackpad com teclas laterais"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="Ditado com quatro controles nos cantos"> <img width="760" src="docs/screenshots/10-settings.gif" alt="Visão geral dos ajustes e acesso ao teste do microfone."></pre>
+[Mac Host HOW-TO · 中文](docs/HOWTO-Mac.zh-CN.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+
+<pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="Tela real de agentes em inglês, conectada a um Mac simulado com sessões de exemplo."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Áreas de trabalho acessíveis e a célula Voltar."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Tecla mágica com dois apps e seis frases."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Trackpad com teclas laterais"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Ditado com quatro controles nos cantos"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Visão geral dos ajustes e acesso ao teste do microfone."></pre>
 
 [↔ Deslize para os lados · Baixar galeria](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

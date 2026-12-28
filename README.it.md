@@ -10,7 +10,9 @@ Trasforma uno smartphone inutilizzato in un comando a cinque tasti per Mac. Dall
 
 [Avvio rapido](#quick-start) · [Sorgenti e verifiche di R4][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio."> <img width="760" src="docs/screenshots/05-workspace.gif" alt="Scrivanie raggiungibili e casella Indietro."> <img width="760" src="docs/screenshots/06-magic.gif" alt="Tasto magico con due app e sei frasi."> <img width="760" src="docs/screenshots/07-input.gif" alt="Trackpad e tasti laterali"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="Dettatura con quattro comandi agli angoli"> <img width="760" src="docs/screenshots/10-settings.gif" alt="Panoramica delle impostazioni e accesso alla prova del microfono."></pre>
+[Mac Host HOW-TO · 中文](docs/HOWTO-Mac.zh-CN.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+
+<pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Scrivanie raggiungibili e casella Indietro."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Tasto magico con due app e sei frasi."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Trackpad e tasti laterali"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Dettatura con quattro comandi agli angoli"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Panoramica delle impostazioni e accesso alla prova del microfono."></pre>
 
 [↔ Scorri in orizzontale · Scarica la galleria](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

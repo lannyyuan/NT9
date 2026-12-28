@@ -10,7 +10,9 @@ Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 [Быстрый старт](#quick-start) · [Исходный код и проверка R4][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="Панель агентов на настоящей странице с английским интерфейсом, имитацией Mac и демонстрационными сеансами."> <img width="760" src="docs/screenshots/05-workspace.gif" alt="Доступные рабочие столы и ячейка «Назад»."> <img width="760" src="docs/screenshots/06-magic.gif" alt="Панель «Магия» с двумя приложениями и шестью фразами."> <img width="760" src="docs/screenshots/07-input.gif" alt="⌨ ⇄ ◉"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="◉ · ⌥⌫ · ↵"> <img width="760" src="docs/screenshots/10-settings.gif" alt="Обзор настроек и вход в проверку микрофона."></pre>
+[Mac Host HOW-TO · 中文](docs/HOWTO-Mac.zh-CN.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+
+<pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="Панель агентов на настоящей странице с английским интерфейсом, имитацией Mac и демонстрационными сеансами."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Доступные рабочие столы и ячейка «Назад»."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Панель «Магия» с двумя приложениями и шестью фразами."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="⌨ ⇄ ◉"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="◉ · ⌥⌫ · ↵"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Обзор настроек и вход в проверку микрофона."></pre>
 
 [↔ Листайте по горизонтали · Скачать галерею](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

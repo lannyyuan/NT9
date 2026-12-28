@@ -25,7 +25,7 @@ function markdown(file) {
     .map(([, id, target]) => [id, target]));
   const links = [...prose.matchAll(/(!?)\[([^\]\n]+)\]\(<?([^\s)<>]+)>?\)/g)]
     .map(([, image, label, target]) => ({ label, target, image: Boolean(image) }));
-  for (const [, target, label] of prose.matchAll(/<img width="760" src="([^"]+)" alt="([^"]+)">/g)) {
+  for (const [, target, label] of prose.matchAll(/<img width="760" height="352" src="([^"]+)" alt="([^"]+)">/g)) {
     links.push({image:true,target,label:label.replaceAll('&quot;','"').replaceAll('&#x27;',"'").replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')});
   }
   for (const [, label, id] of prose.matchAll(/\[([^\]\n]+)\]\[([^\]\n]+)\]/g)) {

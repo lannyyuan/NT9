@@ -10,7 +10,9 @@ Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 [빠른 시작](#quick-start) · [R4 소스와 검증][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="모의 Mac에 연결해 예시 세션을 표시한 실제 영문 에이전트 화면."> <img width="760" src="docs/screenshots/05-workspace.gif" alt="이동 가능한 데스크톱과 뒤로 칸."> <img width="760" src="docs/screenshots/06-magic.gif" alt="앱 두 개와 문구 여섯 개가 있는 매직 키."> <img width="760" src="docs/screenshots/07-input.gif" alt="전체 트랙패드와 측면 키"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="모서리 버튼 네 개가 있는 받아쓰기 패드"> <img width="760" src="docs/screenshots/10-settings.gif" alt="설정 개요와 마이크 테스트 입구."></pre>
+[Mac Host HOW-TO · 中文](docs/HOWTO-Mac.zh-CN.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+
+<pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="모의 Mac에 연결해 예시 세션을 표시한 실제 영문 에이전트 화면."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="이동 가능한 데스크톱과 뒤로 칸."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="앱 두 개와 문구 여섯 개가 있는 매직 키."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="전체 트랙패드와 측면 키"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="모서리 버튼 네 개가 있는 받아쓰기 패드"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="설정 개요와 마이크 테스트 입구."></pre>
 
 [↔ 좌우로 밀기 · 갤러리 다운로드](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

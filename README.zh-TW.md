@@ -10,7 +10,9 @@ Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 [快速開始](#quick-start) · [R4 原始碼與驗證][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="真實英文手機介面的代理面板，連上模擬 Mac 並顯示範例工作階段。"> <img width="760" src="docs/screenshots/05-workspace.gif" alt="工作區、可直達的桌面和返回格。"> <img width="760" src="docs/screenshots/06-magic.gif" alt="魔法鍵的兩個應用程式和六個常用語。"> <img width="760" src="docs/screenshots/07-input.gif" alt="全幅觸控板與五個側鍵"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="聽寫觸控板與四角操作"> <img width="760" src="docs/screenshots/10-settings.gif" alt="設定總覽與試音入口。"></pre>
+[Mac Host HOW-TO · 中文](docs/HOWTO-Mac.zh-CN.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+
+<pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="真實英文手機介面的代理面板，連上模擬 Mac 並顯示範例工作階段。"> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="工作區、可直達的桌面和返回格。"> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="魔法鍵的兩個應用程式和六個常用語。"> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="全幅觸控板與五個側鍵"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="聽寫觸控板與四角操作"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="設定總覽與試音入口。"></pre>
 
 [↔ 左右滑動 · 下載互動畫廊](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
