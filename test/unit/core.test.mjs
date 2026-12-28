@@ -232,3 +232,28 @@ test('Magic checks the focused tmux input row only and falls back to explicit su
  a.recall.mac.locate=async()=>null;
  assert.deepEqual(await both(),{cmd:'phrase',text:'continue',submit:true});
 });
+
+test('Input only admits known key codes and typed tile choices',()=>{
+ const valid=x=>wellFormed({v:1,type:'req',id:'a.1',t:1,...x});
+ const k={action:'input.key',code:8,mods:4},b={action:'prefs.tile',slot:9,choice:'copy',ui:'en'};
+ assert(valid(k)&&valid(b));
+ for(const x of [{...k,mods:16},{...k,code:999},{...b,choice:'shell'},{...b,slot:10},{...b,text:'extra'}])assert(!valid(x));
+});
+test('Magic nine tiles survive restart and keep text private on cancel and save',async()=>{
+ const {Preferences}=await import('../../server/preferences.mjs'),d=tmp(),{a,h}=setup();
+ try{
+  const answers=['demo words','Label','replacement',null];
+  a.prefs=new Preferences(d,async()=>answers.shift());
+  const bind=choice=>a.run({action:'prefs.tile',slot:9,choice,ui:'en'});
+  assert.deepEqual(a.prefs.info().tiles,Array(9).fill(null));
+  assert.equal((await bind('phrase')).status,'confirmed');
+  assert.equal((await bind('phrase')).reason,'cancelled');
+  a.prefs=new Preferences(d);
+  assert.equal(a.prefs.tile(9).text,'demo words');
+  assert.deepEqual(a.prefs.info().tiles[8],{choice:'phrase',name:'Label'});
+  assert(!JSON.stringify(a.prefs.info()).includes('demo words'));
+  await bind('safari');assert.equal((await a.run({action:'tile.submit',slot:9})).reason,'unbound');
+  await a.run({action:'tile.tap',slot:9});assert.equal(h.effects().at(-1).cmd,'app');
+  await bind('empty');assert.equal(new Preferences(d).tile(9),null);
+ }finally{fs.rmSync(d,{recursive:true,force:true})}
+});

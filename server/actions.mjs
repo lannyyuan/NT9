@@ -1,5 +1,5 @@
 // The action whitelist and its host-side state. Nothing here accepts text or paths from the phone.
-import {Preferences,prefActions,validPref} from './preferences.mjs';
+import {shortcuts,launches,Preferences,prefActions,validPref} from './preferences.mjs';
 import {PHRASE_SLOTS,locale,phraseText} from './locales.mjs';
 import * as tm from './tmux.mjs';
 import { Cli, expand } from './cli.mjs';
@@ -21,7 +21,7 @@ const deckSlots = new Map([
   ...['back','forward','reload','address','newTab','closeTab','prevTab','nextTab','hardReload','copyURL','newWindow','restoreTab'].map(op=>['browser.'+op,1]),
   ...['undo','selectAll','copy','paste','newline','save'].map(op=>['editor.'+op,4])
 ]);
-export const ACTIONS = new Set([...prefActions,...deckSlots.keys(),'desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'magic.submit', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.cursorHide', 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.tidy', 'pad.lineBreak', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
+export const ACTIONS = new Set(['input.key','pad.middle','tile.tap','tile.submit',...prefActions,...deckSlots.keys(),'desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'magic.submit', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.cursorHide', 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.tidy', 'pad.lineBreak', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
 const PHASES = ['toggle', 'press', 'release', 'release_held', 'cancel'];
 const isSlot = n => Number.isInteger(n) && n >= 1 && n <= 9;
 const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
@@ -30,6 +30,9 @@ const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
 export function wellFormed(m) {
   if (!ACTIONS.has(m.action)) return false;
   const extra = Object.keys(m).filter(k => !['v', 'type', 'id', 'action', 't'].includes(k)).sort().join();
+  if(m.action==='input.key')return extra==='code,mods'&&Number.isInteger(m.code)&&
+    ((m.code>=0&&m.code<=51&&m.code!==10)||[53,123,124,125,126].includes(m.code))&&Number.isInteger(m.mods)&&m.mods>=0&&m.mods<16;
+  if(m.action==='tile.tap'||m.action==='tile.submit')return extra==='slot'&&isSlot(m.slot);
   if(prefActions.includes(m.action))return validPref(m,extra);
   if (m.action === 'magic.submit') return extra==='lang,slot' && PHRASE_SLOTS.includes(m.slot) && !!locale(m.lang);
   if (m.action === 'magic.trigger') return (extra==='slot' || (extra==='lang,slot' && PHRASE_SLOTS.includes(m.slot) && !!locale(m.lang))) && [1,4,5,6,7,8,10,11].includes(m.slot);
@@ -130,7 +133,7 @@ export class Actions {
     const w = caps?.workspace;
     return {
       ...(slots ? {} : { recall: this.recall.view(), desktops: await this.desktopStatus(), fresh: CLI_NAMES.map(cli => this.fresh(cli)) }),
-      agents, magic, magicSubmit:true, voicePad:true, prefs:this.prefs.info(), workspace: w ? { count: w.count || null, current: w.current, direct: w.direct, step: w.step } : null,
+      agents, magic, magicSubmit:true, voicePad:true, inputV1:true, prefs:this.prefs.info(), workspace: w ? { count: w.count || null, current: w.current, direct: w.direct, step: w.step } : null,
       dictate: { mode: c.dictate.mode, on: c.dictate.mode === 'startstop' ? this.talk.on : null, reason: c.dictate.mode ? null : 'dictate_unset' },
       autoSubmit: false, locked: caps?.locked ?? false,
     };
@@ -156,6 +159,19 @@ export class Actions {
 
   run(m, stage, alive=()=>true) {
     const h = this.helper, c = this.config, [group, verb] = m.action.split('.');
+    if(m.action==='input.key'){
+      if(this.dragging||this.talk.momentary)return no('busy');
+      return h.call('inputKey',{code:m.code,mods:m.mods},stage);
+    }
+    if(m.action==='tile.tap'||m.action==='tile.submit'){
+      const tile=this.prefs.tile(m.slot);
+      if(!tile||this.dragging)return no('unbound');
+      const submit=m.action==='tile.submit';
+      if(tile.choice==='phrase')return this.insertPhrase(tile.text,'#'+m.slot,submit,stage,alive);
+      if(submit)return no('unbound');
+      if(launches.has(tile.choice))return h.call('app',{bundleIds:[launches.get(tile.choice)],launch:true},stage);
+      return h.call('tileKey',{key:shortcuts.get(tile.choice)},stage);
+    }
     if(prefActions.includes(m.action)){
       const base=literal(magicPhrases(c).find(p=>p.slot===m.slot),m.lang);
       return this.prefs.run(m,h,base,alive);
@@ -231,6 +247,9 @@ export class Actions {
     const p = magicPhrases(c).find(x => x.slot === slot);
     if (!p) return no('unbound');
     const base=literal(p,lang), text=this.prefs.text(slot,lang,base);
+    return this.insertPhrase(text,base,submit,stage,alive);
+  }
+  async insertPhrase(text,base,submit,stage,alive){
     let proof=null;
     if(submit && this.pendingPhrase===text){
       const started=Date.now();

@@ -19,10 +19,11 @@ const dirNew = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nt9-'));
 
 for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(name, async t => {
   const browser = await type.launch(); t.after(() => browser.close());
-  async function rig(st, { clock = true, view = [844, 390], edit, places } = {}) {
+  async function rig(st, { clock = true, view = [844, 390], edit, places, legacy=false } = {}) {
     const config = JSON.parse(fs.readFileSync(DEFAULT_CONFIG, 'utf8')); config.hostName = 'Lanny-MacBook-Pro'; config.dictate = { mode: 'startstop', hotkey: 'f5', stopHotkey: 'f6' }; edit?.(config);
     const helper = new FakeHelper(), devices = new Devices(dirNew()), mac = new FakeMac(), actions = new Actions(config, helper, undefined, {}, { mac, verifyMs: 1 }); actions.fresh = cli => ({ cli, folder: 'work', reason: null });
     for (const p of places ?? []) { mac.front = mac.add(...p); await actions.recall.watch(); }
+    if(legacy){const state=actions.state.bind(actions);actions.state=async()=>{const x=await state();delete x.inputV1;return x}}
     const gw = await new Gateway({ config, devices, actions, limits: { burst: 1000, perSecond: 1000, lockEveryMs: 0 } }).listen(0);
     helper.on('event', () => gw.refresh());
     const ctx = await browser.newContext({ viewport: { width: view[0], height: view[1] }, hasTouch: true, deviceScaleFactor: 2 }), page = await ctx.newPage(), errors = [];
@@ -228,7 +229,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
       assert.deepEqual(layout, {count:5, right:true, wide:true}, width+'x'+height);
     }
     await r.page.tap(r.key(2));
-    assert.equal(await r.mode(), '魔法键');
+    assert.equal(await r.mode(), '魔法键 1/2');
     await r.hold(r.key(3), 510);
     await r.ev('#pad','down',r.at());
     await r.ev('#pad','move',r.at()+20,{x:-12,y:24});
@@ -239,6 +240,49 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.deepEqual(r.errors, []);
   });
 
+  await t.test('Input: mouse modes, independent hold across lifts, Esc and keyboard',async st=>{
+    const r=await rig(st),p=r.page,k=r.key(3),at=r.at();
+    await r.ev(k,'down',at);await r.ev(k,'up',at+40);
+    assert.equal(await p.evaluate(()=>mode),'mouse');
+    await r.ev(k,'down',at+180);await r.ev(k,'up',at+230);
+    assert.equal(await p.evaluate(()=>mode),'keyboard');assert.deepEqual(r.sent(),[]);
+    await r.hold('[data-vk="⌃"]',40);await r.hold('[data-vk="c"]',40);await r.hold('[data-vk="j"]',40);
+    assert.deepEqual(r.helper.effects().slice(-2),[{cmd:'inputKey',code:8,mods:4},{cmd:'inputKey',code:38,mods:0}]);
+    await r.hold(k,40);await r.hold(r.key(1),40);await r.hold(r.key(2),40);
+    assert.deepEqual(r.sent().slice(-2),['middle','rightClick']);
+    await r.ev(k,'down',r.at());
+    for(const x of [20,30]){
+      await r.ev('#pad','down',r.at()+100,{id:9});
+      await r.ev('#pad','move',r.at()+120,{id:9,x});
+      await r.ev('#pad','up',r.at()+140,{id:9,x});
+    }
+    await r.ev(k,'up',r.at()+400);await sleep(140);
+    assert.deepEqual(r.sent().slice(-4),['dragStart','move','move','dragEnd']);
+    await r.ev(k,'down',r.at()+600);await p.evaluate(()=>window.dispatchEvent(new Event('blur')));await sleep(120);
+    assert.deepEqual(r.sent().slice(-2),['dragStart','dragEnd']);
+    await r.hold(r.key(0),650);assert.equal(await p.evaluate(()=>mode),'mouse');
+    assert.equal(r.helper.effects().at(-1).code,53);
+    await r.hold(r.key(0),60);assert.equal(await p.evaluate(()=>mode),'agent');
+    assert.deepEqual(r.errors,[]);
+  });
+  await t.test('Input: Magic swipe suppresses tap, persists bindings and restores page',async st=>{
+    const r=await rig(st,{clock:false}),p=r.page;
+    r.gw.actions.prefs.file=path.join(dirNew(),'tiles.json');
+    await r.hold(r.key(2),40);
+    const slide=async(sel,x)=>{await r.ev(sel,'down',r.at());await r.ev(sel,'move',r.at()+100,{x});await r.ev(sel,'up',r.at()+170,{x});r.skip(1000)};
+    await slide('[data-slot="6"]',-100);
+    assert.equal(await p.locator('.customTile.empty').count(),9);
+    await r.hold('.customTile',50);assert.deepEqual(r.sent(),[]);
+    await p.click('#gear');await p.click('#bindings');await p.click('#customTiles');
+    for(const choice of ['1','shortcuts','copy'])await p.click('[data-opt="'+choice+'"]');
+    await p.waitForSelector('[data-opt="1"]');await p.click('#close');
+    assert.equal(await p.locator('.customTile.empty').count(),8);
+    await r.hold('[data-slot="1"]',60);assert.deepEqual(r.sent(),['tileKey.cmd+c']);
+    await r.hold(r.key(3),60);await r.hold(r.key(0),50);
+    assert.equal(await p.locator('.customTile').count(),9);
+    await slide('[data-slot="1"]',140);assert.equal(await p.locator('.magicC1').count(),1);
+    assert.deepEqual(r.sent(),['tileKey.cmd+c']);assert.deepEqual(r.errors,[]);
+  });
   await t.test('Magic submit gesture and independent mic and connection indicators',async st=>{
     const r=await rig(st),p=r.page,cont='[data-slot="6"]';
     await r.hold(r.key(2),50);
@@ -259,10 +303,10 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     const r=await rig(st),p=r.page;
     for(const ms of [50,1000,4000])await r.hold(r.key(2),ms);
     assert.deepEqual(r.sent(),[]);
-    assert.deepEqual(await p.locator('.key').allTextContents(),['智能体','工作区','魔法键','退格','听写']);
+    assert.deepEqual(await p.locator('.key').allTextContents(),['智能体','工作区','魔法键','输入','听写']);
     assert.deepEqual(await p.locator('.magicC1 .cell').allTextContents(),['浏览器','编辑器','修测','进度','收到','同意','复查','继续']);
     await p.evaluate(()=>{lang='en';render()});
-    assert.deepEqual(await p.locator('.key').allTextContents(),['Agent','Workspace','Magic Key','Backspace','Dictate']);
+    assert.deepEqual(await p.locator('.key').allTextContents(),['Agent','Workspace','Magic Key','Input','Dictate']);
     assert.deepEqual(await p.locator('.phrases button').allTextContents(),['Fix & test','Progress','ACK','Agree','Review','CONT']);
     await r.hold('[data-slot="6"]',50,'up',{x:400});assert.deepEqual(r.sent(),[]);
     await r.hold('[data-slot="6"]',50);await r.hold('[data-slot="6"]',50);await sleep(90);
@@ -293,8 +337,8 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.equal(r.helper.effects().filter(e=>e.cmd==='cursorHide').length,2);
     assert.deepEqual(r.errors,[]);
   });
-  await t.test('Keypad B: slide locks out deletion, slow/fast/vertical, scroll and toolbar',async st=>{
-    const r=await rig(st);
+  await t.test('Legacy host / Keypad B: slide locks out deletion, slow/fast/vertical, scroll and toolbar',async st=>{
+    const r=await rig(st,{legacy:true});
     for(const [x,y,dt] of [[30,0,180],[-42,0,30],[0,18,120]]){
       let a=r.at();await r.ev(r.key(3),'down',a);await r.ev(r.key(3),'move',a+dt,{x,y});await r.tick(600);await r.ev(r.key(3),'up',a+610,{x,y});r.skip(1000)
     }
@@ -314,8 +358,8 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.equal(r.sent().at(-1),'del.word');await r.tick(10100);assert.equal(await r.page.locator('#pad').count(),1);
     assert.equal(await r.page.locator('[data-act="del.word"]').count(),0);await r.hold(r.key(3),550);assert.equal(await r.mode(),'智能体');assert.deepEqual(r.errors,[])
   });
-  await t.test('App decks: release, hold, cancel, drag out, quick delete and exit',async st=>{
-    const r=await rig(st),p=r.page;
+  await t.test('Legacy host / App decks: release, hold, cancel, drag out, quick delete and exit',async st=>{
+    const r=await rig(st,{legacy:true}),p=r.page;
     const effects=()=>r.helper.effects().filter(e=>e.cmd==='deck').map(e=>e.op);
     const btn=i=>'.deck button:nth-child('+i+')';
     await r.hold(r.key(2),40);await r.hold('[data-slot="1"]',40);
@@ -333,8 +377,8 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.hold(r.key(3),550);assert.equal(await r.mode(),'Magic Key');
     await r.hold(r.key(3),550);assert.equal(await p.locator('.acts .act').count(),4);assert.deepEqual(r.errors,[]);
   });
-  await t.test('Keypad B: only confirmed Browser and Editor enter Mouse',async st=>{
-    const r=await rig(st);
+  await t.test('Legacy host / Keypad B: only confirmed Browser and Editor enter Mouse',async st=>{
+    const r=await rig(st,{legacy:true});
     for(const i of [1,4,10,11]){
       await r.hold(r.key(2),40);await r.hold('[data-slot="'+i+'"]',40);await sleep(90);
       assert.equal(await r.mode(),i===1?'浏览器':i===4?'编辑器':'魔法键')
@@ -342,8 +386,8 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.tick(900);r.helper.reply.app={status:'rejected',reason:'not_installed'};await r.hold('[data-slot="1"]',30);
     assert.equal(await r.mode(),'魔法键');assert.deepEqual(r.errors,[])
   });
-  await t.test('Backspace: 499 ms deletes one character, 500 ms opens the trackpad without deleting', async st => {
-    const r = await rig(st);
+  await t.test('Legacy host / Backspace: 499 ms deletes one character, 500 ms opens the trackpad without deleting', async st => {
+    const r = await rig(st,{legacy:true});
     await r.hold(r.key(3), 499); assert.deepEqual(r.sent(), ['del.char']); assert.equal(await r.mode(), '快速删除');
     await r.tick(9500); await r.hold('[data-act="del.word"]', 40); await r.tick(9900); assert.equal(await r.mode(), '快速删除', 'use extends the panel'); await r.tick(200); assert.equal(await r.mode(), '智能体');
     await r.hold(r.key(3), 500); assert.deepEqual(r.sent(), ['del.char', 'del.word']); assert.equal(await r.mode(), '触控板');
@@ -351,8 +395,8 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.ev('#pad', 'down', r.at()); await r.ev('#pad', 'up', r.at() + 80); await r.ev('#pad', 'down', r.at() + 500); await r.ev('#pad', 'move', r.at() + 520, { x: 30 }); await r.tick(40); await r.ev('#pad', 'up', r.at() + 560, { x: 30 }); r.skip(1000); await sleep(60);
     assert.deepEqual(r.sent().slice(2), ['tap', 'move']); await r.hold('[data-act="pad.copy"]', 30); assert.equal(r.sent().at(-1), 'copy'); await r.hold(r.key(3), 510); assert.equal(await r.mode(), '智能体');
   });
-  await t.test('Trackpad: one-finger hold down, drag, release and cancellation',async st=>{
-    const r=await rig(st);await r.hold(r.key(3),500);
+  await t.test('Legacy host / Trackpad: one-finger hold down, drag, release and cancellation',async st=>{
+    const r=await rig(st,{legacy:true});await r.hold(r.key(3),500);
     for(const end of ['up','cancel']){
       const a=r.at(),start=r.sent().length;
       await r.ev('#pad','down',a);await r.tick(349);assert.equal(r.sent().length,start);
@@ -366,8 +410,8 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.tick(2000);assert.equal(r.sent().at(-1),'dragEnd');
     await r.hold(r.key(3),510);assert.equal(await r.mode(),'智能体');
   });
-  await t.test('Trackpad: double click, second-touch drag, two-finger right click and precision',async st=>{
-    const r=await rig(st);await r.hold(r.key(3),510);
+  await t.test('Legacy host / Trackpad: double click, second-touch drag, two-finger right click and precision',async st=>{
+    const r=await rig(st,{legacy:true});await r.hold(r.key(3),510);
     const a=r.at(),ev=(kind,dt,d)=>r.ev('#pad',kind,a+dt,d);
     for(const at of [0,145,800]){await ev('down',at);await ev('up',at+60)}
     await ev('down',950);await ev('move',980,{x:12});await ev('up',1050,{x:12});
@@ -378,8 +422,8 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert(r.helper.effects().at(-1).dx<10);
     assert.deepEqual(r.errors,[]);
   });
-  await t.test('Trackpad: two-finger inertia and stop without a click',async st=>{
-    const r=await rig(st);await r.hold(r.key(3),510);const a=r.at();
+  await t.test('Legacy host / Trackpad: two-finger inertia and stop without a click',async st=>{
+    const r=await rig(st,{legacy:true});await r.hold(r.key(3),510);const a=r.at();
     await r.ev('#pad','down',a);await r.ev('#pad','down',a+5,{id:8,x:45});
     await r.ev('#pad','move',a+20,{y:36});await r.tick(30);
     await r.ev('#pad','up',a+35,{y:36});await r.ev('#pad','up',a+42,{id:8,x:45});
@@ -387,8 +431,8 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.hold('#pad',40);const n=r.sent().length;await r.tick(300);await sleep(80);
     assert.equal(r.sent().length,n);assert.equal(r.sent().at(-1),'scroll');
   });
-  await t.test('Trackpad: quick delete keeps the pad and restores all four keys after 10s',async st=>{
-    const r=await rig(st);await r.hold(r.key(3),510);await r.hold(r.key(3),60);
+  await t.test('Legacy host / Trackpad: quick delete keeps the pad and restores all four keys after 10s',async st=>{
+    const r=await rig(st,{legacy:true});await r.hold(r.key(3),510);await r.hold(r.key(3),60);
     assert.deepEqual(await r.page.evaluate(()=>{const el=document.querySelector('#timer');return [el.style.animationDuration,getComputedStyle(el).opacity]}),['10000ms','0.19']);
     await r.tick(2000);await r.hold('[data-act="del.word"]',50);
     await r.tick(2000);await r.hold('[data-act="del.line"]',50);
@@ -397,8 +441,8 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.tick(120);assert.equal(await r.mode(),'触控板');
     assert.deepEqual(await r.page.locator('.acts button').allTextContents(),['撤销','右键','粘贴','复制']);
   });
-  await t.test('Quick delete: editor-specific capabilities and late taps stay inside 10s',async st=>{
-    const r=await rig(st);
+  await t.test('Legacy host / Quick delete: editor-specific capabilities and late taps stay inside 10s',async st=>{
+    const r=await rig(st,{legacy:true});
     r.helper.reply.del={status:'dispatched',detail:{units:['word','line']}};
     await r.hold(r.key(3),40);for(let n=0;n<40&&await r.page.locator('.grid .off').count()!==2;n++)await sleep(30);
     assert.equal(await r.page.locator('.grid .off').count(),2);
@@ -409,7 +453,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     await r.tick(9900);assert.equal(await r.mode(),'快速删除');await r.tick(200);assert.equal(await r.mode(),'智能体');
     assert.deepEqual(r.errors,[]);
   });
-  await t.test('Doubao: short tap toggles once, hold and blur release right Command, no panel switch',async st=>{
+  await t.test('Doubao: short tap toggles once, hold and blur release right Command, voice pad stays available',async st=>{
     const r=await rig(st,{edit:c=>{c.dictate={mode:'dual',hotkey:'rightalt+space',holdHotkey:'rightcmd'}}});
     const k=r.key(4),log=()=>r.helper.effects().map(e=>[e.key,e.phase??'tap']);
     await r.hold(k,120,'cancel');assert.deepEqual(log(),[]);
@@ -417,7 +461,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.deepEqual(log(),[['rightalt+space','tap'],['rightalt+space','tap']]);
     await r.hold(r.key(3),510);await r.hold(k,800);await sleep(90);
     assert.deepEqual(log().slice(2),[['rightcmd','down'],['rightcmd','up']]);
-    assert.equal(await r.mode(),'触控板');
+    assert.equal(await r.mode(),'听写');
     await r.ev(k,'down',r.at());await r.tick(510);await sleep(70);
     await r.page.evaluate(()=>dispatchEvent(new Event('blur')));await sleep(110);
     assert.deepEqual(log().slice(4),[['rightcmd','down'],['rightcmd','up']]);
@@ -456,8 +500,8 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     const r = await rig(st, { clock: false }); await r.hold(r.key(2), 50);
     for (const ws of r.gw.wss.clients) ws.terminate(); await r.page.waitForFunction(() => !document.querySelector('#app').classList.contains('live'));
     await r.hold('[data-slot="1"]', 30); await r.hold(r.key(3), 30); assert.deepEqual(r.sent(), []); assert.match(await r.page.textContent('#toast'), /未发送/);
-    await r.page.waitForSelector('#app.live'); await sleep(200); assert.deepEqual(r.sent(), []); assert.equal(await r.mode(), '魔法键');
-    await r.page.reload(); await r.page.waitForSelector('#app.live'); assert.equal(await r.mode(), '魔法键', 'return visit opens the last panel without pairing'); await r.hold('[data-slot="1"]', 30); assert.deepEqual(r.sent(), ['app']);
+    await r.page.waitForSelector('#app.live'); await sleep(200); assert.deepEqual(r.sent(), []); assert.equal(await r.mode(), '魔法键 1/2');
+    await r.page.reload(); await r.page.waitForSelector('#app.live'); assert.equal(await r.mode(), '魔法键 1/2', 'return visit opens the last panel without pairing'); await r.hold('[data-slot="1"]', 30); assert.deepEqual(r.sent(), ['app']);
     await r.page.waitForSelector('#toast:not([hidden])'); assert.match(await r.page.textContent('#toast'), /Mac 已确认/);
     r.gw.revoke('all'); await r.page.waitForSelector('#code'); await r.page.reload(); await r.page.waitForSelector('#code'); assert.deepEqual(r.errors, []);
   });

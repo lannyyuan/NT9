@@ -223,7 +223,7 @@ export class Gateway extends EventEmitter {
     };
     // Recall presses go straight in: it runs one switch at a time itself and keeps only the last intent.
     // They still wait for earlier keys, and later keys end the walk and wait for the switch under way.
-    if(m.action==='prefs.edit'){void act();return}
+    if(m.action==='prefs.edit'||m.action==='prefs.tile'){void act();return}
     if (recall) c.chain = Promise.all([c.chain, c.solid.then(act)]);
     else { this.actions.recall?.interrupt(); c.solid = c.chain = c.chain.then(act); }
   }

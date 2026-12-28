@@ -41,16 +41,16 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(`l
   await t.test('first use is English everywhere, whatever the browser prefers', async st => {
     const r = await rig(st, { done: false }); assert.equal(r.check, say('pair.confirmTitle', 'en')); assert.equal(await r.page.getAttribute('html', 'lang'), 'en');
     assert.match(await r.page.textContent('#sheet h1'), /^Connected to /); assert.equal(await r.page.textContent('#done'), 'Start'); await r.page.click('#done'); await r.page.waitForSelector('#app.live');
-    assert.deepEqual(await r.names(), ['Agent', 'Workspace', 'Magic Key', 'Backspace', 'Dictate']); assert.equal(await r.page.textContent('#mode'), 'Agent');
-    await r.page.reload(); await r.page.waitForSelector('#app.live'); assert.deepEqual(await r.names(), ['Agent', 'Workspace', 'Magic Key', 'Backspace', 'Dictate']); assert.equal(await r.page.evaluate(() => localStorage.getItem('nt9.lang')), null, 'the default is not written as if it had been chosen');
+    assert.deepEqual(await r.names(), ['Agent', 'Workspace', 'Magic Key', 'Input', 'Dictate']); assert.equal(await r.page.textContent('#mode'), 'Agent');
+    await r.page.reload(); await r.page.waitForSelector('#app.live'); assert.deepEqual(await r.names(), ['Agent', 'Workspace', 'Magic Key', 'Input', 'Dictate']); assert.equal(await r.page.evaluate(() => localStorage.getItem('nt9.lang')), null, 'the default is not written as if it had been chosen');
     await r.key(2); await r.page.click('[data-slot="6"]'); await sleep(80); assert.deepEqual(r.typed(), ['continue']); assert.deepEqual(r.errors, []);
   });
   await t.test('a saved choice survives, the old zh means simplified, nonsense means English', async st => {
-    const r = await rig(st, { saved: 'zh' }); assert.deepEqual(await r.names(), ['智能体', '工作区', '魔法键', '退格', '听写']); assert.equal(await r.page.getAttribute('html', 'lang'), 'zh-CN');
+    const r = await rig(st, { saved: 'zh' }); assert.deepEqual(await r.names(), ['智能体', '工作区', '魔法键', '输入', '听写']); assert.equal(await r.page.getAttribute('html', 'lang'), 'zh-CN');
     for (const [v, l] of [['en', 'en'], ['zh-TW', 'zh-TW'], ['ru', 'ru'], ['xx', 'en'], ['', 'en'], ['__proto__', 'en'], ['constructor', 'en'], ['ZH', 'en']]) { await r.page.evaluate(v => localStorage.setItem('nt9.lang', v), v); await r.page.reload(); await r.page.waitForSelector('#app.live'); assert.equal(await r.page.getAttribute('html', 'lang'), l, v); assert.equal((await r.names())[4], say('key.dict', l)); }
   });
   await t.test('a missing translation shows English, never a blank or a key', async st => {
-    const r = await rig(st, { saved: 'de' }); await r.page.evaluate(() => { TEXT['key.dict'][LANGS.indexOf('de')] = ''; TEXT['key.del'].length = 3; render(); }); assert.deepEqual((await r.names()).slice(3), ['Backspace', 'Dictate']);
+    const r = await rig(st, { saved: 'de' }); await r.page.evaluate(() => { TEXT['key.dict'][LANGS.indexOf('de')] = ''; TEXT['input.name'].length = 3; render(); }); assert.deepEqual((await r.names()).slice(3), ['Input', 'Dictate']);
   });
   await t.test('all eleven can be reached by paging in setup and settings, by their own names, and are kept', async st => {
     const r = await rig(st, { done: false }), seen = [];
@@ -121,6 +121,6 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(`l
   });
   if (name === 'chromium') await t.test('the chosen language opens without a network', async st => {
     const r = await rig(st, { saved: 'ru' }); await r.page.waitForFunction(() => offlineUI, null, { timeout: 20000 }); await r.ctx.setOffline(true); await r.page.reload({ waitUntil: 'domcontentloaded' }); await r.page.waitForSelector('#gear');
-    assert.deepEqual(await r.names(), ['key.agent', 'key.ws', 'key.magic', 'key.del', 'key.dict'].map(k => say(k, 'ru'))); await r.page.click('#gear'); assert.match(await r.page.textContent('.prefs header strong'), new RegExp(say('settings', 'ru')));
+    assert.deepEqual(await r.names(), ['key.agent', 'key.ws', 'key.magic', 'input.name', 'key.dict'].map(k => say(k, 'ru'))); await r.page.click('#gear'); assert.match(await r.page.textContent('.prefs header strong'), new RegExp(say('settings', 'ru')));
   });
 });

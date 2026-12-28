@@ -95,7 +95,7 @@ func refuse(ax: Bool = false, secureOk: Bool = false) -> String? {
 
 let keyCodes: [String: CGKeyCode] = {
     var m: [String: CGKeyCode] = ["space": 49, "return": 36, "enter": 36, "tab": 48, "escape": 53, "esc": 53, "delete": 51, "left": 123, "right": 124, "down": 125, "up": 126, "home": 115, "end": 119, "pageup": 116, "pagedown": 121, "-": 27, "=": 24, "[": 33, "]": 30, ";": 41, "'": 39, ",": 43, ".": 47, "/": 44, "\\": 42, "`": 50,
-        "fn": 63, "rightcmd": 54, "leftcmd": 55, "rightalt": 61, "leftalt": 58, "rightctrl": 62, "leftctrl": 59]
+        "[":33, "]":30, "fn": 63, "rightcmd": 54, "leftcmd": 55, "rightalt": 61, "leftalt": 58, "rightctrl": 62, "leftctrl": 59]
     for (i, c) in "asdfhgzxcv".enumerated() { m[String(c)] = CGKeyCode(i) }
     for (c, k) in ["b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "9": 25, "7": 26, "8": 28, "0": 29, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46] { m[c] = CGKeyCode(k) }
     for (i, k) in [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90].enumerated() { m["f\(i + 1)"] = CGKeyCode(k) }
@@ -769,11 +769,22 @@ var lastTap = (at: Date.distantPast, count: 0, p: CGPoint.zero)
 func pointer() -> CGPoint { CGEvent(source: nil)?.location ?? .zero }
 var dragging = false
 var dragLease: Timer?
+func leftEdge(_ down: Bool) {
+    let p=pointer()
+    if down {
+        let now=Date()
+        let again=now.timeIntervalSince(lastTap.at)<NSEvent.doubleClickInterval && hypot(p.x-lastTap.p.x,p.y-lastTap.p.y)<5
+        lastTap=(now,again ? min(3,lastTap.count+1) : 1,p)
+    }
+    let e=CGEvent(mouseEventSource:source,mouseType:down ? .leftMouseDown : .leftMouseUp,mouseCursorPosition:p,mouseButton:.left)
+    e?.setIntegerValueField(.mouseEventClickState,value:Int64(lastTap.count))
+    post(e)
+}
 func endDrag() {
     dragLease?.invalidate(); dragLease = nil
     guard dragging else { return }
     dragging = false
-    post(CGEvent(mouseEventSource: source, mouseType: .leftMouseUp, mouseCursorPosition: pointer(), mouseButton: .left))
+    leftEdge(false)
 }
 func refreshDrag() {
     dragLease?.invalidate()
@@ -781,7 +792,7 @@ func refreshDrag() {
 }
 func beginDrag() {
     if !dragging {
-        post(CGEvent(mouseEventSource: source, mouseType: .leftMouseDown, mouseCursorPosition: pointer(), mouseButton: .left))
+        leftEdge(true)
         dragging = true
     }
     refreshDrag()
@@ -800,15 +811,7 @@ func movePointer(_ dx: Double, _ dy: Double, _ style: String) {
     post(e)
     if dx != 0 || dy != 0 || (dragging && style == "ring") { showRemote(p,style) }
 }
-func click() {
-    let p = pointer(), now = Date()
-    let again = now.timeIntervalSince(lastTap.at) < NSEvent.doubleClickInterval && hypot(p.x - lastTap.p.x, p.y - lastTap.p.y) < 5
-    lastTap = (now, again ? min(lastTap.count + 1, 3) : 1, p)
-    for t in [CGEventType.leftMouseDown, .leftMouseUp] {
-        let e = CGEvent(mouseEventSource: source, mouseType: t, mouseCursorPosition: p, mouseButton: .left)
-        e?.setIntegerValueField(.mouseEventClickState, value: Int64(lastTap.count)); post(e)
-    }
-}
+func click() { leftEdge(true); leftEdge(false) }
 
 // MARK: commands
 
@@ -965,6 +968,40 @@ func handle(_ m: Obj) {
     case "scroll":
         guard let dy = m["dy"] as? Int, (-300...300).contains(dy) else { return done(id, "rejected", "internal") }
         simple { post(CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 1, wheel1: Int32(-dy), wheel2: 0, wheel3: 0)) }
+    case "middle":
+        guard !dragging else { return done(id,"rejected","busy") }
+        simple {
+            let p=pointer()
+            showRemote(p,"ring",click:true)
+            for kind in [CGEventType.otherMouseDown,.otherMouseUp] {
+                let e=CGEvent(mouseEventSource:source,mouseType:kind,mouseCursorPosition:p,mouseButton:.center)
+                e?.setIntegerValueField(.mouseEventButtonNumber,value:2)
+                e?.setIntegerValueField(.mouseEventClickState,value:1)
+                post(e)
+            }
+        }
+    case "inputKey", "tileKey":
+        guard !dragging, held == nil, let pid=frontPid else {return done(id,"rejected","busy")}
+        if let reason=refuse(){return done(id,"rejected",reason)}
+        if dryRun {return done(id,"rejected","dry_run")}
+        if focusedField()?.isSecure == true {return done(id,"rejected","secure_input")}
+        var code: CGKeyCode=0, flags: CGEventFlags=[]
+        if cmd=="tileKey" {
+            guard let pair=parseHotkey(m["key"] as? String ?? "") else {return done(id,"rejected","bad_hotkey")}
+            (code,flags)=pair
+        } else {
+            guard let k=m["code"] as? Int, let mods=m["mods"] as? Int, (0...15).contains(mods),
+                  ((0...51).contains(k) && k != 10) || [53,123,124,125,126].contains(k) else {return done(id,"rejected","bad_hotkey")}
+            code=CGKeyCode(k)
+            if mods & 1 != 0 {flags.insert(.maskShift)}
+            if mods & 2 != 0 {flags.insert(.maskCommand)}
+            if mods & 4 != 0 {flags.insert(.maskControl)}
+            if mods & 8 != 0 {flags.insert(.maskAlternate)}
+        }
+        guard frontPid==pid else {return done(id,"rejected","target_changed")}
+        lastPhraseTap=nil
+        tapKey(code,flags,toPid:pid)
+        dispatched(id);done(id,"dispatched")
     case "tidy", "lineBreak":
         if let reason = refuse() { return done(id,"rejected",reason) }
         guard !dryRun else { return done(id,"rejected","dry_run") }
