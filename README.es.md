@@ -3,12 +3,13 @@
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **Español** · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
+Updated 2026-12-28 (UTC+8) · ad2cc6e · Entrada / Personalizar 3×3
 
 Convierte un teléfono que ya no usas en un mando de cinco teclas para Mac. Desde la página web en horizontal puedes volver a sesiones de agentes y escritorios, abrir aplicaciones, mover el puntero y controlar el dictado. El Host local del Mac ejecuta las acciones.
 
 [Inicio rápido](#quick-start) · [Código y verificación de R4][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="Vista real de agentes en inglés, conectada a un Mac simulado con sesiones de ejemplo."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Escritorios accesibles y celda Volver."> <img width="760" src="docs/screenshots/06-magic.png" alt="Tecla mágica con dos apps y seis frases."> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="Borrado rápido tras un retroceso simulado."> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dictado con el aviso simulado de inicio."> <img width="760" src="docs/screenshots/10-settings.png" alt="Vista general de ajustes y acceso a la prueba del micrófono."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="Vista real de agentes en inglés, conectada a un Mac simulado con sesiones de ejemplo."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Escritorios accesibles y celda Volver."> <img width="760" src="docs/screenshots/06-magic.png" alt="Tecla mágica con dos apps y seis frases."> <img width="760" src="docs/screenshots/07-input.png" alt="Panel táctil con teclas laterales"> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dictado con cuatro controles en las esquinas"> <img width="760" src="docs/screenshots/10-settings.png" alt="Vista general de ajustes y acceso a la prueba del micrófono."></pre>
 
 [↔ Desliza horizontalmente · Descargar galería](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
@@ -80,17 +81,21 @@ node bin/nt9.mjs stop
 | **Agente** | Toca para ver las columnas. La celda superior recupera el siguiente terminal reciente y, si repites en 1,6 s, recorres el historial. Toca un proyecto para ir directamente. Mantén la celda superior 500 ms y suelta, o abre **Todo**, para ver las ubicaciones y crear o restaurar sesiones. Las celdas GUI abren las apps de escritorio configuradas. |
 | **Espacio** | Toca y elige un escritorio accesible. Un doble toque en 250 ms vuelve al anterior. La celda 9 es **Volver** cuando no hay escritorio 9. Si no hay atajos directos, usa los controles izquierda y derecha si están disponibles. Activa los atajos en **Teclado → Funciones rápidas de teclado → Mission Control**. |
 | **Tecla mágica** | Abre **Navegador**, **Editor** y seis frases. Al confirmarse la activación de la app aparece su panel táctil con seis controles. El navegador ofrece atrás, adelante, recargar, barra de direcciones, abrir y cerrar pestaña. Las pulsaciones largas correspondientes cambian de pestaña, fuerzan la recarga, copian la URL, abren una ventana o recuperan una pestaña. El editor permite deshacer, seleccionar todo, copiar, pegar, añadir un salto de línea y guardar. |
-| **Retroceso** | Un toque borra un carácter y muestra durante 10 s el borrado rápido de palabra, frase, línea o todo el campo. Usar una opción reinicia el plazo. Mantén 500 ms para entrar o salir del panel táctil. Desliza horizontalmente por la tecla para moverte por caracteres o palabras y verticalmente por líneas. Los rangos disponibles dependen de la app activa. |
-| **Dictado** | En el modo `dual` de Doubao, una pulsación breve alterna entre inicio y parada. Mantén 500 ms para hablar y suelta para terminar. La configuración inicial no tiene atajo. Ajústalo al programa de dictado del Mac. |
+| **Entrada** | Un toque abre el panel y dos en 300 ms abren el teclado. ⇄ cambia la vista. En el panel, Atrás sale y mantenerlo 600 ms envía Esc. |
+| **Dictado** | En el modo `dual` de Doubao, una pulsación breve alterna entre inicio y parada. Mantén 500 ms para hablar y suelta para terminar. La configuración inicial no tiene atajo. Ajústalo al programa de dictado del Mac. Deshacer · ⌥⌫ · Retroceso · Salto |
 
-En el panel táctil, desliza un dedo para mover el puntero, toca una o dos veces para hacer clic, mantén unos 350 ms y arrastra, o mantén el segundo toque para arrastrar. Toca con dos dedos para el clic derecho y deslízalos para desplazarte. La barra tiene Deshacer, Clic derecho, Pegar y Copiar. El borrado rápido la sustituye temporalmente.
+**Panel táctil** ↓ Volver → Central → Clic der. → Izquierdo → Dictado
+
+Mantén pulsado el botón izquierdo y arrastra con otro dedo. Desplázate con dos dedos. También puedes mantener 450 ms para arrastrar.
+
+**Tecla mágica 2/2** · Desliza a la izquierda o toca el título. Asigna aplicaciones, atajos o frases a nueve casillas en **Ajustes → Tecla mágica → Personalizar · 3×3**
 
 **Configurar agentes.** Claude Code, Codex y Pi están fijados de forma predeterminada. La cuarta columna puede cambiar. Instala los CLI correspondientes y tmux para iniciar o recuperar sesiones. Usa `node bin/nt9.mjs config` para editar la configuración del Host. NT9 solo guarda ubicaciones de terminal que puede confirmar, así que algunas ventanas o pestañas en segundo plano pueden no ser accesibles. [Detalles del historial][recall]
 
 ## Configurar los dos idiomas
 
 - **Interfaz** usa la opción de NT9 guardada en el navegador del teléfono. Elígela al enlazar, en la configuración inicial o en **Ajustes → Avanzado → General**. Hay tres idiomas por página. El predeterminado es inglés.
-- **Frases** usa una opción independiente que guarda el Host en **Ajustes → Avanzado → Teclas → Seis frases**. El predeterminado también es inglés. Las seis teclas corresponden, en orden, a Corregir y probar, Progreso, Recibido, De acuerdo, Revisar y Continuar. Insertan texto literal en el cursor del Mac sin pulsar Intro ni enviar. El código de idioma aparece si la interfaz está en otro idioma. Toca una frase en ajustes para editarla en el Mac y guárdala vacía para restaurar su valor inicial. [Detalles de idiomas][i18n]
+- **Frases** usa una opción independiente que guarda el Host en **Ajustes → Avanzado → Teclas → Seis frases**. El predeterminado también es inglés. Las seis teclas corresponden, en orden, a Corregir y probar, Progreso, Recibido, De acuerdo, Revisar y Continuar. Un toque escribe la frase. Mantener 500 ms añade Intro. Si no se confirma el borrador, se vuelve a escribir la frase completa. El código de idioma aparece si la interfaz está en otro idioma. Toca una frase en ajustes para editarla en el Mac y guárdala vacía para restaurar su valor inicial. [Detalles de idiomas][i18n]
 
 Ambos selectores ofrecen los mismos 11 idiomas.
 
@@ -107,8 +112,8 @@ El **micrófono del teléfono** es opcional y requiere captura desde el navegado
 1. [Vista real de agentes en inglés, conectada a un Mac simulado con sesiones de ejemplo.](docs/screenshots/03-agent.png)
 2. [Escritorios accesibles y celda Volver.](docs/screenshots/05-workspace.png)
 3. [Tecla mágica con dos apps y seis frases.](docs/screenshots/06-magic.png)
-4. [Borrado rápido tras un retroceso simulado.](docs/screenshots/07-quick-delete.png)
-5. [Dictado con el aviso simulado de inicio.](docs/screenshots/09-dictate.png)
+4. [Panel táctil con teclas laterales](docs/screenshots/07-input.png)
+5. [Dictado con cuatro controles en las esquinas](docs/screenshots/09-dictate.png)
 6. [Vista general de ajustes y acceso a la prueba del micrófono.](docs/screenshots/10-settings.png)
 
 ## Pruebas y límites

@@ -3,12 +3,13 @@
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **Português** · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
+Updated 2026-12-28 (UTC+8) · ad2cc6e · Entrada / Personalizar 3×3
 
 Transforme um celular que está parado em um controle de cinco teclas para Mac. Na página em modo paisagem, você pode voltar a sessões de agentes ou a áreas de trabalho, abrir apps, mover o ponteiro e controlar o ditado. O Host local no Mac executa as ações.
 
 [Início rápido](#quick-start) · [Código e verificação do R4][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="Tela real de agentes em inglês, conectada a um Mac simulado com sessões de exemplo."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Áreas de trabalho acessíveis e a célula Voltar."> <img width="760" src="docs/screenshots/06-magic.png" alt="Tecla mágica com dois apps e seis frases."> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="Exclusão rápida após retrocesso simulado."> <img width="760" src="docs/screenshots/09-dictate.png" alt="Ditado com aviso simulado do atalho de início."> <img width="760" src="docs/screenshots/10-settings.png" alt="Visão geral dos ajustes e acesso ao teste do microfone."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="Tela real de agentes em inglês, conectada a um Mac simulado com sessões de exemplo."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Áreas de trabalho acessíveis e a célula Voltar."> <img width="760" src="docs/screenshots/06-magic.png" alt="Tecla mágica com dois apps e seis frases."> <img width="760" src="docs/screenshots/07-input.png" alt="Trackpad com teclas laterais"> <img width="760" src="docs/screenshots/09-dictate.png" alt="Ditado com quatro controles nos cantos"> <img width="760" src="docs/screenshots/10-settings.png" alt="Visão geral dos ajustes e acesso ao teste do microfone."></pre>
 
 [↔ Deslize para os lados · Baixar galeria](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
@@ -80,17 +81,21 @@ node bin/nt9.mjs stop
 | **Agente** | Toque para exibir as colunas. A primeira célula recupera o próximo terminal recente. Repita em até 1,6 s para percorrer o histórico ou toque no projeto para ir direto. Segure a primeira célula por 500 ms e solte, ou abra **Tudo**, para ver locais e criar ou restaurar sessões. As células GUI abrem os apps de desktop configurados. |
 | **Espaço** | Toque e escolha uma área de trabalho acessível. Toque duas vezes em até 250 ms para voltar. A célula 9 é **Voltar** se não houver área 9. Sem atalhos diretos, use os controles de esquerda e direita quando disponíveis. Ative o acesso direto em **Teclado → Atalhos de Teclado → Mission Control**. |
 | **Tecla mágica** | Exibe **Navegador**, **Editor** e seis frases. Quando o app é ativado, aparece seu trackpad com seis controles. No navegador, toque para voltar, avançar, recarregar, focar a barra de endereços, abrir ou fechar aba. Segure os controles correspondentes para trocar de aba, recarregar à força, copiar a URL, abrir uma janela ou reabrir uma aba. No editor, há desfazer, selecionar tudo, copiar, colar, quebra de linha e salvar. |
-| **Retrocesso** | Toque para apagar um caractere e exibir por 10 s as opções de apagar palavra, frase, linha ou todo o campo. O uso de uma opção reinicia o tempo. Segure por 500 ms para entrar ou sair do trackpad. Deslize a tecla na horizontal para mover por caractere ou palavra, ou na vertical para mover por linha. Os intervalos dependem do app ativo. |
-| **Ditado** | No modo `dual` do Doubao, um toque curto alterna início e fim. Segure por 500 ms para falar enquanto mantém a tecla pressionada e solte para parar. Nenhum atalho vem configurado. Ajuste-o para o app de ditado do Mac. |
+| **Entrada** | Um toque abre o trackpad e dois em 300 ms abrem o teclado. ⇄ alterna as telas. No trackpad, Voltar sai e segurar por 600 ms envia Esc. |
+| **Ditado** | No modo `dual` do Doubao, um toque curto alterna início e fim. Segure por 500 ms para falar enquanto mantém a tecla pressionada e solte para parar. Nenhum atalho vem configurado. Ajuste-o para o app de ditado do Mac. Desfazer · ⌥⌫ · Retrocesso · Quebra |
 
-No trackpad, deslize um dedo para mover o ponteiro, toque uma ou duas vezes para clicar. Segure cerca de 350 ms antes de arrastar, ou mantenha o segundo toque pressionado. Toque com dois dedos para o clique direito e deslize com dois dedos para rolar. A barra oferece Desfazer, Clique direito, Colar e Copiar. A exclusão rápida substitui a barra temporariamente.
+**Trackpad** ↓ Voltar → Meio → Clique dir. → Esquerdo → Ditado
+
+Segure o botão esquerdo e arraste com outro dedo. Role com dois dedos. Segurar por 450 ms também inicia o arraste.
+
+**Tecla mágica 2/2** · Deslize para a esquerda ou toque no título. Atribua apps, atalhos ou frases a nove espaços em **Ajustes → Tecla mágica → Personalizar · 3×3**
 
 **Configurar agentes.** Claude Code, Codex e Pi são fixados por padrão e a quarta coluna pode mudar. Instale as CLIs desejadas e o tmux para iniciar e retomar sessões. Use `node bin/nt9.mjs config` para editar a configuração do Host. O NT9 só registra posições de terminal cujo foco pode confirmar. Algumas janelas ou abas em segundo plano podem ficar inacessíveis. [Detalhes do histórico][recall]
 
 ## Definir os dois idiomas
 
 - **Interface** segue a escolha do NT9 salva no navegador do celular. Escolha no emparelhamento, na configuração inicial ou em **Ajustes → Avançado → Geral**, com três idiomas por página. O padrão é inglês.
-- **Frases** tem uma escolha separada no Host em **Ajustes → Avançado → Teclas → Seis frases**. O padrão também é inglês. Em ordem, as teclas significam Corrigir e testar, Progresso, Recebido, De acordo, Revisar e Continuar. Elas inserem texto no cursor do Mac sem digitar Enter ou enviar. Um código marca a diferença em relação ao idioma da interface. Toque numa frase dentro dos ajustes para editar no Mac. Salve em branco para restaurar o padrão. [Detalhes de idiomas][i18n]
+- **Frases** tem uma escolha separada no Host em **Ajustes → Avançado → Teclas → Seis frases**. O padrão também é inglês. Em ordem, as teclas significam Corrigir e testar, Progresso, Recebido, De acordo, Revisar e Continuar. Um toque digita a frase. Segurar por 500 ms acrescenta Enter. Se o rascunho não puder ser confirmado, a frase inteira será digitada de novo. Um código marca a diferença em relação ao idioma da interface. Toque numa frase dentro dos ajustes para editar no Mac. Salve em branco para restaurar o padrão. [Detalhes de idiomas][i18n]
 
 Os dois seletores oferecem os mesmos 11 idiomas.
 
@@ -107,8 +112,8 @@ O **microfone do telefone**, opcional, requer captura de microfone e WebCodecs O
 1. [Tela real de agentes em inglês, conectada a um Mac simulado com sessões de exemplo.](docs/screenshots/03-agent.png)
 2. [Áreas de trabalho acessíveis e a célula Voltar.](docs/screenshots/05-workspace.png)
 3. [Tecla mágica com dois apps e seis frases.](docs/screenshots/06-magic.png)
-4. [Exclusão rápida após retrocesso simulado.](docs/screenshots/07-quick-delete.png)
-5. [Ditado com aviso simulado do atalho de início.](docs/screenshots/09-dictate.png)
+4. [Trackpad com teclas laterais](docs/screenshots/07-input.png)
+5. [Ditado com quatro controles nos cantos](docs/screenshots/09-dictate.png)
 6. [Visão geral dos ajustes e acesso ao teste do microfone.](docs/screenshots/10-settings.png)
 
 ## Testes e limites

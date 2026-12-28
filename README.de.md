@@ -3,12 +3,13 @@
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · **Deutsch** · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
+Updated 2026-12-28 (UTC+8) · ad2cc6e · Eingabe / Eigene 3×3
 
 Mit NT9 wird ein ungenutztes Smartphone zur Mac-Fernbedienung mit fünf Tasten. Über die Webseite im Querformat lassen sich Agentensitzungen und Schreibtische wieder aufrufen, Apps öffnen, der Zeiger bewegen und das Diktat steuern. Der lokale Host auf dem Mac führt die Aktionen aus.
 
 [Schnellstart](#quick-start) · [R4-Quellcode und Prüfung][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="Die echte Agentenansicht auf Englisch, mit einem simulierten Mac und Beispielsitzungen."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Erreichbare Schreibtische und das Feld Zurück."> <img width="760" src="docs/screenshots/06-magic.png" alt="Magietaste mit zwei Apps und sechs Texten."> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="Schnelllöschen nach einem simulierten Tastendruck."> <img width="760" src="docs/screenshots/09-dictate.png" alt="Diktat mit einem simulierten Startbefehl."> <img width="760" src="docs/screenshots/10-settings.png" alt="Einstellungsübersicht und Mikrofontest."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="Die echte Agentenansicht auf Englisch, mit einem simulierten Mac und Beispielsitzungen."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Erreichbare Schreibtische und das Feld Zurück."> <img width="760" src="docs/screenshots/06-magic.png" alt="Magietaste mit zwei Apps und sechs Texten."> <img width="760" src="docs/screenshots/07-input.png" alt="Trackpad mit neu belegten Seitentasten"> <img width="760" src="docs/screenshots/09-dictate.png" alt="Diktat mit vier Eckfunktionen"> <img width="760" src="docs/screenshots/10-settings.png" alt="Einstellungsübersicht und Mikrofontest."></pre>
 
 [↔ Seitlich wischen · Galerie herunterladen](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
@@ -80,17 +81,21 @@ node bin/nt9.mjs stop
 | **Agent** | Antippen zeigt die Spalten. Das oberste Feld ruft das nächste zuletzt verwendete Terminal auf. Wiederholtes Antippen innerhalb von 1,6 s geht die Historie durch. Antippen eines Projekts springt direkt dorthin. Halten Sie das oberste Feld 500 ms gedrückt und lassen Sie es los, oder öffnen Sie **Alle**, um Orte sowie neue und wiederherstellbare Sitzungen zu sehen. Eigene GUI-Felder öffnen konfigurierte Desktop-Apps. |
 | **Bereich** | Antippen und einen erreichbaren Schreibtisch wählen. Ein Doppeltipp innerhalb von 250 ms kehrt zurück. Fehlt Schreibtisch 9, steht in Feld 9 **Zurück**. Ohne Direkttasten verwendet man die Links-/Rechts-Bedienung, falls verfügbar. Direkttasten lassen sich unter **Tastatur → Tastaturkurzbefehle → Mission Control** aktivieren. |
 | **Magietaste** | Zeigt **Browser**, **Editor** und sechs Texte. Sobald die App aktiviert wurde, erscheinen Trackpad und sechs Bedienelemente. Kurz drücken für zurück, vor, neu laden, Adresszeile, neuer Tab oder Tab schließen. Die zugehörigen langen Drücke wechseln Tabs, laden ohne Cache, kopieren die URL, öffnen ein Fenster oder holen einen Tab zurück. Im Editor gibt es Rückgängig, Alles auswählen, Kopieren, Einfügen, Umbruch und Speichern. |
-| **Rücktaste** | Antippen löscht ein Zeichen und zeigt 10 s lang Schnelllöschen für Wort, Satz, Zeile oder Eingabefeld. Eine Auswahl startet die Zeit erneut. 500 ms halten wechselt ins Trackpad oder zurück. Horizontal über die Taste streichen bewegt zeichen- oder wortweise, vertikal zeilenweise. Der Löschumfang hängt von der aktiven App ab. |
-| **Diktat** | Im Doubao-Modus `dual` schaltet ein kurzer Druck um. Nach 500 ms Halten kann man bei gedrückter Taste sprechen und durch Loslassen beenden. Standardmäßig fehlt ein Kurzbefehlsprofil. Stellen Sie die Taste passend zur Mac-Diktat-App ein. |
+| **Eingabe** | Einmal tippen öffnet das Trackpad, zweimal in 300 ms die Tastatur. ⇄ wechselt die Ansicht. Zurück beendet den Mausmodus, 600 ms halten sendet Esc. |
+| **Diktat** | Im Doubao-Modus `dual` schaltet ein kurzer Druck um. Nach 500 ms Halten kann man bei gedrückter Taste sprechen und durch Loslassen beenden. Standardmäßig fehlt ein Kurzbefehlsprofil. Stellen Sie die Taste passend zur Mac-Diktat-App ein. Rückgängig · ⌥⌫ · Rücktaste · Umbruch |
 
-Auf dem Trackpad bewegt ein Finger den Zeiger. Antippen oder doppelt antippen klickt. Halten Sie etwa 350 ms oder lassen Sie den zweiten Tipp gedrückt, um anschließend zu ziehen. Tippen mit zwei Fingern löst einen Rechtsklick aus, Streichen mit zwei Fingern scrollt. Die Leiste bietet Rückgängig, Rechtsklick, Einfügen und Kopieren. Beim Schnelllöschen wird sie kurz ausgetauscht.
+**Trackpad** ↓ Zurück → Mitte → Rechtsklick → Links → Diktat
+
+Links halten und mit einem zweiten Finger ziehen. Zwei Finger scrollen. Auch 450 ms langes Drücken startet das Ziehen.
+
+**Magietaste 2/2** · Nach links wischen oder den Titel antippen. Neun Felder für Apps, Kurzbefehle oder Texte finden Sie unter **Einstellungen → Magietaste → Eigene · 3×3**
 
 **Agenten einrichten.** Standardmäßig sind Claude Code, Codex und Pi angeheftet. Die vierte Spalte kann wechseln. Für Start und Wiederaufnahme sind die jeweiligen CLIs und tmux nötig. Bearbeiten Sie die Host-Konfiguration mit `node bin/nt9.mjs config`. NT9 merkt sich nur sicher erkannte Terminalpositionen. Manche Fenster oder Hintergrund-Tabs sind daher nicht direkt erreichbar. [Details zur Historie][recall]
 
 ## Die zwei Sprachen einstellen
 
 - **Oberfläche** folgt der im Telefonbrowser gespeicherten NT9-Auswahl. Die Sprache lässt sich beim Koppeln, in der Ersteinrichtung und in **Einstellungen → Erweitert → Allgemein** wählen, mit drei Sprachen pro Seite. Standard ist Englisch.
-- **Texte** werden gesondert auf dem Host gespeichert, über **Einstellungen → Erweitert → Tasten → Sechs Texte**. Standard ist ebenfalls Englisch. Die Tasten stehen für Fix + Test, Fortschritt, Verstanden, Zustimmen, Prüfen und Weiter, in dieser Reihenfolge. Der Text wird am Mac-Cursor eingefügt, ohne Return oder Absenden. Ein Sprachkürzel zeigt eine Abweichung zur Oberfläche an. Durch Antippen im Einstellungsbereich lässt sich der Text am Mac bearbeiten. Leer speichern setzt ihn zurück. [Sprachdetails][i18n]
+- **Texte** werden gesondert auf dem Host gespeichert, über **Einstellungen → Erweitert → Tasten → Sechs Texte**. Standard ist ebenfalls Englisch. Die Tasten stehen für Fix + Test, Fortschritt, Verstanden, Zustimmen, Prüfen und Weiter, in dieser Reihenfolge. Antippen fügt Text ein, 500 ms halten sendet zusätzlich Return. Bei unklarem Entwurf wird der gesamte Text erneut eingegeben. Ein Sprachkürzel zeigt eine Abweichung zur Oberfläche an. Durch Antippen im Einstellungsbereich lässt sich der Text am Mac bearbeiten. Leer speichern setzt ihn zurück. [Sprachdetails][i18n]
 
 In beiden Einstellungen stehen dieselben 11 Sprachen zur Auswahl.
 
@@ -107,8 +112,8 @@ Das optionale **Telefonmikrofon** braucht Browser-Mikrofonzugriff und WebCodecs 
 1. [Die echte Agentenansicht auf Englisch, mit einem simulierten Mac und Beispielsitzungen.](docs/screenshots/03-agent.png)
 2. [Erreichbare Schreibtische und das Feld Zurück.](docs/screenshots/05-workspace.png)
 3. [Magietaste mit zwei Apps und sechs Texten.](docs/screenshots/06-magic.png)
-4. [Schnelllöschen nach einem simulierten Tastendruck.](docs/screenshots/07-quick-delete.png)
-5. [Diktat mit einem simulierten Startbefehl.](docs/screenshots/09-dictate.png)
+4. [Trackpad mit neu belegten Seitentasten](docs/screenshots/07-input.png)
+5. [Diktat mit vier Eckfunktionen](docs/screenshots/09-dictate.png)
 6. [Einstellungsübersicht und Mikrofontest.](docs/screenshots/10-settings.png)
 
 ## Tests und Grenzen

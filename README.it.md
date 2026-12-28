@@ -3,12 +3,13 @@
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · **Italiano** · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
+Updated 2026-12-28 (UTC+8) · ad2cc6e · Input / Personalizza 3×3
 
 Trasforma uno smartphone inutilizzato in un comando a cinque tasti per Mac. Dalla pagina web in orizzontale puoi ritrovare le sessioni degli agenti, cambiare scrivania, aprire app, muovere il puntatore e controllare la dettatura. L’Host locale sul Mac esegue le azioni.
 
 [Avvio rapido](#quick-start) · [Sorgenti e verifiche di R4][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Scrivanie raggiungibili e casella Indietro."> <img width="760" src="docs/screenshots/06-magic.png" alt="Tasto magico con due app e sei frasi."> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="Cancellazione rapida dopo un tasto simulato."> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dettatura con risposta simulata al comando di avvio."> <img width="760" src="docs/screenshots/10-settings.png" alt="Panoramica delle impostazioni e accesso alla prova del microfono."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Scrivanie raggiungibili e casella Indietro."> <img width="760" src="docs/screenshots/06-magic.png" alt="Tasto magico con due app e sei frasi."> <img width="760" src="docs/screenshots/07-input.png" alt="Trackpad e tasti laterali"> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dettatura con quattro comandi agli angoli"> <img width="760" src="docs/screenshots/10-settings.png" alt="Panoramica delle impostazioni e accesso alla prova del microfono."></pre>
 
 [↔ Scorri in orizzontale · Scarica la galleria](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
@@ -80,17 +81,21 @@ node bin/nt9.mjs stop
 | **Agente** | Tocca per vedere le colonne. La casella in cima richiama il successivo terminale recente. Ripeti entro 1,6 s per scorrere la cronologia o tocca un progetto per raggiungerlo. Tieni premuta la casella in cima 500 ms e rilascia, oppure apri **Tutto**, per vedere posizioni e sessioni da creare o ripristinare. Le caselle GUI aprono le app desktop configurate. |
 | **Spazio** | Tocca e scegli una scrivania raggiungibile. Due tocchi entro 250 ms riportano alla precedente. La casella 9 diventa **Indietro** in assenza della scrivania 9. Senza abbreviazioni dirette, usa i controlli sinistra/destra quando disponibili. Attiva le abbreviazioni in **Tastiera → Abbreviazioni da tastiera → Mission Control**. |
 | **Tasto magico** | Mostra **Browser**, **Editor** e sei frasi. Alla conferma dell’attivazione dell’app appare il trackpad con sei controlli. Nel browser puoi tornare indietro, avanzare, ricaricare, andare alla barra degli indirizzi, aprire o chiudere una scheda. Le pressioni prolungate corrispondenti cambiano scheda, forzano il ricaricamento, copiano l’URL, aprono una finestra o riaprono una scheda. L’editor offre Annulla, Seleziona tutto, Copia, Incolla, A capo e Salva. |
-| **Cancella** | Un tocco cancella un carattere e mostra per 10 s la cancellazione rapida di parola, frase, riga o intero campo. Usare un’opzione riavvia il timer. Tieni premuto 500 ms per entrare nel trackpad o uscirne. Scorri sul tasto in orizzontale per spostarti per carattere o parola, in verticale per riga. Gli intervalli disponibili dipendono dall’app attiva. |
-| **Dettatura** | In modalità `dual` di Doubao, un tocco breve alterna avvio e arresto. Tieni premuto per 500 ms per parlare a tasto premuto. Rilascia per terminare. Per impostazione predefinita non è configurata alcuna abbreviazione. Allineala all’app di dettatura sul Mac. |
+| **Input** | Un tocco apre il trackpad, due entro 300 ms aprono la tastiera. ⇄ cambia vista. Sul trackpad, Indietro esce e una pressione di 600 ms invia Esc. |
+| **Dettatura** | In modalità `dual` di Doubao, un tocco breve alterna avvio e arresto. Tieni premuto per 500 ms per parlare a tasto premuto. Rilascia per terminare. Per impostazione predefinita non è configurata alcuna abbreviazione. Allineala all’app di dettatura sul Mac. Annulla · ⌥⌫ · Cancella · A capo |
 
-Sul trackpad scorri con un dito per muovere il puntatore e tocca una o due volte per fare clic. Tieni premuto circa 350 ms prima di trascinare, oppure tieni premuto al secondo tocco. Tocca con due dita per il clic destro e scorri con due dita per far scorrere la pagina. La barra offre Annulla, Clic destro, Incolla e Copia. La cancellazione rapida la sostituisce temporaneamente.
+**Trackpad** ↓ Indietro → Centro → Clic destro → Sinistro → Dettatura
+
+Tieni premuto il tasto sinistro e trascina con un altro dito. Scorri con due dita. Anche una pressione di 450 ms avvia il trascinamento.
+
+**Tasto magico 2/2** · Scorri a sinistra o tocca il titolo. Assegna app, scorciatoie o frasi a nove caselle in **Impostazioni → Tasto magico → Personalizza · 3×3**
 
 **Configurare gli agenti.** Claude Code, Codex e Pi sono fissati di default. La quarta colonna può cambiare. Installa le CLI interessate e tmux per creare o ripristinare sessioni. Usa `node bin/nt9.mjs config` per modificare la configurazione dell’Host. NT9 registra le posizioni dei terminali solo quando può confermare il focus. Alcune finestre o schede in background potrebbero non essere raggiungibili. [Dettagli della cronologia][recall]
 
 ## Impostare le due lingue
 
 - **Interfaccia** segue la scelta NT9 salvata nel browser del telefono. Sceglila durante l’abbinamento, nella configurazione iniziale o in **Impostazioni → Avanzate → Generali**. Ci sono tre lingue per pagina. Il valore predefinito è l’inglese.
-- **Frasi** segue la scelta separata dell’Host, in **Impostazioni → Avanzate → Tasti → Sei frasi**. Anche qui il valore predefinito è l’inglese. In ordine, Correggi e testa, Avanzamento, Ricevuto, D’accordo, Rivedi e Continua. Inseriscono testo letterale al cursore del Mac senza premere Invio o inviare. Il codice indica una lingua diversa dall’interfaccia. Tocca una frase nelle impostazioni per modificarla sul Mac. Salvala vuota per ripristinare il testo iniziale. [Dettagli sulle lingue][i18n]
+- **Frasi** segue la scelta separata dell’Host, in **Impostazioni → Avanzate → Tasti → Sei frasi**. Anche qui il valore predefinito è l’inglese. In ordine, Correggi e testa, Avanzamento, Ricevuto, D’accordo, Rivedi e Continua. Un tocco inserisce la frase. Una pressione di 500 ms aggiunge Invio. Se la bozza non è verificabile, il testo viene inserito di nuovo. Il codice indica una lingua diversa dall’interfaccia. Tocca una frase nelle impostazioni per modificarla sul Mac. Salvala vuota per ripristinare il testo iniziale. [Dettagli sulle lingue][i18n]
 
 Entrambi i selettori offrono le stesse 11 lingue.
 
@@ -107,8 +112,8 @@ Il **microfono del telefono** è facoltativo e richiede acquisizione da microfon
 1. [La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio.](docs/screenshots/03-agent.png)
 2. [Scrivanie raggiungibili e casella Indietro.](docs/screenshots/05-workspace.png)
 3. [Tasto magico con due app e sei frasi.](docs/screenshots/06-magic.png)
-4. [Cancellazione rapida dopo un tasto simulato.](docs/screenshots/07-quick-delete.png)
-5. [Dettatura con risposta simulata al comando di avvio.](docs/screenshots/09-dictate.png)
+4. [Trackpad e tasti laterali](docs/screenshots/07-input.png)
+5. [Dettatura con quattro comandi agli angoli](docs/screenshots/09-dictate.png)
 6. [Panoramica delle impostazioni e accesso alla prova del microfono.](docs/screenshots/10-settings.png)
 
 ## Test e limiti

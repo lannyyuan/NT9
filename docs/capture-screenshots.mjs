@@ -91,18 +91,16 @@ try {
   await show('[data-act="ws.back"]');
   await shot('05-workspace');
   await tap(key(2));
-  await heading('#mode', 'Magic Key');
+  await heading('#mode', 'Magic Key 1/2');
   assert.equal(await page.locator('.magicC1 button').count(), 8);
   await shot('06-magic');
   await tap(key(3));
-  await heading('#mode', 'Quick delete');
-  await shot('07-quick-delete');
-  await page.locator(key(3)).click({ delay: 650 });
-  await heading('#mode', 'Trackpad');
+  await heading('#mode', '⇄ Trackpad');
   await show('#pad');
+  await shot('07-input');
   await tap(key(4));
-  await heading('#mode', 'Dictate');
-  await heading('#panel .center b', 'Start sent. Press again to stop');
+  await show('#vTidy');
+  await page.waitForTimeout(650);
   await shot('09-dictate');
   await tap(key(4));
   await tap(key(0));
@@ -120,7 +118,7 @@ try {
   await show('[data-phrase="fr"][aria-pressed="true"]');
 
   assert.deepEqual(errors, []);
-  assert.deepEqual(helper.effects().map(({ cmd }) => cmd), ['del', 'hotkey', 'hotkey']);
+  assert.deepEqual(helper.effects().map(({ cmd }) => cmd), ['hotkey', 'hotkey']);
   await fs.mkdir(output, { recursive: true });
   for (const file of screenshots) await fs.copyFile(path.join(scratch, file), path.join(output, file));
   await import("./build-gallery.mjs");

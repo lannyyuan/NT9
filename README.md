@@ -3,12 +3,13 @@
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
+Updated 2026-12-28 (UTC+8) · ad2cc6e · Input / Custom 3×3
 
 Turn a spare phone into a five-key Mac controller. The landscape web keypad recalls agent sessions and desktops, opens apps, moves the pointer and controls dictation. A local Mac Host performs the actions.
 
 [Quick start](#quick-start) · [R4 source and verification][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="The Agent panel on the real English phone page, connected to a simulated Mac with sample sessions."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Workspace with reachable Spaces and the Back cell."> <img width="760" src="docs/screenshots/06-magic.png" alt="Magic Key with two apps and six phrases."> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="Quick delete panel after a simulated Backspace."> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dictate showing a simulated start shortcut."> <img width="760" src="docs/screenshots/10-settings.png" alt="Settings overview and microphone test entry."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="The Agent panel on the real English phone page, connected to a simulated Mac with sample sessions."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Workspace with reachable Spaces and the Back cell."> <img width="760" src="docs/screenshots/06-magic.png" alt="Magic Key with two apps and six phrases."> <img width="760" src="docs/screenshots/07-input.png" alt="Full trackpad with remapped side keys"> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dictation trackpad with four corner actions"> <img width="760" src="docs/screenshots/10-settings.png" alt="Settings overview and microphone test entry."></pre>
 
 [↔ Swipe sideways · Download interactive gallery](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
@@ -80,17 +81,21 @@ node bin/nt9.mjs stop
 | **Agent** | Tap to show the lanes. Tap the top cell to recall the next recent terminal, repeat within 1.6 s to walk that history, or tap a project to go straight to it. Hold the top cell for 500 ms and release, or use **All**, for places and new or restorable sessions. The separate GUI cells open configured desktop apps. |
 | **Workspace** | Tap, then choose a reachable Space. Double-tap the key within 250 ms to go back. Cell 9 is **Back** when Space 9 is absent. Without direct Space shortcuts, use the left/right controls when available. Enable direct shortcuts under **Keyboard → Keyboard Shortcuts → Mission Control**. |
 | **Magic Key** | Tap to show **Browser**, **Editor** and six phrases. Confirmed app activation opens its trackpad with six controls. Browser taps go back/forward, reload, focus the address, open or close a tab. Hold those controls to switch tabs, hard reload, copy the URL, open a window or reopen a tab. Editor controls undo, select all, copy, paste, insert a line break and save. |
-| **Backspace** | Tap to delete one character and show quick delete (word, sentence, line, clear input) for 10 s. Using a delete choice restarts the timer. Hold for 500 ms to enter or leave the trackpad. Swipe this key horizontally for character or word navigation, or vertically for lines. Available delete ranges depend on the focused app. |
-| **Dictate** | With Doubao’s `dual` mode, a short press toggles and a 500 ms hold is push-to-talk. Release to end a hold. The default config has no shortcut. Match the settings to the Mac dictation app. |
+| **Input** | Tap for the trackpad. Double-tap within 300 ms for the keyboard. Tap ⇄ to switch. On the trackpad, tap Back to return or hold it for 600 ms to send Esc. |
+| **Dictate** | With Doubao’s `dual` mode, a short press toggles and a 500 ms hold is push-to-talk. Release to end a hold. The default config has no shortcut. Match the settings to the Mac dictation app. Undo · ⌥⌫ · Backspace · Enter |
 
-On the trackpad, slide to move, tap or double-tap to click, hold about 350 ms then drag (or hold the second tap), tap with two fingers for right-click, and slide two fingers to scroll. The toolbar offers Undo, Right, Paste and Copy. In the trackpad, quick delete temporarily replaces that toolbar.
+**Trackpad** ↓ Back → Middle → Right → Left → Dictate
+
+Hold Left and slide another finger to select. Lift and reposition that finger without releasing Left. Two fingers scroll. A stationary 450 ms hold also starts a drag.
+
+**Magic Key 2/2** · Swipe left or tap the title for nine empty slots. Choose an app, shortcut or phrase in **Settings → Magic Key → Custom · 3×3**. Empty tiles do nothing. For a phrase, enter its text and then its phone label on the Mac. Only the label is shown on the phone.
 
 **Agent setup.** The default pins are Claude Code, Codex and Pi, with a fourth lane that can change. Install the desired CLIs and tmux for launch/resume. Use `node bin/nt9.mjs config` to edit the Host config. NT9 records only confidently matched terminal positions, so unfamiliar windows or background tabs may not be reachable. [Recall details][recall]
 
 ## Set the two languages
 
 - **Interface** follows the phone browser’s saved NT9 choice. Choose it on the pairing or setup page, or in **Settings → Advanced → General**. Page through three languages at a time. English is the default.
-- **Phrases** follow the separate Host choice at **Settings → Advanced → Keys → Six phrases**. English is the default there too. The six buttons mean Fix & test, Progress, ACK, Agree, Review and CONT, in that order. They insert literal text at the Mac caret without Return or submission. The small language code marks a mismatch with the interface. Tap a phrase in the settings panel to edit its text on the Mac, or save it blank to restore its default. [Language details][i18n]
+- **Phrases** follow the separate Host choice at **Settings → Advanced → Keys → Six phrases**. English is the default there too. The six buttons mean Fix & test, Progress, ACK, Agree, Review and CONT, in that order. Tap a phrase to type it. Hold for 500 ms to send it with Return. If the previous draft cannot be verified, the full phrase is typed again before Return. The small language code marks a mismatch with the interface. Tap a phrase in the settings panel to edit its text on the Mac, or save it blank to restore its default. [Language details][i18n]
 
 Both selectors offer the same 11 languages.
 
@@ -107,8 +112,8 @@ For the optional **phone mic**, use a browser with microphone capture and WebCod
 1. [The Agent panel on the real English phone page, connected to a simulated Mac with sample sessions.](docs/screenshots/03-agent.png)
 2. [Workspace with reachable Spaces and the Back cell.](docs/screenshots/05-workspace.png)
 3. [Magic Key with two apps and six phrases.](docs/screenshots/06-magic.png)
-4. [Quick delete panel after a simulated Backspace.](docs/screenshots/07-quick-delete.png)
-5. [Dictate showing a simulated start shortcut.](docs/screenshots/09-dictate.png)
+4. [Full trackpad with remapped side keys](docs/screenshots/07-input.png)
+5. [Dictation trackpad with four corner actions](docs/screenshots/09-dictate.png)
 6. [Settings overview and microphone test entry.](docs/screenshots/10-settings.png)
 
 ## Tests and limits

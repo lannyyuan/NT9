@@ -9,7 +9,7 @@ import { catalog, LOCALES } from '../test/catalog.mjs';
 
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const filename = locale => locale === 'en' ? 'README.md' : `README.${locale}.md`;
-const gallery = ['03-agent', '05-workspace', '06-magic', '07-quick-delete', '09-dictate', '10-settings'].map(name => `docs/screenshots/${name}.png`);
+const gallery = ['03-agent', '05-workspace', '06-magic', '07-input', '09-dictate', '10-settings'].map(name => `docs/screenshots/${name}.png`);
 const codeFences = /^```([^\n]*)\n([\s\S]*?)^```$/gm;
 const history = 'docs/engineering-guide-2026-12-28.zh-CN.md';
 const counts = { local: 0, external: 0, images: 0 };
@@ -105,7 +105,9 @@ for (const [index, locale] of LOCALES.entries()) {
   assert.deepEqual(orderedTargets(onlyNonLanguageLinks(doc)), orderedTargets(onlyNonLanguageLinks(canonical)), `${file}: destination parity`);
   assert.deepEqual(orderedTargets(doc.links.filter(link => link.image)), gallery, `${file}: screenshot sequence`);
   assert.deepEqual([...doc.text.matchAll(/^\| \*\*([^*\n]+)\*\* \|/gm)].map(match => match[1]),
-    ['agent', 'ws', 'magic', 'del', 'dict'].map(key => ui.get(`key.${key}`)[index]), `${file}: five-key table labels`);
+    ['key.agent', 'key.ws', 'key.magic', 'input.name', 'key.dict'].map(key => ui.get(key)[index]), `${file}: five-key table labels`);
+  const custom = ['settings', 'magic.tile', 'tiles.title'].map(k => ui.get(k)[index]).join(' → ');
+  assert(doc.text.includes(`**${custom} · 3×3**`), `${file}: missing custom tile route`);
   for (const route of [
     ['settings', 'cat.link', 'bt'], ['settings', 'adv', 'cat.general'],
     ['settings', 'adv', 'cat.keys', 'phrases.six'], ['settings', 'mic.testButton'],
@@ -116,7 +118,7 @@ for (const [index, locale] of LOCALES.entries()) {
   for (const key of ['start', 'mic.mac', 'phone', 'back', 'all', 'm.1', 'm.4']) {
     assert(doc.text.includes(`**${ui.get(key)[index]}**`), `${file}: missing localized UI label ${key}`);
   }
-  for (const expected of ['844×390', '22+', 'M4', '120', '149', '250 ms', '350 ms', '500 ms', '9909', 'BlackHole 2ch', 'WebCodecs Opus', 'rightalt+space', 'rightcmd']) {
+  for (const expected of ['844×390', '22+', 'M4', '120', '149', '250 ms', '300 ms', '450 ms', '600 ms', '3×3', '500 ms', '9909', 'BlackHole 2ch', 'WebCodecs Opus', 'rightalt+space', 'rightcmd']) {
     assert(doc.text.includes(expected), `${file}: missing shared fact ${expected}`);
   }
   assert.match(doc.prose, /1[.,]6/, `${file}: missing agent recall interval`);

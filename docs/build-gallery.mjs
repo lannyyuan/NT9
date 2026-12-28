@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 const here = new URL('./',import.meta.url);
 const images=fs.readdirSync(new URL('screenshots/',here)).filter(x=>x.endsWith('.png')).sort();
-const labels=['Agent','Workspace','Magic Key','Backspace','Dictate','Settings'];
+const labels=['Agent','Workspace','Magic Key','Input','Dictate','Settings'];
 if(images.length!==labels.length)throw Error('Expected six screenshots');
 const data=images.map(x=>fs.readFileSync(new URL('screenshots/'+x,here)).toString('base64'));
 fs.writeFileSync(new URL('NT9-Gallery.html',here),`<!doctype html>

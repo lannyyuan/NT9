@@ -3,12 +3,13 @@
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **Français** · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
+Updated 2026-12-28 (UTC+8) · ad2cc6e · Entrée / Personnaliser 3×3
 
 Transformez un téléphone inutilisé en clavier de commande à cinq touches pour Mac. La page Web en mode paysage permet de retrouver des sessions d’agents, de changer de bureau, d’ouvrir des apps et de commander le pointeur ou la dictée. Les actions sont exécutées par un hôte local sur le Mac.
 
 [Démarrage rapide](#quick-start) · [Sources et vérification de R4][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="L’écran Agent de la véritable page en anglais, connecté à un Mac simulé avec des sessions d’exemple."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Bureaux accessibles et case Retour."> <img width="760" src="docs/screenshots/06-magic.png" alt="Touche magique avec deux apps et six phrases."> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="Suppression rapide après un effacement simulé."> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dictée avec confirmation simulée de l’envoi du raccourci."> <img width="760" src="docs/screenshots/10-settings.png" alt="Aperçu des réglages et accès au test du micro."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="L’écran Agent de la véritable page en anglais, connecté à un Mac simulé avec des sessions d’exemple."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Bureaux accessibles et case Retour."> <img width="760" src="docs/screenshots/06-magic.png" alt="Touche magique avec deux apps et six phrases."> <img width="760" src="docs/screenshots/07-input.png" alt="Pavé tactile et touches latérales"> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dictée avec quatre commandes dans les coins"> <img width="760" src="docs/screenshots/10-settings.png" alt="Aperçu des réglages et accès au test du micro."></pre>
 
 [↔ Balayez horizontalement · Télécharger la galerie](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
@@ -80,17 +81,21 @@ node bin/nt9.mjs stop
 | **Agent** | Touchez la touche pour afficher les colonnes. La case du haut rappelle le prochain terminal récent. Répétez dans les 1,6 s pour parcourir l’historique, ou touchez un projet pour y aller directement. Maintenez la case du haut 500 ms puis relâchez, ou ouvrez **Tout**, pour afficher les emplacements et créer ou restaurer des sessions. Les cases GUI ouvrent les apps de bureau configurées. |
 | **Espace** | Touchez puis choisissez un bureau accessible. Deux pressions dans un intervalle de 250 ms ramènent au précédent. La case 9 devient **Retour** si le bureau 9 est absent. Sans raccourcis directs, utilisez les commandes gauche et droite si elles sont disponibles. Activez les raccourcis dans **Clavier → Raccourcis clavier → Mission Control**. |
 | **Touche magique** | Ouvre **Navigateur**, **Éditeur** et six phrases. L’activation confirmée d’une app ouvre son pavé tactile avec six commandes. Le navigateur propose précédent, suivant, actualiser, barre d’adresse, nouvel onglet, fermer l’onglet. Les appuis longs correspondants changent d’onglet, forcent l’actualisation, copient l’URL, ouvrent une fenêtre ou restaurent un onglet. L’éditeur propose annuler, tout sélectionner, copier, coller, saut de ligne et enregistrer. |
-| **Retour arrière** | Une pression efface un caractère et affiche pendant 10 s la suppression par mot, phrase, ligne ou tout le champ. Utiliser une option relance le délai. Maintenez 500 ms pour entrer ou sortir du pavé tactile. Glissez horizontalement sur la touche pour avancer par caractère ou par mot et verticalement pour avancer par ligne. Les plages disponibles dépendent de l’app active. |
-| **Dictée** | En mode `dual` de Doubao, un appui court bascule l’état et un appui de 500 ms permet de parler en maintenant la touche. Relâchez pour arrêter. Aucun raccourci par défaut. Faites correspondre les réglages à l’app de dictée du Mac. |
+| **Entrée** | Touchez une fois pour le pavé, deux fois en 300 ms pour le clavier. ⇄ permet de basculer. Sur le pavé, Retour quitte le mode et un appui de 600 ms envoie Échap. |
+| **Dictée** | En mode `dual` de Doubao, un appui court bascule l’état et un appui de 500 ms permet de parler en maintenant la touche. Relâchez pour arrêter. Aucun raccourci par défaut. Faites correspondre les réglages à l’app de dictée du Mac. Annuler · ⌥⌫ · Retour arrière · Ligne |
 
-Sur le pavé tactile, glissez un doigt pour déplacer le pointeur, touchez une ou deux fois pour cliquer. Maintenez environ 350 ms avant de glisser, ou maintenez le second appui, pour faire un glisser. Touchez à deux doigts pour un clic droit et glissez à deux doigts pour défiler. La barre propose Annuler, Clic droit, Coller et Copier. La suppression rapide la remplace temporairement.
+**Pavé tactile** ↓ Retour → Milieu → Clic droit → Gauche → Dictée
+
+Maintenez Gauche et faites glisser un autre doigt. Deux doigts font défiler. Un appui de 450 ms lance aussi le glisser.
+
+**Touche magique 2/2** · Balayez vers la gauche ou touchez le titre. Attribuez une application, un raccourci ou une phrase à chacune des neuf cases dans **Réglages → Touche magique → Personnaliser · 3×3**
 
 **Configuration des agents.** Claude Code, Codex et Pi sont épinglés par défaut. La quatrième colonne peut changer. Installez les CLI voulues et tmux pour lancer ou reprendre les sessions. Utilisez `node bin/nt9.mjs config` pour modifier la configuration de l’hôte. NT9 mémorise les terminaux dont il peut confirmer le focus. Certaines fenêtres ou certains onglets en arrière-plan peuvent rester inaccessibles. [Détails de l’historique][recall]
 
 ## Régler les deux langues
 
 - **Interface** suit le choix enregistré par NT9 dans le navigateur du téléphone. Sélectionnez-le au jumelage, dans la configuration initiale ou dans **Réglages → Avancé → Général**. Les langues s’affichent par groupes de trois. L’anglais est la valeur par défaut.
-- **Phrases** est un choix indépendant, mémorisé sur l’hôte et réglable dans **Réglages → Avancé → Touches → Six phrases**. L’anglais est aussi la valeur par défaut. L’ordre est Corriger, tester / Avancement / Reçu / D’accord / Revoir / Continuer. Les phrases sont insérées au curseur sur le Mac, sans Retour ni envoi. Un code apparaît si la langue saisie diffère de celle de l’interface. Touchez une phrase dans les réglages pour la modifier sur le Mac. Enregistrez-la vide pour restaurer sa valeur initiale. [Détails des langues][i18n]
+- **Phrases** est un choix indépendant, mémorisé sur l’hôte et réglable dans **Réglages → Avancé → Touches → Six phrases**. L’anglais est aussi la valeur par défaut. L’ordre est Corriger, tester / Avancement / Reçu / D’accord / Revoir / Continuer. Un appui bref insère le texte au curseur sur le Mac. Un code apparaît si la langue saisie diffère de celle de l’interface. Touchez une phrase dans les réglages pour la modifier sur le Mac. Enregistrez-la vide pour restaurer sa valeur initiale. [Détails des langues][i18n] Un toucher insère la phrase. Un appui de 500 ms ajoute Entrée. Si le brouillon est incertain, le texte entier est réinséré.
 
 Les deux sélecteurs proposent les mêmes 11 langues.
 
@@ -107,8 +112,8 @@ Le **micro du téléphone**, facultatif, requiert un navigateur compatible avec 
 1. [L’écran Agent de la véritable page en anglais, connecté à un Mac simulé avec des sessions d’exemple.](docs/screenshots/03-agent.png)
 2. [Bureaux accessibles et case Retour.](docs/screenshots/05-workspace.png)
 3. [Touche magique avec deux apps et six phrases.](docs/screenshots/06-magic.png)
-4. [Suppression rapide après un effacement simulé.](docs/screenshots/07-quick-delete.png)
-5. [Dictée avec confirmation simulée de l’envoi du raccourci.](docs/screenshots/09-dictate.png)
+4. [Pavé tactile et touches latérales](docs/screenshots/07-input.png)
+5. [Dictée avec quatre commandes dans les coins](docs/screenshots/09-dictate.png)
 6. [Aperçu des réglages et accès au test du micro.](docs/screenshots/10-settings.png)
 
 ## Tests et limites

@@ -3,12 +3,13 @@
 [English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
+Updated 2026-12-28 (UTC+8) · ad2cc6e · 输入 / 自定义 3×3
 
 把闲置手机变成 Mac 的五键遥控键盘。横屏网页可找回智能体会话、切换桌面、打开应用、移动指针和控制听写。操作由 Mac 上的本地 Host 执行。
 
 [快速开始](#quick-start) · [R4 源码与验证][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="真实英文手机页的智能体面板，连接模拟 Mac，显示合成会话。"> <img width="760" src="docs/screenshots/05-workspace.png" alt="工作区、可达桌面和返回格。"> <img width="760" src="docs/screenshots/06-magic.png" alt="魔法键的两个应用与六个常用语。"> <img width="760" src="docs/screenshots/07-quick-delete.png" alt="模拟退格后弹出的快速删除。"> <img width="760" src="docs/screenshots/09-dictate.png" alt="听写页显示模拟的开始快捷键回执。"> <img width="760" src="docs/screenshots/10-settings.png" alt="设置概览和试音入口。"></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.png" alt="真实英文手机页的智能体面板，连接模拟 Mac，显示合成会话。"> <img width="760" src="docs/screenshots/05-workspace.png" alt="工作区、可达桌面和返回格。"> <img width="760" src="docs/screenshots/06-magic.png" alt="魔法键的两个应用与六个常用语。"> <img width="760" src="docs/screenshots/07-input.png" alt="全幅触控板与五个重新分配的侧键"> <img width="760" src="docs/screenshots/09-dictate.png" alt="听写触控板与四角操作"> <img width="760" src="docs/screenshots/10-settings.png" alt="设置概览和试音入口。"></pre>
 
 [↔ 左右滑动 · 下载交互图册](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
@@ -80,17 +81,21 @@ node bin/nt9.mjs stop
 | **智能体** | 点击打开各列。点顶格回到下一处近期终端，1.6 秒内连点可沿历史回溯，点项目可直达。顶格按住 500 ms 再松开，或点**全部**，可查看位置、新开或恢复会话。独立的 GUI 格打开已配置的桌面应用。 |
 | **工作区** | 点击后选可直达的桌面。在 250 ms 内双击工作区键返回。没有桌面 9 时，第 9 格是**返回**。没有直达快捷键时，可用已启用的左右切换。在**键盘 → 键盘快捷键 → 调度中心**启用直达。 |
 | **魔法键** | 点击显示**浏览器**、**编辑器**和六个常用语。确认激活应用后显示触控板与六个控件。浏览器短按为后退、前进、刷新、定位地址栏、新建及关闭标签页。相应长按可切换标签、强制刷新、复制网址、新建窗口或重开标签。编辑器控件可撤销、全选、复制、粘贴、换行和保存。 |
-| **退格** | 短按删一字符并展开 10 s 快速删除，可按词、句、行或清空输入。按快删选项重新计时。按住 500 ms 进入或退出触控板。横滑退格键按字符或词移动，竖滑按行移动。可删除的范围取决于前台应用。 |
-| **听写** | 豆包 `dual` 模式下，短按切换，按住 500 ms 开始按住说话，松开结束。默认未配置热键。按 Mac 上的听写软件设置。 |
+| **输入** | 单击进入触控板，300 ms 内双击打开虚拟键盘。点标题 ⇄ 互换。在触控板上短按返回键退出，长按 600 ms 向 Mac 发送 Esc。 |
+| **听写** | 豆包 `dual` 模式下，短按切换，按住 500 ms 开始按住说话，松开结束。默认未配置热键。按 Mac 上的听写软件设置。 撤销 · ⌥⌫ · 退格 · 换行 |
 
-触控板单指滑动移动指针，轻点或双击执行点击。停约 350 ms 再拖，或第二次点击时按住可拖选。双指轻点是右键，双指滑动滚动。工具栏提供撤销、右键、粘贴和复制，触控板中的快删会暂时替换工具栏。
+**触控板** ↓ 返回 → 中键 → 右键 → 左键 → 听写
+
+按住左键，另一指滑动拖选。保持按住左键，可反复抬指换位。双指滑动滚屏，单指停留 450 ms 也可开始拖选。
+
+**魔法键 2/2** · 左滑或点标题进入第二页。九格默认留空，可分别绑定应用、快捷键或短语。配置入口为 **设置 → 快捷键 → 自定义 · 3×3**。空格轻点无动作。绑定短语时，依次在 Mac 填入正文与按键名，手机只显示按键名。
 
 **智能体设置。** 默认固定 Claude Code、Codex 和 Pi，第四列可切换。需要启动或恢复会话时，安装对应 CLI 与 tmux。用 `node bin/nt9.mjs config` 编辑 Host 配置。NT9 只记录能确认焦点的终端位置，部分窗口或后台标签可能无法直达。[回溯细节][recall]
 
 ## 分别设置两种语言
 
 - **界面**跟随该手机浏览器保存的 NT9 选择。可在配对、初始设置或**设置 → 高级设置 → 通用**中选择，每页三种。默认英文。
-- **常用语**由 Host 单独保存，在**设置 → 高级设置 → 按键 → 六个常用语**选择，默认也是英文。顺序为修测、进度、收到、同意、复查、继续。短语按字面插入 Mac 光标处，不加回车或提交。左上角语言代码表示输入语言和界面语言不同。在设置的短语面板点某句，可在 Mac 上编辑，留空保存恢复默认。[语言细节][i18n]
+- **常用语**由 Host 单独保存，在**设置 → 高级设置 → 按键 → 六个常用语**选择，默认也是英文。顺序为修测、进度、收到、同意、复查、继续。短按短语只输入文字，长按 500 ms 输入并回车。如果无法确认上一次的草稿，会重新输入整句再回车。左上角语言代码表示输入语言和界面语言不同。在设置的短语面板点某句，可在 Mac 上编辑，留空保存恢复默认。[语言细节][i18n]
 
 两处分别提供同样的 11 种语言。
 
@@ -107,8 +112,8 @@ node bin/nt9.mjs stop
 1. [真实英文手机页的智能体面板，连接模拟 Mac，显示合成会话。](docs/screenshots/03-agent.png)
 2. [工作区、可达桌面和返回格。](docs/screenshots/05-workspace.png)
 3. [魔法键的两个应用与六个常用语。](docs/screenshots/06-magic.png)
-4. [模拟退格后弹出的快速删除。](docs/screenshots/07-quick-delete.png)
-5. [听写页显示模拟的开始快捷键回执。](docs/screenshots/09-dictate.png)
+4. [全幅触控板与五个重新分配的侧键](docs/screenshots/07-input.png)
+5. [听写触控板与四角操作](docs/screenshots/09-dictate.png)
 6. [设置概览和试音入口。](docs/screenshots/10-settings.png)
 
 ## 测试与限制
