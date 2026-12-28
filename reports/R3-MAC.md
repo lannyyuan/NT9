@@ -27,7 +27,7 @@ Created 2026-12-26 18:40 UTC+8
 
 ## M3 命令行助手
 
-默认九格改为三列 Claude Code、Codex CLI、Pi CLI，三行切换、新开、恢复。原来的“Codex”实际指向 ChatGPT 桌面应用，已去掉。桌面应用仍可配置到任意一格，写法见 README。
+默认九格改为三列 Claude Code、Codex CLI、Pi CLI，三行切换、新开、恢复。原来的“Codex”实际指向 ChatGPT 桌面应用，已去掉。桌面应用仍可配置到任意一格，写法见[历史工程指南](../docs/engineering-guide-2026-12-28.zh-CN.md#配置)。
 
 固定启动参数，来自本机 `--help`。手机只发送槽号，配置也不能增加参数：
 

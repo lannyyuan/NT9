@@ -54,7 +54,7 @@ R2 见 `reports/R2-CONNECTIONS.md`。以下为 R1 记录。
 | M2 纯 HTML 五键与三主题 | 完成，无头浏览器验证 | `client/index.html`、`test/artifacts/` |
 | M3 本地服务与配对 | 完成，回环验证 | `server/`、`test/server/` |
 | M4 真实宿主适配 | 完成，受控窗口实测 | `native/`、`test/host/` |
-| M5 联调、指南、报告 | 完成 | `README.md`、`reports/ACCEPTANCE.md` |
+| M5 联调、指南、报告 | 完成 | [历史工程指南](docs/engineering-guide-2026-12-28.zh-CN.md)、`reports/ACCEPTANCE.md` |
 | M6 实机与七天试用 | 归 Owner | 步骤见验收报告 |
 
 ## 需要 Owner

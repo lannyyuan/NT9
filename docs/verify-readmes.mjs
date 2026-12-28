@@ -1,0 +1,145 @@
+// Offline checks for the README set and the local documentation it links to.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT } from '../server/config.mjs';
+import { NATIVE } from '../server/locales.mjs';
+import { catalog, LOCALES } from '../test/catalog.mjs';
+
+const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const filename = locale => locale === 'en' ? 'README.md' : `README.${locale}.md`;
+const gallery = [
+  '03-agent', '01-pairing', '02-setup', '04-agent-places', '05-workspace',
+  '06-magic', '07-quick-delete', '08-trackpad', '09-dictate', '10-settings',
+  '11-connections', '12-interface-language', '13-phrase-language',
+].map(name => `docs/screenshots/${name}.png`);
+const codeFences = /^```([^\n]*)\n([\s\S]*?)^```$/gm;
+const history = 'docs/engineering-guide-2026-12-28.zh-CN.md';
+const counts = { local: 0, external: 0, images: 0 };
+const documents = new Set(['STATUS.md', 'reports/R3-MAC.md']);
+const headings = text => [...text.matchAll(/^(#{1,6}) (.+)$/gm)];
+const slug = title => title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}_ -]/gu, '').replaceAll(' ', '-');
+const noFences = text => text.replace(codeFences, '');
+
+function markdown(file) {
+  const text = read(file);
+  const prose = noFences(text).replace(/`[^`\n]*`/g, '');
+  const definitions = new Map([...prose.matchAll(/^\[([^\]\n]+)\]:\s+(\S+)$/gm)]
+    .map(([, id, target]) => [id, target]));
+  const links = [...prose.matchAll(/(!?)\[([^\]\n]+)\]\(<?([^\s)<>]+)>?\)/g)]
+    .map(([, image, label, target]) => ({ label, target, image: Boolean(image) }));
+  for (const [, label, id] of prose.matchAll(/\[([^\]\n]+)\]\[([^\]\n]+)\]/g)) {
+    assert(definitions.has(id), `${file}: undefined reference [${id}]`);
+    links.push({ label, target: definitions.get(id), image: false });
+  }
+  return { text, prose, definitions, links };
+}
+
+function verifyTarget(source, { target, image }) {
+  if (/^[a-z][a-z\d+.-]*:/i.test(target)) {
+    const url = new URL(target);
+    assert(!image && url.protocol === 'https:' && url.hostname.includes('.') && !url.username && !url.password,
+      `${source}: unexpected external target ${target}`);
+    counts.external++;
+    return;
+  }
+  const [file, fragment] = target.split('#');
+  const relative = file ? path.normalize(path.join(path.dirname(source), decodeURIComponent(file))) : source;
+  assert(!path.isAbsolute(file) && !relative.startsWith('../'), `${source}: target leaves the repository: ${target}`);
+  assert(fs.existsSync(path.join(ROOT, relative)), `${source}: missing ${target}`);
+  if (fragment) {
+    const id = decodeURIComponent(fragment);
+    const body = noFences(read(relative));
+    const explicit = [...body.matchAll(/<a (?:id|name)="([^"]+)"[^>]*>/g)].map(match => match[1]);
+    assert(explicit.includes(id) || headings(body).some(match => slug(match[2]) === id),
+      `${source}: missing anchor ${target}`);
+  }
+  counts[image ? 'images' : 'local']++;
+  if (relative.endsWith('.md')) documents.add(relative);
+}
+
+const seenPngs = new Set();
+for (const file of gallery) {
+  const bytes = fs.readFileSync(path.join(ROOT, file));
+  assert.equal(bytes.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', `${file}: PNG signature`);
+  assert.equal(bytes.toString('ascii', 12, 16), 'IHDR', `${file}: missing PNG header`);
+  assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [1688, 780], `${file}: dimensions`);
+  assert.equal(bytes.toString('ascii', bytes.length - 8, bytes.length - 4), 'IEND', `${file}: incomplete PNG`);
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  assert(!seenPngs.has(digest), `${file}: duplicate screenshot`);
+  seenPngs.add(digest);
+}
+assert.deepEqual(fs.readdirSync(path.join(ROOT, 'docs/screenshots')).filter(file => file.endsWith('.png')).sort(),
+  gallery.map(file => path.basename(file)).sort(), 'unexpected or missing PNG in docs/screenshots');
+
+const ui = new Map(catalog().map(({ key, cells }) => [key, cells]));
+const canonical = markdown('README.md');
+const blocks = text => [...text.matchAll(codeFences)].map(([, language, command]) => [language, command]);
+const structure = prose => headings(prose).map(([, level]) => level.length);
+const orderedTargets = links => links.map(({ target }) => target);
+const onlyNonLanguageLinks = doc => doc.links.filter(link => !/^README(?:\.[\w-]+)?\.md$/.test(link.target));
+const wordSignals = {
+  en: /\bthe\b/gi, 'zh-CN': /[闲屏键码动遥]/g, 'zh-TW': /[閒螢鍵碼動遙]/g,
+  ja: /\p{Script=Hiragana}/gu, ko: /\p{Script=Hangul}/gu,
+  fr: /\b(?:vous|les|avec|permet)\b/gi, de: /\b(?:Sie|der|und)\b/g,
+  es: /\b(?:desde|puedes|para|del)\b/gi, pt: /\b(?:você|celular|com|modo)\b/gi,
+  it: /\b(?:nel|della|dalla|puoi)\b/gi, ru: /\p{Script=Cyrillic}/gu,
+};
+const translated = new Set();
+assert.deepEqual(LOCALES, Object.keys(NATIVE), 'Host and client locale lists differ');
+assert.deepEqual(fs.readdirSync(ROOT).filter(file => /^README(?:\.[\w-]+)?\.md$/.test(file)).sort(),
+  LOCALES.map(filename).sort(), 'unexpected or missing README locale');
+
+for (const [index, locale] of LOCALES.entries()) {
+  const file = filename(locale);
+  const doc = markdown(file);
+  const expectedNav = LOCALES.map(other => other === locale ? `**${NATIVE[other]}**` : `[${NATIVE[other]}](${filename(other)})`).join(' · ');
+  assert.equal(doc.text.split('\n')[2], expectedNav, `${file}: language selector`);
+  assert.match(doc.text, /^Created 2026-12-26 \(UTC\+8\) · Updated \d{4}-\d{2}-\d{2} \(UTC\+8\)$/m, `${file}: missing date history`);
+  assert.equal(doc.text.split('\n')[3], canonical.text.split('\n')[3], `${file}: date parity`);
+  assert(!/^@(NAV|DATES|HERO|GALLERY|SHOT|INSTALL|USB|WIFI|MANAGE|TESTS)\b/m.test(doc.text), `${file}: unexpanded placeholder`);
+  assert.deepEqual(structure(doc.prose), structure(canonical.prose), `${file}: section structure`);
+  assert.equal(blocks(doc.text).length, 5, `${file}: expected five command blocks`);
+  assert.deepEqual(blocks(doc.text), blocks(canonical.text), `${file}: commands differ`);
+  assert.deepEqual([...doc.definitions], [...canonical.definitions], `${file}: reference definitions`);
+  assert.deepEqual(orderedTargets(onlyNonLanguageLinks(doc)), orderedTargets(onlyNonLanguageLinks(canonical)), `${file}: destination parity`);
+  assert.deepEqual(orderedTargets(doc.links.filter(link => link.image)), gallery, `${file}: screenshot sequence`);
+  assert.deepEqual([...doc.text.matchAll(/^\| \*\*([^*\n]+)\*\* \|/gm)].map(match => match[1]),
+    ['agent', 'ws', 'magic', 'del', 'dict'].map(key => ui.get(`key.${key}`)[index]), `${file}: five-key table labels`);
+  for (const route of [
+    ['settings', 'cat.link', 'bt'], ['settings', 'adv', 'cat.general'],
+    ['settings', 'adv', 'cat.keys', 'phrases.six'], ['settings', 'mic.testButton'],
+  ]) {
+    const labels = route.map(key => ui.get(key)[index]).join(' → ');
+    assert(doc.text.includes(`**${labels}**`), `${file}: missing exact UI path ${labels}`);
+  }
+  for (const key of ['start', 'mic.mac', 'phone', 'back', 'all', 'm.1', 'm.4']) {
+    assert(doc.text.includes(`**${ui.get(key)[index]}**`), `${file}: missing localized UI label ${key}`);
+  }
+  for (const expected of ['844×390', '22+', 'M4', '120', '149', '250 ms', '350 ms', '500 ms', '9909', 'BlackHole 2ch', 'WebCodecs Opus', 'rightalt+space', 'rightcmd']) {
+    assert(doc.text.includes(expected), `${file}: missing shared fact ${expected}`);
+  }
+  assert.match(doc.prose, /1[.,]6/, `${file}: missing agent recall interval`);
+  const intro = doc.prose.split('\n\n')[2];
+  assert((intro.match(wordSignals[locale])?.length ?? 0) >= 2, `${file}: intro does not look localized`);
+  assert(!translated.has(intro), `${file}: intro duplicates another locale`);
+  translated.add(intro);
+  for (const image of doc.links.filter(link => link.image)) {
+    assert(doc.text.includes(`![${image.label}](${image.target})\n\n*${image.label}*`), `${file}: missing visible caption`);
+    if (locale !== 'en') assert.notEqual(image.label, canonical.links.find(link => link.target === image.target).label, `${file}: untranslated caption`);
+  }
+  for (const link of doc.links) verifyTarget(file, link);
+}
+
+assert.match(read(history), /^Created 2026-12-26 \(UTC\+8\)\nUpdated 2026-12-27 12:18 UTC\+8\nUpdated 2026-12-28 \(UTC\+8\)/m,
+  'historical engineering guide lost its dates');
+const checked = new Set(LOCALES.map(filename));
+for (const file of documents) {
+  if (checked.has(file)) continue;
+  checked.add(file);
+  for (const link of markdown(file).links) verifyTarget(file, link);
+}
+
+console.log(`Verified ${LOCALES.length} equivalent README structures, ${gallery.length} distinct 1688×780 PNGs, ${counts.images} localized image references, and ${counts.local} local links with anchors where present.`);
+console.log(`Checked ${checked.size} Markdown files and ${counts.external} HTTPS reference occurrences offline (URL syntax only).`);
