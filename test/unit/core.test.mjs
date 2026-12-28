@@ -203,3 +203,32 @@ test('Settings validate IDs, keep edits local and persist by language',async()=>
  answer='bad\ntext';assert.equal((await a.run(edit)).status,'rejected');
  answer='';await a.run(edit);assert.equal(a.prefs.text(6,'en','continue'),'continue');
 });
+
+test('Magic submit is explicit and restricted to localized phrase slots',async()=>{
+ const {a,h}=setup();
+ for(const slot of [5,6,7,8,10,11]){
+  const req={action:'magic.submit',slot,lang:'en'};
+  assert(wellFormed(req));await a.run(req);
+  assert.equal(h.log.at(-1).submit,true);
+  if(slot===6)assert.equal(h.log.at(-1).text,'continue');
+ }
+ for(const extra of [{slot:1,lang:'en'},{slot:6},{slot:6,lang:'en',text:'other'}])
+  assert(!wellFormed({action:'magic.submit',...extra}));
+});
+test('Magic checks the focused tmux input row only and falls back to explicit submit',async()=>{
+ const {a,h}=setup();
+ let row='❯ continue\n';
+ a.recall.places=[{live:true,pane:'%7'}];
+ a.recall.mac={scan:async()=>[],locate:async()=>({pid:77,window:32,inst:{tmux:{visible:true,pane:'%7',socket:'test'}}}),
+   tm:async(_,op,...args)=>{
+    if(op==='display-message')return '110:5:10';
+    assert.deepEqual(args,['-p','-t','%7','-S','5','-E','5']);return row;
+   }};
+ const req={slot:6,lang:'en'};
+ const both=async()=>{await a.run({...req,action:'magic.trigger'});await a.run({...req,action:'magic.submit'});return h.log.at(-1)};
+ assert.deepEqual(await both(),{cmd:'phrase',text:'continue',submit:true,proofPid:77,proofWindow:32});
+ row='previous: continue';
+ assert.deepEqual(await both(),{cmd:'phrase',text:'continue',submit:true});
+ a.recall.mac.locate=async()=>null;
+ assert.deepEqual(await both(),{cmd:'phrase',text:'continue',submit:true});
+});

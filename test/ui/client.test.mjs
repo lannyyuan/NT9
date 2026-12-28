@@ -239,6 +239,22 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.deepEqual(r.errors, []);
   });
 
+  await t.test('Magic submit gesture and independent mic and connection indicators',async st=>{
+    const r=await rig(st),p=r.page,cont='[data-slot="6"]';
+    await r.hold(r.key(2),50);
+    await r.hold(cont,499);
+    await r.hold(cont,500);
+    await r.hold(cont,700,'up',{x:400});
+    await r.hold(r.key(2),50);
+    assert.deepEqual(r.sent(),['phrase','phrase','enter']);
+    assert.equal(r.helper.effects()[0].submit,undefined);
+    assert.equal(r.helper.effects()[1].submit,true);
+    await p.evaluate(()=>{onDictate({detail:{sent:'toggle'}});toast('↵')});
+    assert(await p.isVisible('#link'));assert(await p.isVisible('#voiceSign'));
+    await r.tick(1700);assert(!await p.isVisible('#voiceSign'));
+    await p.click('#link');assert(await p.isVisible('#sheet'));
+    assert.deepEqual(r.errors,[]);
+  });
   await t.test('C1: third key never locks, CONT bottom right, ACK center left, no replay',async st=>{
     const r=await rig(st),p=r.page;
     for(const ms of [50,1000,4000])await r.hold(r.key(2),ms);

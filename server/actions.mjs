@@ -21,7 +21,7 @@ const deckSlots = new Map([
   ...['back','forward','reload','address','newTab','closeTab','prevTab','nextTab','hardReload','copyURL','newWindow','restoreTab'].map(op=>['browser.'+op,1]),
   ...['undo','selectAll','copy','paste','newline','save'].map(op=>['editor.'+op,4])
 ]);
-export const ACTIONS = new Set([...prefActions,...deckSlots.keys(),'desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.cursorHide', 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
+export const ACTIONS = new Set([...prefActions,...deckSlots.keys(),'desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'magic.submit', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.cursorHide', 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
 const PHASES = ['toggle', 'press', 'release', 'release_held', 'cancel'];
 const isSlot = n => Number.isInteger(n) && n >= 1 && n <= 9;
 const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
@@ -31,6 +31,7 @@ export function wellFormed(m) {
   if (!ACTIONS.has(m.action)) return false;
   const extra = Object.keys(m).filter(k => !['v', 'type', 'id', 'action', 't'].includes(k)).sort().join();
   if(prefActions.includes(m.action))return validPref(m,extra);
+  if (m.action === 'magic.submit') return extra==='lang,slot' && PHRASE_SLOTS.includes(m.slot) && !!locale(m.lang);
   if (m.action === 'magic.trigger') return (extra==='slot' || (extra==='lang,slot' && PHRASE_SLOTS.includes(m.slot) && !!locale(m.lang))) && [1,4,5,6,7,8,10,11].includes(m.slot);
   if (['agent.select', 'ws.goto'].includes(m.action)) return extra === 'slot' && isSlot(m.slot);
   if (m.action === 'desktop.open') return DESKTOP.has(m.cli) && (extra === 'cli'||(extra==='cli,window'&&Number.isSafeInteger(m.window)&&m.window>0));
@@ -129,7 +130,7 @@ export class Actions {
     const w = caps?.workspace;
     return {
       ...(slots ? {} : { recall: this.recall.view(), desktops: await this.desktopStatus(), fresh: CLI_NAMES.map(cli => this.fresh(cli)) }),
-      agents, magic, prefs:this.prefs.info(), workspace: w ? { count: w.count || null, current: w.current, direct: w.direct, step: w.step } : null,
+      agents, magic, magicSubmit:true, prefs:this.prefs.info(), workspace: w ? { count: w.count || null, current: w.current, direct: w.direct, step: w.step } : null,
       dictate: { mode: c.dictate.mode, on: c.dictate.mode === 'startstop' ? this.talk.on : null, reason: c.dictate.mode ? null : 'dictate_unset' },
       autoSubmit: false, locked: caps?.locked ?? false,
     };
@@ -167,6 +168,7 @@ export class Actions {
     if (m.action === 'desktop.open') return this.desktopOpen(m.cli, stage, m.window);
     if (group === 'recall') return verb === 'next' ? this.recall.next(m.cli, stage) : verb === 'new' ? this.recall.launch(m.cli, stage) : verb === 'go' ? this.recall.go(m.place, stage) : this.recall.resume(m.place, stage);
     if (m.action === 'agent.select') return this.agent(c.agents.find(a => a.slot === m.slot), stage);
+    if (m.action === 'magic.submit') return this.magic(m.slot, stage, m.lang, true, alive);
     if (m.action === 'magic.trigger') return this.magic(m.slot, stage, m.lang);
     if (m.action === 'lock') return no('unbound'); // Retired clients cannot lock the Mac.
     if (m.action === 'dictate') return this.dictate(m.phase, stage);
@@ -200,7 +202,24 @@ export class Actions {
     return now.pane?.active ? { status: 'confirmed' } : { status: 'timeout', reason: now.reason ?? 'no_confirm' };
   }
 
-  async magic(slot, stage, lang='zh') {
+  // Read only the live prompt row of an unambiguous foreground tmux pane.
+  async promptProof(text) {
+    const mac=this.recall.mac;
+    if(!mac.tm || !this.recall.places.some(p=>p.live&&p.pane))return null;
+    const list=await mac.scan(), f=list&&await mac.locate(list), tmux=f?.inst?.tmux;
+    if(!tmux?.visible||!f.window||!f.pid)return null;
+    const {socket,pane}=tmux;
+    const cursor=async()=> (await mac.tm(socket,'display-message','-p','-t',pane,
+      '#{pane_active}#{window_active}#{pane_in_mode}:#{cursor_y}:#{cursor_x}'))?.trim();
+    const state=await cursor(),match=/^110:(\d+):(\d+)$/.exec(state||'');
+    if(!match)return null;
+    const row=await mac.tm(socket,'capture-pane','-p','-t',pane,'-S',match[1],'-E',match[1]);
+    if(!row||!['❯','›','>','❱'].some(mark=>row.trim()===mark+' '+text)||await cursor()!==state)return null;
+    return {proofPid:f.pid,proofWindow:f.window};
+  }
+
+  async magic(slot, stage, lang='zh', submit=false, alive=()=>true) {
+    if(submit && !PHRASE_SLOTS.includes(slot)) return no('unbound');
     const c = this.config;
     if (![1,4,5,6,7,8,10,11].includes(slot)) return no('unbound');
     const app = c.apps.find(a => a.slot === slot);
@@ -208,7 +227,15 @@ export class Actions {
     const p = magicPhrases(c).find(x => x.slot === slot);
     if (!p) return no('unbound');
     const base=literal(p,lang), text=this.prefs.text(slot,lang,base);
-    const r=await this.helper.call('phrase',{text},stage);
+    let proof=null;
+    if(submit && this.pendingPhrase===text){
+      const started=Date.now();
+      try{proof=await this.promptProof(text)}catch{} // unavailable evidence means insert + Return
+      if(!alive()||Date.now()-started>1500)return no('expired');
+    }
+    this.pendingPhrase=null;
+    const r=await this.helper.call('phrase',submit?{text,submit:true,...proof}:{text},stage);
+    if(!submit && ['dispatched','confirmed'].includes(r.status))this.pendingPhrase=text;
     return r.status==='rejected' ? {...r,detail:{preview:base}} : r;
   }
 

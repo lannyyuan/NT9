@@ -330,19 +330,58 @@ func deleteUnit(_ id: Int, _ unit: String, _ terminals: [String]) {
 
 // MARK: phrases
 
-func phrase(_ id: Int, _ text: String) {
+// Only suppress a second insertion with positive evidence at the current caret.
+func draftMatches(_ value: String?, _ selection: NSRange?, _ text: String) -> Bool {
+    guard let value = value else { return false }
+    guard let sel = selection else { return value == text }
+    let ns = value as NSString
+    guard sel.length == 0, sel.location >= 0, sel.location <= ns.length else { return false }
+    let before = ns.substring(to: sel.location).components(separatedBy: .newlines).last ?? ""
+    let after = ns.substring(from: sel.location).components(separatedBy: .newlines).first ?? ""
+    guard after.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+    let line = before.trimmingCharacters(in: .whitespaces)
+    return line == text || ["❯", "›", ">", "❱"].contains { line == $0 + " " + text }
+}
+
+private var lastPhraseTap: (pid_t, CGWindowID?, AXUIElement?, String)?
+func phrase(_ id: Int, _ text: String, submit: Bool, proof: Obj) {
     guard !text.isEmpty, text.utf16.count <= 200,
           text.rangeOfCharacter(from: CharacterSet.controlCharacters.union(.newlines)) == nil
     else { return done(id, "rejected", "unbound") }
     guard let pid = frontPid, held == nil else { return done(id, "rejected", "target_changed") }
     if dryRun { return done(id, "rejected", "dry_run") }
     if let r = refuse() { return done(id, "rejected", r) }
-    if focusedField()?.isSecure == true { return done(id, "rejected", "secure_input") }
+    let field = focusedField()
+    if field?.isSecure == true { return done(id, "rejected", "secure_input") }
+    let win = focusedWindow(pid).flatMap(windowNumber)
+    var existing = false
+    if submit, let old = lastPhraseTap, old.0 == pid, old.1 == win, old.3 == text {
+        if let el = old.2, let f = field, f.pid == pid, CFEqual(el, f.el) {
+            existing = draftMatches(f.value, f.selection, text)
+        }
+        if let w = win, proof["proofPid"] as? Int == Int(pid), proof["proofWindow"] as? Int == Int(w) {
+            existing = true
+        }
+    }
     guard frontPid == pid else { return done(id, "rejected", "target_changed") }
     if let r = refuse() { return done(id, "rejected", r) }
-    typeText(text, toPid: pid)
+    lastPhraseTap = nil
+    if !existing { typeText(text, toPid: pid) }
+    if !submit {
+        lastPhraseTap = (pid, win, field?.el, text)
+        dispatched(id)
+        return done(id, "dispatched", nil, ["submitted": false])
+    }
+    // Keep Return in the same serialized request as the insert.
+    if !existing { usleep(60000) }
+    let current = focusedField()
+    if current?.isSecure == true { return done(id, "rejected", "secure_input") }
+    if let f = field, let now = current, !CFEqual(f.el, now.el) { return done(id, "rejected", "target_changed") }
+    if let r = refuse() { return done(id, "rejected", r) }
+    guard (win == nil || focusedWindow(pid).flatMap(windowNumber) == win), frontPid == pid else { return done(id, "rejected", "target_changed") }
+    tapKey(36, toPid: pid)
     dispatched(id)
-    done(id, "dispatched", nil, ["submitted": false])
+    done(id, "dispatched", nil, ["submitted": true, "reused": existing])
 }
 
 // MARK: apps
@@ -908,7 +947,7 @@ func handle(_ m: Obj) {
         let was = readSpaces()?.current
         sendSpaceKey(id, c, f) { was != nil && readSpaces()?.current != was }
     case "del": deleteUnit(id, m["unit"] as? String ?? "", terminals)
-    case "phrase": phrase(id, m["text"] as? String ?? "")
+    case "phrase": phrase(id, m["text"] as? String ?? "", submit: m["submit"] as? Bool == true, proof: m)
     case "cursorHide": remotePointer?.hide(); done(id, "ok")
     case "dragStart": simple { beginDrag(); showRemote(pointer(),m["cursor"] as? String ?? "off",click:true) }
     case "dragEnd": endDrag(); done(id, "dispatched")
@@ -927,6 +966,8 @@ func handle(_ m: Obj) {
         guard let dy = m["dy"] as? Int, (-300...300).contains(dy) else { return done(id, "rejected", "internal") }
         simple { post(CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 1, wheel1: Int32(-dy), wheel2: 0, wheel3: 0)) }
     case "nav", "enter", "goBack", "undo":
+        if cmd == "enter" { lastPhraseTap = nil }
+        if cmd == "enter", focusedField()?.isSecure == true { return done(id, "rejected", "secure_input") }
         if let r = refuse() { return done(id, "rejected", r) }
         let codes: [String:CGKeyCode] = ["left":123,"right":124,"up":126,"down":125,"prevWord":123,"nextWord":124,"enter":36,"goBack":33,"undo":6]
         let name = cmd == "nav" ? (m["dir"] as? String ?? "") : cmd
