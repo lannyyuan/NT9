@@ -1,5 +1,7 @@
-# Virtual NT9 R1
+# Virtual NT9 R4
+Created 2026-12-26 (UTC+8)
 Updated 2026-12-27 12:18 UTC+8
+Updated 2026-12-28 (UTC+8) · [R4 Mac Host and phone client](docs/R4.md)
 
 把旧手机变成 Mac 的操作键盘。手机端是一份 HTML，Mac 端是一个本地服务。
 
