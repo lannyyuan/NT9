@@ -242,6 +242,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
 
   await t.test('Input: mouse modes, independent hold across lifts, Esc and keyboard',async st=>{
     const r=await rig(st),p=r.page,k=r.key(3),at=r.at();
+    assert.deepEqual(await p.evaluate(()=>Array.from("abcdefghijklmnopqrstuvwxyz",k=>vkMap.get(k))),[0,11,8,2,14,3,5,4,34,38,40,37,46,45,31,35,12,15,1,17,32,9,13,7,16,6]);
     await r.ev(k,'down',at);await r.ev(k,'up',at+40);
     assert.equal(await p.evaluate(()=>mode),'mouse');
     await r.ev(k,'down',at+180);await r.ev(k,'up',at+230);

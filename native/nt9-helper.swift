@@ -95,7 +95,7 @@ func refuse(ax: Bool = false, secureOk: Bool = false) -> String? {
 
 let keyCodes: [String: CGKeyCode] = {
     var m: [String: CGKeyCode] = ["space": 49, "return": 36, "enter": 36, "tab": 48, "escape": 53, "esc": 53, "delete": 51, "left": 123, "right": 124, "down": 125, "up": 126, "home": 115, "end": 119, "pageup": 116, "pagedown": 121, "-": 27, "=": 24, "[": 33, "]": 30, ";": 41, "'": 39, ",": 43, ".": 47, "/": 44, "\\": 42, "`": 50,
-        "[":33, "]":30, "fn": 63, "rightcmd": 54, "leftcmd": 55, "rightalt": 61, "leftalt": 58, "rightctrl": 62, "leftctrl": 59]
+        "fn": 63, "rightcmd": 54, "leftcmd": 55, "rightalt": 61, "leftalt": 58, "rightctrl": 62, "leftctrl": 59]
     for (i, c) in "asdfhgzxcv".enumerated() { m[String(c)] = CGKeyCode(i) }
     for (c, k) in ["b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "9": 25, "7": 26, "8": 28, "0": 29, "o": 31, "u": 32, "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46] { m[c] = CGKeyCode(k) }
     for (i, k) in [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90].enumerated() { m["f\(i + 1)"] = CGKeyCode(k) }
