@@ -21,7 +21,7 @@ const deckSlots = new Map([
   ...['back','forward','reload','address','newTab','closeTab','prevTab','nextTab','hardReload','copyURL','newWindow','restoreTab'].map(op=>['browser.'+op,1]),
   ...['undo','selectAll','copy','paste','newline','save'].map(op=>['editor.'+op,4])
 ]);
-export const ACTIONS = new Set([...prefActions,...deckSlots.keys(),'desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'magic.submit', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.cursorHide', 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
+export const ACTIONS = new Set([...prefActions,...deckSlots.keys(),'desktop.open', 'agent.select', 'recall.next', 'recall.go', 'recall.resume', 'recall.new', 'magic.trigger', 'magic.submit', 'lock', 'ws.goto', 'ws.back', 'ws.left', 'ws.right', ...DEL.map(u => `del.${u}`), 'pad.cursorHide', 'pad.move', 'pad.dragStart', 'pad.dragEnd', 'pad.tap', 'pad.rightClick', 'pad.goBack', 'pad.enter', 'pad.tidy', 'pad.lineBreak', 'pad.undo', 'pad.scroll', 'pad.nav', 'pad.copy', 'pad.paste', 'dictate']);
 const PHASES = ['toggle', 'press', 'release', 'release_held', 'cancel'];
 const isSlot = n => Number.isInteger(n) && n >= 1 && n <= 9;
 const isDelta = n => Number.isInteger(n) && Math.abs(n) <= 2000;
@@ -130,7 +130,7 @@ export class Actions {
     const w = caps?.workspace;
     return {
       ...(slots ? {} : { recall: this.recall.view(), desktops: await this.desktopStatus(), fresh: CLI_NAMES.map(cli => this.fresh(cli)) }),
-      agents, magic, magicSubmit:true, prefs:this.prefs.info(), workspace: w ? { count: w.count || null, current: w.current, direct: w.direct, step: w.step } : null,
+      agents, magic, magicSubmit:true, voicePad:true, prefs:this.prefs.info(), workspace: w ? { count: w.count || null, current: w.current, direct: w.direct, step: w.step } : null,
       dictate: { mode: c.dictate.mode, on: c.dictate.mode === 'startstop' ? this.talk.on : null, reason: c.dictate.mode ? null : 'dictate_unset' },
       autoSubmit: false, locked: caps?.locked ?? false,
     };
@@ -174,6 +174,10 @@ export class Actions {
     if (m.action === 'dictate') return this.dictate(m.phase, stage);
     if (group === 'ws') return verb === 'goto' ? h.call('goto', { n: m.slot }, stage) : verb === 'back' ? h.call('back', {}, stage) : h.call('step', { dir: verb === 'left' ? -1 : 1 }, stage);
     if (group === 'del') return h.call('del', { unit: verb, terminals: c.terminals }, stage);
+    if (m.action==='pad.tidy'||m.action==='pad.lineBreak'){
+      if(this.dragging||this.talk.momentary)return no('busy');
+      return h.call(verb,{},stage);
+    }
     if (group==='pad'&&verb==='dragStart') this.dragging=true;
     if (group==='pad'&&verb==='dragEnd') this.dragging=false;
     if (m.action === 'pad.nav') return h.call('nav', {dir:m.dir,count:m.count}, stage);

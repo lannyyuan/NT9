@@ -711,7 +711,7 @@ final class NT9PointerView: NSView {
             red.setStroke(); path.lineWidth = 3; path.stroke()
         }
         if pulse { circle(30) }
-        if shape == "ring" { circle(17); return }
+        if shape == "ring" { circle(pulse ? 12 : 17); if dragging { circle(22) }; return }
         let a = NSBezierPath()
         a.move(to: NSPoint(x:40,y:40))
         for (x,y) in [(41,12),(48,19),(54,7),(60,10),(54,22),(65,22)] {
@@ -798,7 +798,7 @@ func movePointer(_ dx: Double, _ dy: Double, _ style: String) {
     let e = CGEvent(mouseEventSource: source, mouseType: dragging ? .leftMouseDragged : .mouseMoved, mouseCursorPosition: p, mouseButton: .left)
     e?.setIntegerValueField(.mouseEventDeltaX, value: Int64(dx)); e?.setIntegerValueField(.mouseEventDeltaY, value: Int64(dy))
     post(e)
-    if dx != 0 || dy != 0 { showRemote(p,style) }
+    if dx != 0 || dy != 0 || (dragging && style == "ring") { showRemote(p,style) }
 }
 func click() {
     let p = pointer(), now = Date()
@@ -950,7 +950,7 @@ func handle(_ m: Obj) {
     case "phrase": phrase(id, m["text"] as? String ?? "", submit: m["submit"] as? Bool == true, proof: m)
     case "cursorHide": remotePointer?.hide(); done(id, "ok")
     case "dragStart": simple { beginDrag(); showRemote(pointer(),m["cursor"] as? String ?? "off",click:true) }
-    case "dragEnd": endDrag(); done(id, "dispatched")
+    case "dragEnd": endDrag(); remotePointer?.view.needsDisplay=true; done(id, "dispatched")
     case "move": simple { movePointer(m["dx"] as? Double ?? 0, m["dy"] as? Double ?? 0, m["cursor"] as? String ?? "off") }
     case "tap": simple { click(); showRemote(pointer(),m["cursor"] as? String ?? "off",click:true) }
     case "rightClick": simple {
@@ -965,6 +965,26 @@ func handle(_ m: Obj) {
     case "scroll":
         guard let dy = m["dy"] as? Int, (-300...300).contains(dy) else { return done(id, "rejected", "internal") }
         simple { post(CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 1, wheel1: Int32(-dy), wheel2: 0, wheel3: 0)) }
+    case "tidy", "lineBreak":
+        if let reason = refuse() { return done(id,"rejected",reason) }
+        guard !dryRun else { return done(id,"rejected","dry_run") }
+        guard !dragging, held == nil, let pid = frontPid else { return done(id,"rejected","busy") }
+        if focusedField()?.isSecure == true { return done(id,"rejected","secure_input") }
+        guard frontPid == pid else { return done(id,"rejected","target_changed") }
+        if cmd == "tidy" {
+            // Unhandled Option-Delete can delete a word. Never send outside Doubao IME.
+            guard let src = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
+                  let raw = TISGetInputSourceProperty(src,kTISPropertyInputSourceID),
+                  (Unmanaged<CFString>.fromOpaque(raw).takeUnretainedValue() as String).lowercased().hasPrefix("com.bytedance.inputmethod.doubaoime"),
+                  !NSRunningApplication.runningApplications(withBundleIdentifier:"com.bytedance.inputmethod.doubaoime").isEmpty,
+                  frontPid == pid else { return done(id,"rejected","unavailable") }
+            key(61, down:true)
+            tapKey(51, .maskAlternate.union(CGEventFlags(rawValue:0x40)))
+            key(61, down:false)
+        } else {
+            tapKey(36,.maskShift,toPid:pid)
+        }
+        dispatched(id); done(id,"dispatched")
     case "nav", "enter", "goBack", "undo":
         if cmd == "enter" { lastPhraseTap = nil }
         if cmd == "enter", focusedField()?.isSecure == true { return done(id, "rejected", "secure_input") }

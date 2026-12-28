@@ -305,6 +305,16 @@ svg{width:1.6em;height:1.6em;flex:none}
  #app.four #keys .key svg{width:16px;height:16px}
 }
 @media(prefers-reduced-motion:reduce){#keys .key:before,#keys .key:after,#keys .key span,#keys .key svg{transition:none}}
+#surface #pad.voicePad{position:relative;overflow:hidden;cursor:none;background:radial-gradient(#adc3df30 .85px,transparent 1px) center/11px 11px,radial-gradient(ellipse at center,#1d2a3b,#0b121f)}
+.voicePad .corner{position:absolute;width:19%;height:29%;min-height:40px;display:grid;place-items:center;touch-action:none;border:1px solid #ffffff20;border-radius:12px;background:linear-gradient(140deg,#ffffff10,#ffffff03),#1b2c40c9;color:#9cccff;padding:0}
+.voicePad .corner svg{width:clamp(23px,4.5vmax,41px);height:clamp(23px,4.5vmax,41px);pointer-events:none;filter:drop-shadow(0 0 8px currentColor)}
+.voicePad .corner.down{background:#476078}
+#vUndo{top:3%;left:1.7%}#vTidy{top:3%;right:1.7%;color:#beaafa}#vDelete{bottom:3%;left:1.7%;color:#ffbe9f}#vLine{bottom:3%;right:1.7%;color:#90f1d9}
+#touchRing{position:absolute;left:50%;top:50%;width:36px;height:36px;transform:translate(-50%,-50%);pointer-events:none;border:2.6px solid #ff424d;border-radius:50%;box-shadow:0 0 12px #ff38456d;opacity:.65}
+#touchRing:after{content:'';position:absolute;inset:-7px;border-radius:50%;border:1px solid #ff525477}
+#touchRing.on{opacity:1}#touchRing.grab{background:#ff374b55;box-shadow:0 0 16px #ff334fb0}
+#touchRing.hit{animation:ringTap .19s}
+@keyframes ringTap{50%{transform:translate(-50%,-50%) scale(.5)}}
 </style>
 </head>
 <body>
@@ -329,6 +339,7 @@ claude:Array.from({length:12},(_,i)=>'M12 12l'+(9*Math.sin(i*Math.PI/6+.14)).toF
 globe:'M2 12h20M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20M12 2C6 6 6 18 12 22 18 18 18 6 12 2Z',
 term:'M4 5l7 7-7 7m9-1h7',folder:'M2 6q0-1 1-1h6l2 2h10q1 0 1 1v10q0 1-1 1H3q-1 0-1-1zM2 10h20',
 doc:'M5 3h14v18H5ZM8 8h8m-8 4h8m-8 4h5',yes:'M4 12l5 5L20 6',play:'M6 4L20 12 6 20Z',
+rewind:'M3 10h11a6 6 0 0 1 0 12h-3M8 5l-5 5 5 5',lineBreak:'M20 5v8H4m6-6-6 6 6 6',
 reset:'M3 10a9 9 0 1 1 2 8M3 4v6h6',progress:'M4 19v-6m7 6V8m7 11V3',
 lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',left:'M15 4l-8 8 8 8',right:'M9 4l8 8-8 8',plus:'M12 5v14M5 12h14'
 };
@@ -889,7 +900,12 @@ function padView(){
   return '<button class="act'+(disabled?' off" data-no="range_unsupported':'')+'" data-act="'+a+'">'+t(`op.${k}`)+'</button>'
  }).join('')+'</div>'+(padQuick?'<div id="timer"></div>':'')+ surface;
 }
-function dictView(){return '<div class="center">'+ico('mic')+'<b>'+esc(dictNote)+'</b><p>'+t('dict.about')+'</p></div>'}
+function dictView(){
+ if(S?.voicePad){
+  const keys=[['Undo','pad.undo','rewind',t('op.undo')],['Tidy','pad.tidy','agent','⌥ ⌫'],['Delete','del.char','del',t('key.del')],['Line','pad.lineBreak','lineBreak',t('op.enter')]];
+  return '<div id="surface"><div id="pad" class="voicePad">'+keys.map(([id,act,k,label])=>'<button class="corner" id="v'+id+'" data-corner="'+act+'" aria-label="'+esc(label)+'">'+ico(k)+'</button>').join('')+'<i id="touchRing"></i></div></div>'
+ }
+ return '<div class="center">'+ico('mic')+'<b>'+esc(dictNote)+'</b><p>'+t('dict.about')+'</p></div>'}
 
 function setMode(m,appDeck=''){deck=m==='pad'?appDeck:'';stopGlide();focusAction++;padQuick=false;allOf=null;stamps=[];clearTimeout(quickTimer);if(m!=='dict')clearTimeout(dictTimer);mode=m;if(BASES.includes(m)){base=m;store.set('panel',m)}render()}
 function openQuick(){units=null;if(mode==='pad'){padQuick=true;render()}else setMode('del');armQuick()}
@@ -914,7 +930,7 @@ function pointerStyle(){const v=store.get('cursor','arrow');return pointerStyles
 function send(action,extra,el){
  if(!live||!ws||ws.readyState!==1){toast(why('offline'),true);return false}
  const n=++seq,id=conn+'.'+n;
- if(['pad.move','pad.tap','pad.rightClick','pad.dragStart'].includes(action))extra={...extra,cursor:pointerStyle()};
+ if(['pad.move','pad.tap','pad.rightClick','pad.dragStart'].includes(action))extra={...extra,cursor:mode==='dict'?'ring':pointerStyle()};
  ws.send(JSON.stringify({v:1,type:'req',id,action,t:Date.now(),...extra}));
  if(['pad.move','pad.scroll','pad.nav','pad.cursorHide'].includes(action))return true;
  const p={action,epoch:focusAction,slot:extra?.slot,t0:performance.now(),sel:el?.dataset?.act?['act','slot','cli','place','window'].filter(k=>el.dataset[k]).map(k=>'[data-'+k+'="'+CSS.escape(el.dataset[k])+'"]').join(''):null};
@@ -951,7 +967,7 @@ function voiceState(sent){
  if(sent==='toggle')voiceTimer=setTimeout(()=>voiceState('stop'),1600);
 }
 function onDictate(m){
- if(m.detail?.sent)voiceState(m.detail.sent);
+ if(m.detail?.sent){voiceState(m.detail.sent);if(S?.voicePad){toast(t(m.detail.sent==='toggle'?'db.toggle':m.detail.sent==='start'?'db.down':'db.up'));return}}
  else if(m.status==='rejected'||m.status==='timeout')voiceState('stop');
  if(S?.dictate?.mode==='dual'&&m.detail?.sent){
   const s=m.detail.sent;
@@ -986,7 +1002,7 @@ function stopGlide(){cancelAnimationFrame(glide);glide=0}
 function coast(speed){
  stopGlide();let last=performance.now();
  function frame(now){
-  if(!live||mode!=='pad'||document.hidden||pad||press||now-last>90||Math.abs(speed)<.075){stopGlide();return}
+  if(!live||(mode!=='pad'&&mode!=='dict')||document.hidden||pad||press||now-last>90||Math.abs(speed)<.075){stopGlide();return}
   const dt=Math.min(32,now-last);last=now;speed*=Math.exp(-dt/150);
   const dy=Math.round(speed*dt);if(dy)send('pad.scroll',{dy});
   glide=requestAnimationFrame(frame)
@@ -1017,6 +1033,7 @@ function keyDown(i,el,e){
  begin(el,e,'key');press.i=i;if(i!==1)lastWs=-1e9;
  if(i===3){press.x=e.clientX;press.y=e.clientY;armLong(T.longMs,enterPad)}
  if(i===4){
+  if(S?.voicePad&&mode!=='dict')setMode('dict');
   if(store.get('phoneMic')==='1'){
    press.phone=true;
    if(mic){micStop(t('mic.phoneStopped'));return}
@@ -1098,10 +1115,25 @@ function flushMotion(p){
  if(p.scroll){if(y)send('pad.scroll',{dy:Math.max(-300,Math.min(300,y))});return}
  if(x||y)send('pad.move',{dx:x,dy:y});
 }
-let lastPadTap=null;
+let lastPadTap=null,ringTimer;
+function followRing(p,e){
+ if(!p.ring||p.scroll)return;
+ clearTimeout(ringTimer);
+ const r=p.bounds,ring=p.ring;
+ ring.className=p.drag?'on grab':'on';
+ ring.style.left=(wide?e.clientX-r.left:e.clientY-r.top)+'px';
+ ring.style.top=(wide?e.clientY-r.top:r.right-e.clientX)+'px'
+}
+function parkRing(p,hit=false){
+ p.corner?.classList.remove('down');
+ const ring=p.ring;if(!ring)return;
+ clearTimeout(ringTimer);ring.className=hit?'on hit':'on';
+ ringTimer=setTimeout(()=>{ring.className='';ring.style.left=ring.style.top='50%'},hit?220:100)
+}
 function startDrag(p){
- if(pad!==p||p.drag||p.scroll||!live||document.hidden||mode!=='pad'||p.points.size!==1)return;
+ if(pad!==p||p.drag||p.scroll||!live||document.hidden||(mode!=='pad'&&mode!=='dict')||p.points.size!==1)return;
  if(!send('pad.dragStart',{}))return;
+ p.corner?.classList.remove('down');p.ring?.classList.add('grab');
  p.drag=true;p.el.classList.add('moving');buzz();
  // The native helper drops its left-button lease after 1.5 s of silence.
  p.lease=setInterval(()=>{if(pad===p&&live)send('pad.move',{dx:0,dy:0})},600)
@@ -1109,7 +1141,7 @@ function startDrag(p){
 function finishPad(cancel){
  const p=pad;if(!p)return;pad=null;
  clearTimeout(p.hold);clearInterval(p.lease);cancelAnimationFrame(p.raf);
- p.el.classList.remove('moving');
+ p.el.classList.remove('moving');parkRing(p);
  if(!cancel&&p.moved)flushMotion(p);
  if(p.drag&&live)send('pad.dragEnd',{})
 }
@@ -1120,11 +1152,16 @@ function padDown(surface,e){
   const prev=lastPadTap;lastPadTap=null;
   const second=prev&&e.timeStamp>=prev.t&&e.timeStamp-prev.t<=300&&Math.hypot(e.clientX-prev.x,e.clientY-prev.y)<36;
   const p=pad={el:surface,points:new Map(),t:e.timeStamp,last:e.timeStamp,speed:0,dx:0,dy:0,raf:0,second};
-  p.hold=setTimeout(()=>{if(!p.moved)startDrag(p)},second?180:350)
+  if(mode==='dict'){
+   p.ring=surface.querySelector('#touchRing');p.bounds=surface.getBoundingClientRect();
+   p.corner=e.target.closest('.corner');p.corner?.classList.add('down');
+   p.second=false;followRing(p,e)
+  }
+  p.hold=setTimeout(()=>{if(!p.moved)startDrag(p)},p.ring?450:second?180:350)
  }else{
   if(pad.drag||pad.scroll){finishPad(true);return}
   clearTimeout(pad.hold);cancelAnimationFrame(pad.raf);pad.raf=0;
-  pad.rightTap=!pad.moved;pad.dx=pad.dy=0;pad.scroll=true;pad.moved=false;pad.last=e.timeStamp
+  parkRing(pad);pad.rightTap=!pad.moved;pad.dx=pad.dy=0;pad.scroll=true;pad.moved=false;pad.last=e.timeStamp
  }
  pad.points.set(e.pointerId,[e.clientX,e.clientY,e.clientX,e.clientY])
 }
@@ -1135,6 +1172,13 @@ function padUp(e){
   if(!p.moved&&p.rightTap&&e.timeStamp-p.t<300)send('pad.rightClick',{});
   else if(p.moved&&e.timeStamp-p.last<70&&Math.abs(p.speed)>.35)coast(p.speed);
   return
+ }
+ if(p.ring&&!p.moved&&!p.drag&&e.timeStamp-p.t<400){
+  if(p.corner){
+   if(document.elementFromPoint(e.clientX,e.clientY)?.closest('.corner')===p.corner){buzz();send(p.corner.dataset.corner,{})}
+   return
+  }
+  parkRing(p,true);send('pad.tap',{});return
  }
  if(!p.moved&&!p.drag&&e.timeStamp-p.t<300&&send('pad.tap',{})&&!p.second)
   lastPadTap={t:e.timeStamp,x:e.clientX,y:e.clientY}
@@ -1177,7 +1221,8 @@ function padMotion(e){
   const speed=Math.hypot(dx,dy)/Math.max(1,e.timeStamp-p.last);p.last=e.timeStamp;
   const gain=Math.min(2,.65+speed*3);
   p.dx+=x*gain;p.dy+=y*gain;
-  if(!p.moved&&!p.drag&&travel<4)return;
+  if(!p.moved&&!p.drag&&travel<(p.ring?6:4))return;
+  if(p.ring){p.corner?.classList.remove('down');followRing(p,e)}
   clearTimeout(p.hold);
   if(p.second&&!p.moved)startDrag(p)
  }
@@ -1196,6 +1241,8 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('click',e=>{ // keyboard and switch access: no pointer events were sent
  if(e.detail!==0||e.pointerType||!live||!$('#sheet').hidden)return;
  const k=e.target.closest('.key'),c=e.target.closest('.cell,.act');
+ if(k&&+k.dataset.key===4&&S?.voicePad&&mode!=='dict')setMode('dict');
+ const corner=e.target.closest('.corner');if(corner){send(corner.dataset.corner,{});return}
  if(k&&+k.dataset.key<4)tapKey(+k.dataset.key,e.timeStamp,e.timeStamp);
  else if(k&&store.get('phoneMic')==='1'){if(mic)micStop();else micStart(false)}
  else if(k&&S?.dictate?.mode==='dual')send('dictate',{phase:'toggle'});
@@ -1387,7 +1434,7 @@ function connect(pair){
   else if(m.type==='pair_wait')sheetCheck(pair.check);
   else if(m.type==='paired'){ident={device:m.device,key:pair.key};try{await saveId(ident)}catch{toast(t('pair.noSave'),true)}pair=null;auth()}
   else if(m.type==='ready'){usbOnly=false;if(medium==='ble'){stopProgress(w);bleRetries=0;store.set('blePeer',btDevice.id);store.set('preferBLE','1')}tries=0;conn=m.conn;seq=0;hostName=m.host;Object.assign(T,m.timing);S=m.state;live=true;clearInterval(beat);beat=setInterval(ping,medium==='usb'?2000:10000);render();ping();keepAwake();if(store.get('setup')!=='1')sheetWelcome();else closeSheet()}
-  else if(m.type==='state'||m.type==='recall'){if(m.type==='state')S=m.state;else if(S)S.recall=m.recall;if(!press&&!pad&&!padQuick&&mode!=='del')render();else dirty=true}
+  else if(m.type==='state'||m.type==='recall'){if(m.type==='state')S=m.state;else if(S)S.recall=m.recall;if(!press&&!pad&&!padQuick&&mode!=='del'){if(mode!=='dict'||!$('#touchRing'))render()}else dirty=true}
   else if(m.type==='ack')onAck(m);
   else if(m.type==='pong'){clearTimeout(pongTimer);pongTimer=0}
   else if(m.type==='bye'){

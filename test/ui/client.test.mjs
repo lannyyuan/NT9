@@ -423,10 +423,25 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.deepEqual(log().slice(4),[['rightcmd','down'],['rightcmd','up']]);
     assert.deepEqual(r.errors,[]);
   });
+  await t.test('Voice pad: corner taps, crossing, red ring, drag cancel and mode exit',async st=>{
+    const r=await rig(st,{edit:c=>{c.dictate={mode:'dual',hotkey:'rightalt+space',holdHotkey:'rightctrl'}}});
+    await r.hold(r.key(4),60);await r.tick(2000);
+    assert(await r.page.isVisible('#touchRing'));
+    assert.equal(r.sent()[0],'hotkey.rightalt+space');
+    for(const k of ['Undo','Tidy','Delete','Line'])await r.hold('#v'+k,60);
+    assert.deepEqual(r.sent().slice(1),['undo','tidy','del.char','lineBreak']);
+    const a=r.at();
+    await r.ev('#vDelete','down',a);await r.ev('#pad','move',a+80);await r.ev('#pad','up',a+150);
+    await sleep(80);assert.equal(r.sent().at(-1),'move');assert.equal(r.helper.effects().at(-1).cursor,'ring');
+    assert.equal(r.sent().filter(x=>x==='del.char').length,1);
+    await r.ev('#pad','down',a+600);await r.tick(460);await r.ev('#pad','cancel',a+1100);
+    await sleep(90);assert.deepEqual(r.sent().slice(-2),['dragStart','dragEnd']);
+    await r.hold(r.key(1),50);assert(!await r.page.isVisible('#touchRing'));assert.deepEqual(r.errors,[]);
+  });
   await t.test('Dictate: starts on press; 500 ms latches, 501 ms stops; cancel and blur end a hold', async st => {
     const r = await rig(st);
     await r.ev(r.key(4), 'down', r.at()); await sleep(60); assert.deepEqual(r.sent(), ['hotkey.f5']); await r.ev(r.key(4), 'up', r.at() + 500); r.skip(1500); await sleep(60); assert.equal(r.sent().length, 1);
-    assert.match(await r.page.textContent('.center b'), /已发出开始/); assert(!/录音中/.test(await r.page.textContent('#panel')));
+    assert(await r.page.isVisible('#touchRing')); assert(!/录音中/.test(await r.page.textContent('#panel')));
     await r.hold(r.key(4), 80); assert.deepEqual(r.sent(), ['hotkey.f5', 'hotkey.f6']);
     await r.hold(r.key(4), 501); assert.equal(r.sent().length, 4); await r.hold(r.key(4), 100, 'cancel'); assert.equal(r.sent().length, 6);
     await r.ev(r.key(4), 'down', r.at()); await sleep(50); await r.page.evaluate(() => dispatchEvent(new Event('blur'))); await sleep(60); assert.equal(r.sent().length, 8); await r.ev(r.key(4), 'up', r.at() + 900); await sleep(60); assert.equal(r.sent().length, 8);
