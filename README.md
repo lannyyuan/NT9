@@ -4,12 +4,13 @@
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · Input / Custom 3×3
+Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 Turn a spare phone into a five-key Mac controller. The landscape web keypad recalls agent sessions and desktops, opens apps, moves the pointer and controls dictation. A local Mac Host performs the actions.
 
 [Quick start](#quick-start) · [R4 source and verification][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="The Agent panel on the real English phone page, connected to a simulated Mac with sample sessions."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Workspace with reachable Spaces and the Back cell."> <img width="760" src="docs/screenshots/06-magic.png" alt="Magic Key with two apps and six phrases."> <img width="760" src="docs/screenshots/07-input.png" alt="Full trackpad with remapped side keys"> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dictation trackpad with four corner actions"> <img width="760" src="docs/screenshots/10-settings.png" alt="Settings overview and microphone test entry."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="The Agent panel on the real English phone page, connected to a simulated Mac with sample sessions."> <img width="760" src="docs/screenshots/05-workspace.gif" alt="Workspace with reachable Spaces and the Back cell."> <img width="760" src="docs/screenshots/06-magic.gif" alt="Magic Key with two apps and six phrases."> <img width="760" src="docs/screenshots/07-input.gif" alt="Full trackpad with remapped side keys"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="Dictation trackpad with four corner actions"> <img width="760" src="docs/screenshots/10-settings.gif" alt="Settings overview and microphone test entry."></pre>
 
 [↔ Swipe sideways · Download interactive gallery](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

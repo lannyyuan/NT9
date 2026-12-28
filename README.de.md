@@ -4,12 +4,13 @@
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · Eingabe / Eigene 3×3
+Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 Mit NT9 wird ein ungenutztes Smartphone zur Mac-Fernbedienung mit fünf Tasten. Über die Webseite im Querformat lassen sich Agentensitzungen und Schreibtische wieder aufrufen, Apps öffnen, der Zeiger bewegen und das Diktat steuern. Der lokale Host auf dem Mac führt die Aktionen aus.
 
 [Schnellstart](#quick-start) · [R4-Quellcode und Prüfung][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="Die echte Agentenansicht auf Englisch, mit einem simulierten Mac und Beispielsitzungen."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Erreichbare Schreibtische und das Feld Zurück."> <img width="760" src="docs/screenshots/06-magic.png" alt="Magietaste mit zwei Apps und sechs Texten."> <img width="760" src="docs/screenshots/07-input.png" alt="Trackpad mit neu belegten Seitentasten"> <img width="760" src="docs/screenshots/09-dictate.png" alt="Diktat mit vier Eckfunktionen"> <img width="760" src="docs/screenshots/10-settings.png" alt="Einstellungsübersicht und Mikrofontest."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="Die echte Agentenansicht auf Englisch, mit einem simulierten Mac und Beispielsitzungen."> <img width="760" src="docs/screenshots/05-workspace.gif" alt="Erreichbare Schreibtische und das Feld Zurück."> <img width="760" src="docs/screenshots/06-magic.gif" alt="Magietaste mit zwei Apps und sechs Texten."> <img width="760" src="docs/screenshots/07-input.gif" alt="Trackpad mit neu belegten Seitentasten"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="Diktat mit vier Eckfunktionen"> <img width="760" src="docs/screenshots/10-settings.gif" alt="Einstellungsübersicht und Mikrofontest."></pre>
 
 [↔ Seitlich wischen · Galerie herunterladen](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

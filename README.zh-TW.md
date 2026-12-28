@@ -4,12 +4,13 @@
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · 輸入 / 自訂 3×3
+Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 把閒置手機變成 Mac 的五鍵遙控鍵盤。橫向網頁可以叫回代理工作階段、切換桌面、開啟應用程式、移動指標及控制聽寫。操作由 Mac 上的本機 Host 執行。
 
 [快速開始](#quick-start) · [R4 原始碼與驗證][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="真實英文手機介面的代理面板，連上模擬 Mac 並顯示範例工作階段。"> <img width="760" src="docs/screenshots/05-workspace.png" alt="工作區、可直達的桌面和返回格。"> <img width="760" src="docs/screenshots/06-magic.png" alt="魔法鍵的兩個應用程式和六個常用語。"> <img width="760" src="docs/screenshots/07-input.png" alt="全幅觸控板與五個側鍵"> <img width="760" src="docs/screenshots/09-dictate.png" alt="聽寫觸控板與四角操作"> <img width="760" src="docs/screenshots/10-settings.png" alt="設定總覽與試音入口。"></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="真實英文手機介面的代理面板，連上模擬 Mac 並顯示範例工作階段。"> <img width="760" src="docs/screenshots/05-workspace.gif" alt="工作區、可直達的桌面和返回格。"> <img width="760" src="docs/screenshots/06-magic.gif" alt="魔法鍵的兩個應用程式和六個常用語。"> <img width="760" src="docs/screenshots/07-input.gif" alt="全幅觸控板與五個側鍵"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="聽寫觸控板與四角操作"> <img width="760" src="docs/screenshots/10-settings.gif" alt="設定總覽與試音入口。"></pre>
 
 [↔ 左右滑動 · 下載互動畫廊](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

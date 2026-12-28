@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 const here = new URL('./',import.meta.url);
-const images=fs.readdirSync(new URL('screenshots/',here)).filter(x=>x.endsWith('.png')).sort();
+const images=fs.readdirSync(new URL('screenshots/',here)).filter(x=>x.endsWith('.gif')).sort();
 const labels=['Agent','Workspace','Magic Key','Input','Dictate','Settings'];
 if(images.length!==labels.length)throw Error('Expected six screenshots');
 const data=images.map(x=>fs.readFileSync(new URL('screenshots/'+x,here)).toString('base64'));
@@ -21,7 +21,7 @@ footer{padding-top:10px}footer button{max-width:52px;font-size:21px}nav{margin-t
 @media(max-height:470px){header{display:none}main{width:min(98vw,calc((100svh - 94px)*2.16))}footer,nav{margin-top:3px;padding:0}button{min-height:35px}}
 </style>
 <main><header><div><b>Virtual NT9</b>　<small>R4 · Mac + Phone</small></div><small>English UI · Simulated Mac</small></header>
-<section tabindex="0" aria-label="NT9 screens">${data.map((d,i)=>'<img draggable="false" alt="'+labels[i]+'" src="data:image/png;base64,'+d+'">').join('')}</section>
+<section tabindex="0" aria-label="NT9 screens">${data.map((d,i)=>'<img draggable="false" alt="'+labels[i]+'" src="data:image/gif;base64,'+d+'">').join('')}</section>
 <nav>${labels.map(x=>'<button>'+x+'</button>').join('')}</nav>
 <footer><button aria-label="Previous">←</button><output></output><button aria-label="Next">→</button></footer></main>
 <script>

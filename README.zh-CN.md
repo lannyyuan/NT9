@@ -4,12 +4,13 @@
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · 输入 / 自定义 3×3
+Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 把闲置手机变成 Mac 的五键遥控键盘。横屏网页可找回智能体会话、切换桌面、打开应用、移动指针和控制听写。操作由 Mac 上的本地 Host 执行。
 
 [快速开始](#quick-start) · [R4 源码与验证][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="真实英文手机页的智能体面板，连接模拟 Mac，显示合成会话。"> <img width="760" src="docs/screenshots/05-workspace.png" alt="工作区、可达桌面和返回格。"> <img width="760" src="docs/screenshots/06-magic.png" alt="魔法键的两个应用与六个常用语。"> <img width="760" src="docs/screenshots/07-input.png" alt="全幅触控板与五个重新分配的侧键"> <img width="760" src="docs/screenshots/09-dictate.png" alt="听写触控板与四角操作"> <img width="760" src="docs/screenshots/10-settings.png" alt="设置概览和试音入口。"></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="真实英文手机页的智能体面板，连接模拟 Mac，显示合成会话。"> <img width="760" src="docs/screenshots/05-workspace.gif" alt="工作区、可达桌面和返回格。"> <img width="760" src="docs/screenshots/06-magic.gif" alt="魔法键的两个应用与六个常用语。"> <img width="760" src="docs/screenshots/07-input.gif" alt="全幅触控板与五个重新分配的侧键"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="听写触控板与四角操作"> <img width="760" src="docs/screenshots/10-settings.gif" alt="设置概览和试音入口。"></pre>
 
 [↔ 左右滑动 · 下载交互图册](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

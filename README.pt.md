@@ -4,12 +4,13 @@
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · Entrada / Personalizar 3×3
+Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 Transforme um celular que está parado em um controle de cinco teclas para Mac. Na página em modo paisagem, você pode voltar a sessões de agentes ou a áreas de trabalho, abrir apps, mover o ponteiro e controlar o ditado. O Host local no Mac executa as ações.
 
 [Início rápido](#quick-start) · [Código e verificação do R4][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="Tela real de agentes em inglês, conectada a um Mac simulado com sessões de exemplo."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Áreas de trabalho acessíveis e a célula Voltar."> <img width="760" src="docs/screenshots/06-magic.png" alt="Tecla mágica com dois apps e seis frases."> <img width="760" src="docs/screenshots/07-input.png" alt="Trackpad com teclas laterais"> <img width="760" src="docs/screenshots/09-dictate.png" alt="Ditado com quatro controles nos cantos"> <img width="760" src="docs/screenshots/10-settings.png" alt="Visão geral dos ajustes e acesso ao teste do microfone."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="Tela real de agentes em inglês, conectada a um Mac simulado com sessões de exemplo."> <img width="760" src="docs/screenshots/05-workspace.gif" alt="Áreas de trabalho acessíveis e a célula Voltar."> <img width="760" src="docs/screenshots/06-magic.gif" alt="Tecla mágica com dois apps e seis frases."> <img width="760" src="docs/screenshots/07-input.gif" alt="Trackpad com teclas laterais"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="Ditado com quatro controles nos cantos"> <img width="760" src="docs/screenshots/10-settings.gif" alt="Visão geral dos ajustes e acesso ao teste do microfone."></pre>
 
 [↔ Deslize para os lados · Baixar galeria](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

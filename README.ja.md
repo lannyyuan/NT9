@@ -4,12 +4,13 @@
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · 入力 / カスタム 3×3
+Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 使っていないスマートフォンを、Mac を操作する 5 キーの入力パネルにします。横画面のウェブページからエージェントのセッションやデスクトップに戻り、アプリを開き、ポインターや音声入力を操作できます。各操作は Mac 上のローカル Host が実行します。
 
 [クイックスタート](#quick-start) · [R4 のソースと検証][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="実際の英語版エージェント画面。模擬 Mac に接続し、サンプルのセッションを表示しています。"> <img width="760" src="docs/screenshots/05-workspace.png" alt="移動可能なデスクトップと戻るボタン。"> <img width="760" src="docs/screenshots/06-magic.png" alt="2 種類のアプリと 6 つの定型文。"> <img width="760" src="docs/screenshots/07-input.png" alt="トラックパッドと切り替わる側面キー"> <img width="760" src="docs/screenshots/09-dictate.png" alt="四隅に操作ボタンがある音声入力パッド"> <img width="760" src="docs/screenshots/10-settings.png" alt="設定一覧とマイクのテスト。"></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="実際の英語版エージェント画面。模擬 Mac に接続し、サンプルのセッションを表示しています。"> <img width="760" src="docs/screenshots/05-workspace.gif" alt="移動可能なデスクトップと戻るボタン。"> <img width="760" src="docs/screenshots/06-magic.gif" alt="2 種類のアプリと 6 つの定型文。"> <img width="760" src="docs/screenshots/07-input.gif" alt="トラックパッドと切り替わる側面キー"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="四隅に操作ボタンがある音声入力パッド"> <img width="760" src="docs/screenshots/10-settings.gif" alt="設定一覧とマイクのテスト。"></pre>
 
 [↔ 左右にスワイプ · ギャラリーをダウンロード](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

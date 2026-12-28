@@ -4,12 +4,13 @@
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · 입력 / 사용자 지정 3×3
+Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 쓰지 않는 휴대폰을 Mac용 다섯 키 컨트롤러로 바꿉니다. 가로 화면의 웹 키패드로 에이전트 세션과 데스크톱으로 돌아가고, 앱을 열고, 포인터와 받아쓰기를 조작할 수 있습니다. 작업은 Mac에서 실행되는 로컬 Host가 처리합니다.
 
 [빠른 시작](#quick-start) · [R4 소스와 검증][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="모의 Mac에 연결해 예시 세션을 표시한 실제 영문 에이전트 화면."> <img width="760" src="docs/screenshots/05-workspace.png" alt="이동 가능한 데스크톱과 뒤로 칸."> <img width="760" src="docs/screenshots/06-magic.png" alt="앱 두 개와 문구 여섯 개가 있는 매직 키."> <img width="760" src="docs/screenshots/07-input.png" alt="전체 트랙패드와 측면 키"> <img width="760" src="docs/screenshots/09-dictate.png" alt="모서리 버튼 네 개가 있는 받아쓰기 패드"> <img width="760" src="docs/screenshots/10-settings.png" alt="설정 개요와 마이크 테스트 입구."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="모의 Mac에 연결해 예시 세션을 표시한 실제 영문 에이전트 화면."> <img width="760" src="docs/screenshots/05-workspace.gif" alt="이동 가능한 데스크톱과 뒤로 칸."> <img width="760" src="docs/screenshots/06-magic.gif" alt="앱 두 개와 문구 여섯 개가 있는 매직 키."> <img width="760" src="docs/screenshots/07-input.gif" alt="전체 트랙패드와 측면 키"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="모서리 버튼 네 개가 있는 받아쓰기 패드"> <img width="760" src="docs/screenshots/10-settings.gif" alt="설정 개요와 마이크 테스트 입구."></pre>
 
 [↔ 좌우로 밀기 · 갤러리 다운로드](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

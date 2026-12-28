@@ -4,12 +4,13 @@
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · Input / Personalizza 3×3
+Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 Trasforma uno smartphone inutilizzato in un comando a cinque tasti per Mac. Dalla pagina web in orizzontale puoi ritrovare le sessioni degli agenti, cambiare scrivania, aprire app, muovere il puntatore e controllare la dettatura. L’Host locale sul Mac esegue le azioni.
 
 [Avvio rapido](#quick-start) · [Sorgenti e verifiche di R4][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Scrivanie raggiungibili e casella Indietro."> <img width="760" src="docs/screenshots/06-magic.png" alt="Tasto magico con due app e sei frasi."> <img width="760" src="docs/screenshots/07-input.png" alt="Trackpad e tasti laterali"> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dettatura con quattro comandi agli angoli"> <img width="760" src="docs/screenshots/10-settings.png" alt="Panoramica delle impostazioni e accesso alla prova del microfono."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio."> <img width="760" src="docs/screenshots/05-workspace.gif" alt="Scrivanie raggiungibili e casella Indietro."> <img width="760" src="docs/screenshots/06-magic.gif" alt="Tasto magico con due app e sei frasi."> <img width="760" src="docs/screenshots/07-input.gif" alt="Trackpad e tasti laterali"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="Dettatura con quattro comandi agli angoli"> <img width="760" src="docs/screenshots/10-settings.gif" alt="Panoramica delle impostazioni e accesso alla prova del microfono."></pre>
 
 [↔ Scorri in orizzontale · Scarica la galleria](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

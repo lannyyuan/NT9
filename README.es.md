@@ -4,12 +4,13 @@
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · Entrada / Personalizar 3×3
+Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 Convierte un teléfono que ya no usas en un mando de cinco teclas para Mac. Desde la página web en horizontal puedes volver a sesiones de agentes y escritorios, abrir aplicaciones, mover el puntero y controlar el dictado. El Host local del Mac ejecuta las acciones.
 
 [Inicio rápido](#quick-start) · [Código y verificación de R4][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="Vista real de agentes en inglés, conectada a un Mac simulado con sesiones de ejemplo."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Escritorios accesibles y celda Volver."> <img width="760" src="docs/screenshots/06-magic.png" alt="Tecla mágica con dos apps y seis frases."> <img width="760" src="docs/screenshots/07-input.png" alt="Panel táctil con teclas laterales"> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dictado con cuatro controles en las esquinas"> <img width="760" src="docs/screenshots/10-settings.png" alt="Vista general de ajustes y acceso a la prueba del micrófono."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="Vista real de agentes en inglés, conectada a un Mac simulado con sesiones de ejemplo."> <img width="760" src="docs/screenshots/05-workspace.gif" alt="Escritorios accesibles y celda Volver."> <img width="760" src="docs/screenshots/06-magic.gif" alt="Tecla mágica con dos apps y seis frases."> <img width="760" src="docs/screenshots/07-input.gif" alt="Panel táctil con teclas laterales"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="Dictado con cuatro controles en las esquinas"> <img width="760" src="docs/screenshots/10-settings.gif" alt="Vista general de ajustes y acceso a la prueba del micrófono."></pre>
 
 [↔ Desliza horizontalmente · Descargar galería](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

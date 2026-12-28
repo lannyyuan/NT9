@@ -4,12 +4,13 @@
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · Entrée / Personnaliser 3×3
+Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 Transformez un téléphone inutilisé en clavier de commande à cinq touches pour Mac. La page Web en mode paysage permet de retrouver des sessions d’agents, de changer de bureau, d’ouvrir des apps et de commander le pointeur ou la dictée. Les actions sont exécutées par un hôte local sur le Mac.
 
 [Démarrage rapide](#quick-start) · [Sources et vérification de R4][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="L’écran Agent de la véritable page en anglais, connecté à un Mac simulé avec des sessions d’exemple."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Bureaux accessibles et case Retour."> <img width="760" src="docs/screenshots/06-magic.png" alt="Touche magique avec deux apps et six phrases."> <img width="760" src="docs/screenshots/07-input.png" alt="Pavé tactile et touches latérales"> <img width="760" src="docs/screenshots/09-dictate.png" alt="Dictée avec quatre commandes dans les coins"> <img width="760" src="docs/screenshots/10-settings.png" alt="Aperçu des réglages et accès au test du micro."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="L’écran Agent de la véritable page en anglais, connecté à un Mac simulé avec des sessions d’exemple."> <img width="760" src="docs/screenshots/05-workspace.gif" alt="Bureaux accessibles et case Retour."> <img width="760" src="docs/screenshots/06-magic.gif" alt="Touche magique avec deux apps et six phrases."> <img width="760" src="docs/screenshots/07-input.gif" alt="Pavé tactile et touches latérales"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="Dictée avec quatre commandes dans les coins"> <img width="760" src="docs/screenshots/10-settings.gif" alt="Aperçu des réglages et accès au test du micro."></pre>
 
 [↔ Balayez horizontalement · Télécharger la galerie](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

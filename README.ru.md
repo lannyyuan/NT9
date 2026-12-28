@@ -4,12 +4,13 @@
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · ⌨ / ✦ 3×3
+Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 Превратите запасной смартфон в пятикнопочный пульт для Mac. Веб-страница в альбомной ориентации позволяет возвращаться к сеансам агентов и рабочим столам, открывать приложения, двигать указатель и управлять диктовкой. Действия выполняет локальный хост на Mac.
 
 [Быстрый старт](#quick-start) · [Исходный код и проверка R4][r4]
 
-<pre><img width="760" src="docs/screenshots/03-agent.png" alt="Панель агентов на настоящей странице с английским интерфейсом, имитацией Mac и демонстрационными сеансами."> <img width="760" src="docs/screenshots/05-workspace.png" alt="Доступные рабочие столы и ячейка «Назад»."> <img width="760" src="docs/screenshots/06-magic.png" alt="Панель «Магия» с двумя приложениями и шестью фразами."> <img width="760" src="docs/screenshots/07-input.png" alt="⌨ ⇄ ◉"> <img width="760" src="docs/screenshots/09-dictate.png" alt="◉ · ⌥⌫ · ↵"> <img width="760" src="docs/screenshots/10-settings.png" alt="Обзор настроек и вход в проверку микрофона."></pre>
+<pre><img width="760" src="docs/screenshots/03-agent.gif" alt="Панель агентов на настоящей странице с английским интерфейсом, имитацией Mac и демонстрационными сеансами."> <img width="760" src="docs/screenshots/05-workspace.gif" alt="Доступные рабочие столы и ячейка «Назад»."> <img width="760" src="docs/screenshots/06-magic.gif" alt="Панель «Магия» с двумя приложениями и шестью фразами."> <img width="760" src="docs/screenshots/07-input.gif" alt="⌨ ⇄ ◉"> <img width="760" src="docs/screenshots/09-dictate.gif" alt="◉ · ⌥⌫ · ↵"> <img width="760" src="docs/screenshots/10-settings.gif" alt="Обзор настроек и вход в проверку микрофона."></pre>
 
 [↔ Листайте по горизонтали · Скачать галерею](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 

@@ -58,6 +58,18 @@ function verifyTarget(source, { target, image }) {
   if (relative.endsWith('.md')) documents.add(relative);
 }
 
+const clips = gallery.map(f=>f.replace(/\.png$/,'.gif'));
+for (const file of clips) {
+  const bytes = fs.readFileSync(path.join(ROOT,file));
+  assert.equal(bytes.toString('ascii',0,6),'GIF89a',file);
+  assert.equal(bytes.readUInt16LE(6),1098,file);
+  assert.equal(bytes.readUInt16LE(8),508,file);
+  assert(bytes.includes(Buffer.from('NETSCAPE2.0')),file);
+  const delays = [...bytes.toString('latin1').matchAll(/\x21\xf9\x04[\s\S]([\s\S]{2})[\s\S]\x00\x2c/g)];
+  assert.equal(delays.length,90,file);
+  assert.equal(delays.reduce((sum,m)=>sum+Buffer.from(m[1],'latin1').readUInt16LE(0),0),720,file);
+}
+
 const seenPngs = new Set();
 for (const file of gallery) {
   const bytes = fs.readFileSync(path.join(ROOT, file));
@@ -103,7 +115,7 @@ for (const [index, locale] of LOCALES.entries()) {
   assert.deepEqual(blocks(doc.text), blocks(canonical.text), `${file}: commands differ`);
   assert.deepEqual([...doc.definitions], [...canonical.definitions], `${file}: reference definitions`);
   assert.deepEqual(orderedTargets(onlyNonLanguageLinks(doc)), orderedTargets(onlyNonLanguageLinks(canonical)), `${file}: destination parity`);
-  assert.deepEqual(orderedTargets(doc.links.filter(link => link.image)), gallery, `${file}: screenshot sequence`);
+  assert.deepEqual(orderedTargets(doc.links.filter(link => link.image)), clips, `${file}: screenshot sequence`);
   assert.deepEqual([...doc.text.matchAll(/^\| \*\*([^*\n]+)\*\* \|/gm)].map(match => match[1]),
     ['key.agent', 'key.ws', 'key.magic', 'input.name', 'key.dict'].map(key => ui.get(key)[index]), `${file}: five-key table labels`);
   const custom = ['settings', 'magic.tile', 'tiles.title'].map(k => ui.get(k)[index]).join(' → ');
@@ -127,7 +139,7 @@ for (const [index, locale] of LOCALES.entries()) {
   assert(!translated.has(intro), `${file}: intro duplicates another locale`);
   translated.add(intro);
   for (const image of doc.links.filter(link => link.image)) {
-    assert(doc.text.includes(`[${image.label}](${image.target})`), `${file}: missing visible caption`);
+    assert(doc.text.includes(`[${image.label}](${image.target.replace('.gif','.png')})`), `${file}: missing visible caption`);
     if (locale !== 'en') assert.notEqual(image.label, canonical.links.find(link => link.target === image.target).label, `${file}: untranslated caption`);
   }
   for (const link of doc.links) verifyTarget(file, link);
@@ -142,9 +154,9 @@ for (const file of documents) {
   for (const link of markdown(file).links) verifyTarget(file, link);
 }
 
-console.log(`Verified ${LOCALES.length} equivalent README structures, ${gallery.length} distinct 1688×780 PNGs, ${counts.images} localized image references, and ${counts.local} local links with anchors where present.`);
+console.log(`Verified ${LOCALES.length} equivalent README structures, ${gallery.length} animated GIFs with full-size PNGs, ${counts.images} localized image references, and ${counts.local} local links with anchors where present.`);
 console.log(`Checked ${checked.size} Markdown files and ${counts.external} HTTPS reference occurrences offline (URL syntax only).`);
 
 const htmlGallery = read('docs/NT9-Gallery.html');
-for(const file of gallery) assert(htmlGallery.includes(fs.readFileSync(path.join(ROOT,file)).toString('base64')),file);
-assert.equal(htmlGallery.match(/data:image\/png;base64,/g).length,6);
+for(const file of clips) assert(htmlGallery.includes(fs.readFileSync(path.join(ROOT,file)).toString('base64')),file);
+assert.equal(htmlGallery.match(/data:image\/gif;base64,/g).length,6);
