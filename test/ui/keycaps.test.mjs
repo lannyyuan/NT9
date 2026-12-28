@@ -13,6 +13,20 @@ for (const type of [chromium, webkit]) {
     t.after(() => browser.close());
     const page = await browser.newPage({ reducedMotion: 'reduce' });
     await page.setContent(source.slice(0, start) + '</script></body>');
+    await page.evaluate(()=>{live=true;sheet.hidden=true;mode=base='ws';render()});
+    assert.equal(await page.locator('.halo .beam:visible').count(),0);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    for(const [i,m] of ['agent','ws','magic','mouse','dict'].entries()){
+      await page.evaluate(m=>{mode=m;render()},m);
+      const glow=page.locator('.halo:visible');
+      assert.equal(await glow.count(),1);
+      assert.equal(await glow.evaluate(el=>el.parentElement.dataset.key),String(i));
+      assert.equal(await glow.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
+      assert.equal(await glow.evaluate(el=>getComputedStyle(el.querySelector('.beam')).animationDuration),'7.2s');
+    }
+    const offset=()=>page.evaluate(()=>getComputedStyle(document.querySelector('.on .halo .beam')).strokeDashoffset);
+    const x=await offset();await page.waitForFunction(v=>getComputedStyle(document.querySelector('.on .halo .beam')).strokeDashoffset!==v,x,{timeout:4000});
+    await page.emulateMedia({reducedMotion:'reduce'});
     for (const [width, height] of [[320,568],[568,320],[640,320],[667,375],[844,390],[390,844]]) {
       await page.setViewportSize({ width, height });
       const result = await page.evaluate(() => {

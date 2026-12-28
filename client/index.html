@@ -329,6 +329,18 @@ svg{width:1.6em;height:1.6em;flex:none}
 #app .prefs .tileEdit.catalog{grid-template-columns:repeat(4,minmax(0,1fr))}
 #app .prefs .tileEdit button{min-width:0;padding:2px;min-height:35px;overflow:hidden;text-overflow:ellipsis}
 #app.inputLayer .key[data-key="3"]:after{border-bottom:2px solid #ffefce}
+/* Trace only the selected resin face. No timer or pointer target. */
+#app.four #keys .key.on{overflow:visible}
+#app.four #keys .key svg.halo{
+ display:none;position:absolute;top:0;left:1px;width:calc(100% - 2px);height:calc(100% - 7px);
+ max-width:none;max-height:none;overflow:visible;opacity:.72;pointer-events:none;mix-blend-mode:screen
+}
+#app.four.live #keys .key.on svg.halo{display:block}
+.halo rect{rx:clamp(9px,7cqw,16px);fill:none;stroke-linecap:round;stroke:#74e8ff;stroke-width:1;opacity:.46}
+.halo .beam{opacity:1;animation:nt9Orbit 7.2s linear infinite;stroke-dasharray:88 430 55 427;stroke-width:1.65;filter:drop-shadow(0 0 2px #0df) drop-shadow(0 0 4px #00bdff)}
+.halo .core{stroke:#efffff;stroke-dasharray:46 459 26 469;stroke-width:1.2;animation-delay:-.17s}
+@keyframes nt9Orbit{from{stroke-dashoffset:-130}to{stroke-dashoffset:-1130}}
+@media(prefers-reduced-motion:reduce){#keys .halo .beam{display:none;animation:none}}
 </style>
 </head>
 <body>
@@ -1358,7 +1370,9 @@ function cancelAll(){swipe=null;mods=0;entryUntil=0;dropLeft();micStop();stopGli
  if(press){const p=end();if(p.talk&&live)send('dictate',{phase:'cancel'});keepAlive(false)}
  finishPad(true);lastWs=-1e9;clearTimeout(quickTimer);if(mode==='del')setMode(base);else if(mode==='pad'||mode==='keyboard')render();
 }
-$('#keys').innerHTML=KEYS.map(([,k],i)=>'<button class="key" data-key="'+i+'">'+ico(i===0?'robot':k)+'<span></span></button>').join('');
+const halo='<svg class="halo" aria-hidden="true" focusable="false">'+
+ ['','beam','beam core'].map(c=>'<rect class="'+c+'" width="100%" height="100%" pathLength="1000"/>').join('')+'</svg>';
+$('#keys').innerHTML=KEYS.map(([,k],i)=>'<button class="key" data-key="'+i+'">'+ico(i===0?'robot':k)+'<span></span>'+halo+'</button>').join('');
 document.addEventListener('pointerdown',e=>{
  if(e.button!==0||!$('#sheet').hidden)return;
  focusAction++;
