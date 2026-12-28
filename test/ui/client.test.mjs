@@ -32,6 +32,7 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     const url = `http://localhost:${gw.port}/`;
     await page.goto(`${url}#p=${devices.newCode()}`); await page.waitForSelector('#check'); assert.equal(await page.textContent('#check'), gw.waiting.check, 'phone and Mac show the same number');
     assert.equal(new URL(page.url()).hash, '', 'code leaves the address bar'); gw.confirm(true);
+    await page.click('[data-lang="zh-CN"]'); // English is the default; this suite reads simplified Chinese
     await page.click('#done'); await page.waitForSelector('#app.live');
     if (clock) await page.clock.pauseAt(new Date(Date.now() + 1500));
     // Pointer events with explicit times, so boundaries are exact and independent of machine load.
@@ -160,19 +161,19 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     fs.mkdirSync(shots, { recursive: true });
     for (const [w, h] of VIEWS) {
       await page.setViewportSize({ width: w, height: h });
-      for (const theme of ['mono', 'cool', 'warm']) for (const lang of ['zh', 'en']) {
+      for (const theme of ['mono', 'cool', 'warm']) for (const lang of ['zh-CN', 'en']) {
         await page.evaluate(([a, b]) => { theme = a; lang = b; render(); }, [theme, lang]);
         for (const m of ['agent', 'all', 'magic', 'ws', 'del', 'pad', 'dict']) {
-          const bad = await page.evaluate(m => { dictNote = t('已发出开始，再按停止', 'Start sent. Press again to stop'); mode = m === 'all' ? 'agent' : m; allOf = m === 'all' ? 'codex' : null; render(); const out = [], W = innerWidth, H = innerHeight;
+          const bad = await page.evaluate(m => { dictNote = t('dict.started'); mode = m === 'all' ? 'agent' : m; allOf = m === 'all' ? 'codex' : null; render(); const out = [], W = innerWidth, H = innerHeight;
             if (document.scrollingElement.scrollHeight > H || document.scrollingElement.scrollWidth > W) out.push('page scrolls');
             for (const el of document.querySelectorAll('button,#pad,.center,#bar')) { const r = el.getBoundingClientRect(); if (!r.width) continue; const n = (el.dataset.act || el.dataset.key || el.id || el.className) + (el.dataset.slot || ''); if (r.left < 0 || r.top < 0 || r.right > W + .5 || r.bottom > H + .5) out.push(n + ' outside'); if (el.tagName === 'BUTTON' && (r.width < 44 || r.height < 44)) out.push(n + ` ${r.width}x${r.height}`); if (el.scrollHeight > el.clientHeight + 1) out.push(n + ' content too tall'); }
             for (const el of document.querySelectorAll('.key span,.cell span,.act,#mode')) if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline' || el.offsetWidth > el.parentElement.clientWidth) out.push('text cut: ' + el.textContent);
             return out; }, m);
           assert.deepEqual(bad, [], `${w}x${h} ${theme} ${lang} ${m}`);
         }
-        if (name === 'chromium' && theme === 'cool') for (const all of [null, 'codex']) { await page.evaluate(a => { mode = 'agent'; allOf = a; render(); }, all); await page.screenshot({ path: path.join(shots, `r4-${all ? 'all' : 'agent'}-${w}x${h}-${lang}.png`) }); }
+        if (name === 'chromium' && theme === 'cool') for (const all of [null, 'codex']) { await page.evaluate(a => { mode = 'agent'; allOf = a; render(); }, all); await page.screenshot({ path: path.join(shots, `r4-${all ? 'all' : 'agent'}-${w}x${h}-${lang.slice(0, 2)}.png`) }); }
         await page.evaluate(() => { allOf = null; mode = 'magic'; render(); });
-        if (name === 'chromium' && (lang === 'zh' || theme === 'cool')) await page.screenshot({ path: path.join(shots, `${w}x${h}-${theme}-${lang}.png`) });
+        if (name === 'chromium' && (lang === 'zh-CN' || theme === 'cool')) await page.screenshot({ path: path.join(shots, `${w}x${h}-${theme}-${lang.slice(0, 2)}.png`) });
       }
     }
     for (const [w, h] of VIEWS) { await page.setViewportSize({ width: w, height: h }); await page.click('#gear'); const over = await page.evaluate(() => { const s = document.querySelector('#sheet'); return [s.scrollWidth > s.clientWidth, s.scrollHeight > s.clientHeight]; }); assert.deepEqual(over, [false, false], `settings ${w}x${h}`); await page.click('#close'); }

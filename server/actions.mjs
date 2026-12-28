@@ -1,5 +1,6 @@
 // The action whitelist and its host-side state. Nothing here accepts text or paths from the phone.
 import {Preferences,prefActions,validPref} from './preferences.mjs';
+import {PHRASE_SLOTS,locale,phraseText} from './locales.mjs';
 import * as tm from './tmux.mjs';
 import { Cli, expand } from './cli.mjs';
 import { CLI_NAMES, PLACE_ID, Recall } from './recall.mjs';
@@ -12,8 +13,9 @@ const morePhrases = [
   {slot:10,label:{zh:'收到',en:'ACK'},text:'收到'},
   {slot:11,label:{zh:'修测',en:'Fix & test'},text:'修复并跑测试，报告结果。'}
 ];
-const englishPhrases=new Map([[5,'agree'],[6,'continue'],[7,'review'],[8,'progress'],[10,'ack'],[11,'fix & test']]);
 const magicPhrases = c => [...c.phrases,...morePhrases];
+// The built-in wording: simplified Chinese follows the host config, everything else the fixed table.
+const literal=(p,lang)=>p&&(locale(lang)==='zh-CN'?p.label.zh:phraseText(lang,p.slot));
 const DEL = ['char', 'word', 'sentence', 'line', 'all'];
 const deckSlots = new Map([
   ...['back','forward','reload','address','newTab','closeTab','prevTab','nextTab','hardReload','copyURL','newWindow','restoreTab'].map(op=>['browser.'+op,1]),
@@ -29,7 +31,7 @@ export function wellFormed(m) {
   if (!ACTIONS.has(m.action)) return false;
   const extra = Object.keys(m).filter(k => !['v', 'type', 'id', 'action', 't'].includes(k)).sort().join();
   if(prefActions.includes(m.action))return validPref(m,extra);
-  if (m.action === 'magic.trigger') return (extra==='slot' || (extra==='lang,slot' && englishPhrases.has(m.slot) && ['zh','en'].includes(m.lang))) && [1,4,5,6,7,8,10,11].includes(m.slot);
+  if (m.action === 'magic.trigger') return (extra==='slot' || (extra==='lang,slot' && PHRASE_SLOTS.includes(m.slot) && !!locale(m.lang))) && [1,4,5,6,7,8,10,11].includes(m.slot);
   if (['agent.select', 'ws.goto'].includes(m.action)) return extra === 'slot' && isSlot(m.slot);
   if (m.action === 'desktop.open') return DESKTOP.has(m.cli) && (extra === 'cli'||(extra==='cli,window'&&Number.isSafeInteger(m.window)&&m.window>0));
   if (m.action === 'recall.next' || m.action === 'recall.new') return extra === 'cli' && CLI_NAMES.includes(m.cli);
@@ -154,7 +156,7 @@ export class Actions {
   run(m, stage, alive=()=>true) {
     const h = this.helper, c = this.config, [group, verb] = m.action.split('.');
     if(prefActions.includes(m.action)){
-      const base=m.lang==='en'?englishPhrases.get(m.slot):magicPhrases(c).find(p=>p.slot===m.slot)?.label.zh;
+      const base=literal(magicPhrases(c).find(p=>p.slot===m.slot),m.lang);
       return this.prefs.run(m,h,base,alive);
     }
     if (deckSlots.has(m.action)) {
@@ -205,9 +207,9 @@ export class Actions {
     if (app) return this.helper.call('app', { bundleIds: this.prefs.app(app).bundleIds, launch: true }, stage);
     const p = magicPhrases(c).find(x => x.slot === slot);
     if (!p) return no('unbound');
-    const text=this.prefs.text(slot,lang,lang==='en'?englishPhrases.get(slot):p.label.zh);
+    const base=literal(p,lang), text=this.prefs.text(slot,lang,base);
     const r=await this.helper.call('phrase',{text},stage);
-    return r.status==='rejected' ? {...r,detail:{preview:lang==='en'?englishPhrases.get(slot):p.label.zh}} : r;
+    return r.status==='rejected' ? {...r,detail:{preview:base}} : r;
   }
 
   /**

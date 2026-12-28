@@ -93,7 +93,7 @@ test('C1 literal text ignores application, pane and legacy submit settings',asyn
   assert(!h.log.some(x=>x.cmd==='front'));
 });
 test('C1 accepts no freeform payload or invalid language',()=>{
-  for(const extra of [{lang:'fr'},{lang:'en',text:'whoami'},{lang:'zh',submit:true},{lang:'en',slot:4}]){
+  for(const extra of [{lang:'xx'},{lang:'fr-FR'},{lang:'en',text:'whoami'},{lang:'zh',submit:true},{lang:'en',slot:4}]){
     assert(!wellFormed({action:'magic.trigger',slot:6,...extra}));
   }
 });

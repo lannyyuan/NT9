@@ -1,27 +1,29 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {execFile} from 'node:child_process';
+import {NATIVE,PHRASE_SLOTS,dialog,locale} from './locales.mjs';
 
 // Only IDs from this list cross the wire. Custom text stays on the Mac.
 const catalog=[
  [1,'safari','com.apple.Safari'],[1,'chrome','com.google.Chrome'],[1,'firefox','org.mozilla.firefox'],
  [1,'edge','com.microsoft.edgemac'],[4,'sublime','com.sublimetext.4'],[4,'textedit','com.apple.TextEdit']
 ];
-const phraseSlots=[5,6,7,8,10,11];
-export const prefActions=['prefs.list','prefs.bind','prefs.edit'];
+export const prefActions=['prefs.list','prefs.bind','prefs.edit','prefs.phraseLang'];
+// Simplified Chinese keeps its first key, so edits made before there were more languages stay valid both ways.
+const textKey=(lang,slot)=>(locale(lang)==='zh-CN'?'zh':lang)+slot;
+const customKeys=new Set(Object.keys(NATIVE).flatMap(l=>PHRASE_SLOTS.map(s=>textKey(l,s))));
 export function validPref(m,keys){
  if(m.action==='prefs.list')return !keys;
- if(m.action==='prefs.edit')return keys==='lang,slot'&&phraseSlots.includes(m.slot)&&['zh','en'].includes(m.lang);
+ if(m.action==='prefs.phraseLang')return keys==='lang'&&!!locale(m.lang);
+ if(m.action==='prefs.edit')return (keys==='lang,slot'||(keys==='lang,slot,ui'&&!!locale(m.ui)))&&PHRASE_SLOTS.includes(m.slot)&&!!locale(m.lang);
  return m.action==='prefs.bind'&&keys==='choice,slot'&&[1,4].includes(m.slot)&&
    (m.choice==='default'||catalog.some(([s,k])=>s===m.slot&&k===m.choice));
 }
 const reject=reason=>({status:'rejected',reason});
 const goodText=x=>typeof x==='string'&&x.length<=80&&x.trim()&&!/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(x);
-function askMac(value,lang,slot){
- const zh=lang==='zh';
+function askMac(value,{prompt,cancel,save}){
  const script='on run argv\nset v to display dialog (item 1 of argv) default answer (item 2 of argv) with title "NT9" buttons {item 3 of argv, item 4 of argv} default button 2 cancel button 1 giving up after 45\nif gave up of v then error number -128\nreturn text returned of v\nend run';
- const prompt=zh?'常用语 · '+slot+'（中文）\n修改输入内容，留空恢复默认。不会发送。':'Phrase '+slot+' (English)\nEdit inserted text. Blank restores default. No message is sent.';
- return new Promise(resolve=>execFile('/usr/bin/osascript',['-e',script,prompt,value,zh?'取消':'Cancel',zh?'保存':'Save'],{timeout:50000},(err,stdout)=>resolve(err||!stdout?null:stdout.replace(/\n$/,''))));
+ return new Promise(resolve=>execFile('/usr/bin/osascript',['-e',script,prompt,value,cancel,save],{timeout:50000},(err,stdout)=>resolve(err||!stdout?null:stdout.replace(/\n$/,''))));
 }
 export class Preferences{
  constructor(dir,ask=askMac){
@@ -45,11 +47,11 @@ export class Preferences{
   return found?{...a,bundleIds:[found[2]]}:a;
  }
  text(slot,lang,fallback){
-  const value=this.data[lang+slot];
+  const value=this.data[textKey(lang,slot)];
   return goodText(value)?value:fallback;
  }
  info(){
-  return {apps:[this.data.app1||'default',this.data.app4||'default'],custom:Object.keys(this.data).filter(k=>/^(zh|en)\d+$/.test(k))};
+  return {phraseLang:locale(this.data.phraseLang)||'en',apps:[this.data.app1||'default',this.data.app4||'default'],custom:Object.keys(this.data).filter(k=>customKeys.has(k))};
  }
  async run(m,h,base,alive){
   if(m.action==='prefs.list'||m.action==='prefs.bind'){
@@ -62,14 +64,19 @@ export class Preferences{
    }
    return {status:'confirmed',detail:{prefs:this.info(),installed}};
   }
+  if(m.action==='prefs.phraseLang'){
+   if(!alive())return reject('offline');
+   this.save('phraseLang',locale(m.lang));
+   return {status:'confirmed',detail:{prefs:this.info()}};
+  }
   if(!base||this.editing||!this.file)return reject('unavailable');
   this.editing=true;
   try{
    const guard=await h.call('guard');if(guard.status!=='ok'||!alive())return reject(guard.reason||'offline');
-   const value=await this.ask(this.text(m.slot,m.lang,base),m.lang,base);
+   const value=await this.ask(this.text(m.slot,m.lang,base),dialog(locale(m.ui??m.lang),locale(m.lang),base));
    if(value===null||!alive())return reject('cancelled');
    if(value!==''&&!goodText(value))return reject('invalid_phrase');
-   this.save(m.lang+m.slot,value===base?'':value);
+   this.save(textKey(m.lang,m.slot),value===base?'':value);
    return {status:'confirmed',detail:{prefs:this.info()}};
   }finally{this.editing=false}
  }

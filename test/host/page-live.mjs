@@ -20,7 +20,7 @@ const check = (n, p, x = '') => { p ? ok++ : bad++; console.log(`${p ? 'ok  ' : 
 try {
   const page = await browser.newPage({ viewport: { width: 844, height: 390 } });
   s.gw.once('pair_wait', () => setTimeout(() => s.gw.confirm(true), 200));
-  await page.goto(`${s.gw.origins[0]}/#p=${s.devices.newCode()}`); await page.click('#done'); await page.click('[data-key="0"]');
+  await page.goto(`${s.gw.origins[0]}/#p=${s.devices.newCode()}`); await page.click('[data-lang="zh-CN"]'); await page.click('#done'); await page.click('[data-key="0"]');
   const tap = async slot => {
     const n = await probe.read(); if (touched(start, n)) throw new Error('person active: stopped');
     await page.waitForSelector(`.cell[data-slot="${slot}"]:not(.off)`, { timeout: 8000 });

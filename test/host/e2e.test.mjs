@@ -34,7 +34,7 @@ test('phone page switches a real app and gets a real confirmation', async t => {
   await sleep(200);
   assert(out.includes(await page.textContent('#check')), 'terminal and phone show the same number');
   nt9('confirm');
-  await page.click('#done');
+  await page.click('[data-lang="zh-CN"]'); await page.click('#done');
   await page.click('[data-key="1"]');
   await page.click('[data-act="magic.trigger"][data-slot="2"]');
   await page.waitForSelector('.cell.done[data-slot="2"]', { timeout: 4000 });

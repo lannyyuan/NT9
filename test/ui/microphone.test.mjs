@@ -39,7 +39,7 @@ for(const pathName of ['USB','Wi-Fi','BLE'])test('Synthetic Opus over '+pathName
   assert.equal(await page.getAttribute('#setupPhone','aria-pressed'),'true');
   await page.evaluate(()=>{window.realSend=ws.send.bind(ws);ws.send=x=>{if(JSON.parse(x).op==='probe')micReply({event:'route',ok:false});else realSend(x)}});
   await page.click('#done');assert.match(await page.innerText('#micInfo'),/BlackHole/);
-  await page.evaluate(()=>{ws.send=realSend});await page.click('#setupMac');await page.click('[data-lang="zh"]');
+  await page.evaluate(()=>{ws.send=realSend});await page.click('#setupMac');await page.click('[data-lang="zh-CN"]');
  }
  if(pathName==='Wi-Fi'){
   await page.click('#setupPhone');

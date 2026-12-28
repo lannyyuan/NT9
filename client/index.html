@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="cool">
+<html lang="en" data-theme="cool">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
@@ -94,6 +94,8 @@ svg{width:1.6em;height:1.6em;flex:none}
 .sheet button:disabled{opacity:.45}
 .sheet button.go{background:var(--a);color:#0c1216}
 .sheet input{min-height:48px;width:100%;border-radius:10px;border:1px solid var(--line);background:var(--tile);padding:0 12px;font-size:20px;letter-spacing:.2em;text-transform:uppercase;-webkit-user-select:text;user-select:text}
+.langs{display:grid;grid-template-columns:44px repeat(3,minmax(0,1fr)) 44px;gap:8px}
+.sheet .langs button{padding:0 2px}
 .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #check{font-size:34px;font-weight:700;letter-spacing:.12em;color:var(--a);font-variant-numeric:tabular-nums}
 /* The same landscape surface in a browser tab, in fullscreen and with OS rotation disabled. */
@@ -230,8 +232,10 @@ svg{width:1.6em;height:1.6em;flex:none}
 .magicC1>div{display:grid;gap:var(--gap);grid-template-rows:repeat(2,minmax(0,1fr));min-width:0}
 .magicC1 .phrases{grid-template:repeat(3,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
 .magicC1 .cell{font-size:clamp(14px,2vmax,23px);font-weight:600;min-width:0}
+.magicC1 .ph[data-typed]:before{content:attr(data-typed);position:absolute;left:7px;top:4px;font:600 10px/1.2 ui-monospace,Menlo,monospace;color:var(--sub)}
 .magicC1 .ph:not(.down){background:color-mix(in srgb,var(--a) 10%,var(--bg));border-color:color-mix(in srgb,var(--a) 29%,var(--bg));color:var(--a)}
 .mouseDeck .deck .act{padding:0 2px;flex:1 1 0;font-size:clamp(11px,1.65vmax,16px)}
+:lang(de) .mouseDeck .deck .act{flex-basis:auto}
 .mouseDeck .deck .act.symbol{font-size:clamp(19px,3vmax,26px)}
 .mouseDeck .deck .held{color:var(--a);background:var(--key);border-color:var(--a)}
 #app>.prefs{position:relative;grid-area:1/1/3/2;inset:auto;transform:none;width:100%;height:100%;padding:0;min-height:0;min-width:0}
@@ -242,6 +246,8 @@ svg{width:1.6em;height:1.6em;flex:none}
 .prefs header button{min-width:56px}
 .prefs button{padding:2px 5px;min-height:39px;font-size:clamp(12px,3.8vmin,17px);overflow-wrap:anywhere}
 .prefs .opts button,.prefs .pair button{flex:1;min-width:0}
+.prefs .langs{gap:4px;grid-template-columns:32px repeat(3,minmax(0,1fr)) 32px}
+.sheet.prefs .langs button{padding:0;font-size:clamp(11px,3.4vmin,16px)}
 .prefs .tiles,.prefs .split,.prefs .matrix{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;flex:1;min-height:0}
 .prefs .tiles button{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;padding:clamp(6px,2.6vmin,14px);font-size:clamp(14px,4.4vmin,21px)}
 .prefs .tiles span,.prefs header small{color:var(--sub);font-size:clamp(11px,3.4vmin,15px);font-weight:500}
@@ -288,74 +294,312 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const store={get(k,d){try{return localStorage.getItem('nt9.'+k)??d}catch{return d}},set(k,v){try{localStorage.setItem('nt9.'+k,v)}catch{}},clear(){try{Object.keys(localStorage).filter(k=>k.startsWith('nt9.')).forEach(k=>localStorage.removeItem(k))}catch{}}};
 
 /* ---------- text ---------- */
-let lang=store.get('lang','zh'),theme=store.get('theme','cool');
-const t=(zh,en)=>lang==='en'?en:zh;
-const REASONS={
- offline:['未连接，未发送','Offline. Nothing was sent'],
- unbound:['这个槽位还没有配置','This slot is not set up'],
- not_installed:['Mac 上没有这个应用','App not installed on the Mac'],
- not_running:['目标没有运行。请先在 Mac 上打开','Target is not running. Open it on the Mac first'],
- window_missing:['找不到指定窗口','The window is gone'],
- tmux_missing:['tmux 目标不存在','The tmux pane is gone'],
- tmux_changed:['tmux pane 里不是指定的助手','The tmux pane is running something else'],
- tmux_detached:['tmux 会话没有打开的终端','No terminal is attached to that tmux session'],
- cli_missing:['Mac 上没有安装这个命令行助手','This command-line assistant is not installed on the Mac'],
- cli_none:['没有由 NT9 启动的会话。先用“新开”','Nothing started by NT9 is running. Use New first'],
- cli_exited:['助手启动后立即退出。请在 Mac 终端里手动运行查看原因','The assistant quit at once. Run it in a terminal on the Mac to see why'],
- cwd_missing:['工作目录不存在','The working folder does not exist'],
- session_unset:['还没有指定要恢复的会话','No session chosen to resume'],
- session_missing:['找不到这个会话的记录','No saved session with that ID'],
- session_busy:['这个会话正在别处运行，未重复启动','That session is open elsewhere. No second copy was started'],
- session_unsure:['同一目录有其他 Pi 在运行，无法确认会话是否已打开，未启动','Another Pi runs in the same folder and may have this session open. Not started'],
- session_unverified:['已打开，但会话编号未能确认。请看 Mac','Opened, but the session ID was not confirmed. Check the Mac'],
- terminal_missing:['Mac 上没有配置的终端应用','The chosen terminal app is not installed'],
- terminal_failed:['终端窗口没有打开','The terminal window did not open'],
- no_tmux:['Mac 上没有 tmux','tmux is not installed on the Mac'],
- no_place:['没有可切换的位置。长按可恢复或新开','No place to go back to. Hold to resume or start one'],
- place_gone:['这个位置已不在记录里','That place is no longer recorded'],
- place_exited:['助手已退出。长按顶行，在全部位置里恢复','It has quit. Hold the top key and resume it from all places'],
- place_running:['这个会话已在运行，请直接切换','That session is running. Switch to it instead'],
- place_moved:['tmux 会话换了终端窗口。在 Mac 上点一次它即可恢复识别','Its tmux session moved to another window. Click it once on the Mac'],
- place_unverified:['已尝试切换，未能确认位置。请看 Mac','Tried to switch, but the place was not confirmed. Check the Mac'],
- window_hidden:['窗口在后台标签页里，无法直接切换','The window is in a background tab'],
- just_changed:['位置刚刚变化，请再点一次','The places just changed. Tap again'],
- no_accessibility:['Mac 未授权辅助功能。在系统设置里允许启动 NT9 的终端','Allow the terminal running NT9 in Accessibility settings'],
- no_post_access:['Mac 未授权发送按键。在系统设置的辅助功能里允许','Allow sending keys in Accessibility settings'],
- screen_locked:['Mac 已锁屏','The Mac is locked'],
- secure_input:['密码输入中，已拒绝','Password entry is active. Refused'],
- no_hotkey:['系统没有启用这个桌面的快捷键','No system shortcut for this desktop'],
- no_space:['没有这个桌面','That desktop does not exist'],
- no_history:['还没有上一个桌面','No previous desktop yet'],
- unknown_focus:['看不清当前输入位置，已拒绝','Cannot identify the focused field. Refused'],
- not_authorized:['当前应用未授权接收短语','This app is not allowed to receive phrases'],
- terminal:['焦点在终端，已拒绝','Focus is in a terminal. Refused'],
- has_draft:['输入框里有草稿，未发送','The field has a draft. Nothing was sent'],
- prompt_unclear:['助手不在空白输入状态，未发送','The assistant is not at an empty prompt. Nothing was sent'],
- target_changed:['目标中途变化，已停止','The target changed. Stopped'],
- insert_unverified:['短语可能已填入，未提交。请看 Mac','The phrase may be in the field, not submitted. Check the Mac'],
- submit_unverified:['已按提交，结果未确认。请看 Mac','Submit was sent but not confirmed. Check the Mac'],
- range_unsupported:['当前编辑器不支持此删除操作','This editor does not support that deletion'],
- too_large:['内容太长，不清空','Too much text to clear'],
- nothing:['没有可删除的内容','Nothing to delete'],
- nothing_copied:['剪贴板没有变化','The clipboard did not change'],
- dictate_unset:['Mac 上还没有配置听写热键','No dictation shortcut is set on the Mac'],
- hold_unavailable:['这个热键只能切换，按住说话不可用。再按一次停止','This shortcut only toggles, so hold to talk is off. Press again to stop'],
- latch_unavailable:['这个热键只能按住说话，松开已停止','This shortcut is hold to talk only. Released'],
- bad_hotkey:['听写热键写法有误','The dictation shortcut is invalid'],
- expired:['网络延迟过大，指令已作废','Too late. The command was dropped'],
- duplicate:['重复指令，已忽略','Duplicate ignored'],
- rate_limited:['操作太快，已忽略','Too fast. Ignored'],
- helper_down:['Mac 端辅助进程未运行','The Mac helper is not running'],
- dry_run:['演练模式，Mac 未执行','Dry run. The Mac did nothing'],
- desktop_unset:['尚未绑定桌面应用','No desktop app linked'],
- window_unverified:['目标窗口未到前台','Target window is not in front'],
- no_confirm:['已发出，Mac 未确认结果','Sent. The Mac did not confirm'],
- internal:['Mac 端出错，未执行','The Mac reported an error']
-};
-const why=r=>{const x=REASONS[r]||REASONS.internal;return t(x[0],x[1])};
+const LANGS=['en','zh-CN','zh-TW','ja','ko','fr','de','es','pt','it','ru'],NATIVE=['English','简体中文','繁體中文','日本語','한국어','Français','Deutsch','Español','Português','Italiano','Русский'];
+// English unless a choice was saved here. Earlier versions saved simplified Chinese as "zh".
+const readLang=v=>v==='zh'?'zh-CN':LANGS.includes(v)?v:'en';
+let lang=readLang(store.get('lang')),theme=store.get('theme','cool');
+const TEXT=Object.create(null);
+// One text per line: key, then the languages in the order of LANGS. An empty cell shows English.
+/* i18n:start */
+for(const l of `
+key.agent|Agent|智能体|代理|エージェント|에이전트|Agent|Agent|Agente|Agente|Agente|Агент
+key.ws|Workspace|工作区|工作區|ワークスペース|작업 공간|Espace|Bereich|Espacio|Espaço|Spazio|Рабочий стол
+key.magic|Magic Key|魔法键|魔法鍵|マジックキー|매직 키|Touche magique|Magietaste|Tecla mágica|Tecla mágica|Tasto magico|Магия
+key.del|Backspace|退格|退格|バックスペース|백스페이스|Retour arrière|Rücktaste|Retroceso|Retrocesso|Cancella|Стереть
+key.dict|Dictate|听写|聽寫|音声入力|받아쓰기|Dictée|Diktat|Dictado|Ditado|Dettatura|Диктовка
+mode.del|Quick delete|快速删除|快速刪除|クイック削除|빠른 삭제|Effacer vite|Löschen|Borrado rápido|Apagar rápido|Elimina rapido|Удаление
+mode.pad|Trackpad|触控板|觸控板|トラックパッド|트랙패드|Pavé tactile|Trackpad|Panel táctil|Trackpad|Trackpad|Трекпад
+m.1|Browser|浏览器|瀏覽器|ブラウザ|브라우저|Navigateur|Browser|Navegador|Navegador|Browser|Браузер
+m.4|Editor|编辑器|編輯器|エディタ|편집기|Éditeur|Editor|Editor|Editor|Editor|Редактор
+m.11|Fix & test|修测|修測|修正とテスト|수정·테스트|Corriger, tester|Fix + Test|Corregir y probar|Corrigir e testar|Correggi e testa|Правка и тест
+m.8|Progress|进度|進度|進捗|진행 상황|Avancement|Fortschritt|Progreso|Progresso|Avanzamento|Прогресс
+m.10|ACK|收到|收到|了解|확인|Reçu|Verstanden|Recibido|Recebido|Ricevuto|Принято
+m.5|Agree|同意|同意|同意|동의|D'accord|Zustimmen|De acuerdo|De acordo|D'accordo|Согласие
+m.7|Review|复查|複查|再確認|재확인|Revoir|Prüfen|Revisar|Revisar|Rivedi|Проверка
+m.6|CONT|继续|繼續|続行|계속|Continuer|Weiter|Continuar|Continuar|Continua|Дальше
+settings|Settings|设置|設定|設定|설정|Réglages|Einstellungen|Ajustes|Ajustes|Impostazioni|Настройки
+back|Back|返回|返回|戻る|뒤로|Retour|Zurück|Volver|Voltar|Indietro|Назад
+all|All|全部|全部|すべて|전체|Tout|Alle|Todo|Tudo|Tutto|Все
+more|More|更多|更多|その他|더 보기|Plus|Mehr|Más|Mais|Altro|Ещё
+none|None|无|無|なし|없음|Aucun|Keiner|Ninguno|Nenhum|Nessuno|Нет
+cancel|Cancel|取消|取消|キャンセル|취소|Annuler|Abbrechen|Cancelar|Cancelar|Annulla|Отмена
+confirm|Confirm|确认|確認|確認|확인|Confirmer|Bestätigen|Confirmar|Confirmar|Conferma|Подтвердить
+save|Save|保存|儲存|保存|저장|Enregistrer|Sichern|Guardar|Salvar|Salva|Сохранить
+saved|Saved|已保存|已儲存|保存済み|저장됨|Enregistré|Gesichert|Guardado|Salvo|Salvato|Сохранено
+done|Done|完成|完成|完了|완료|OK|Fertig|Listo|Pronto|Fine|Готово
+start|Start|开始使用|開始使用|開始|시작|Commencer|Starten|Empezar|Começar|Inizia|Начать
+connected|Connected|已连接|已連線|接続済み|연결됨|Connecté|Verbunden|Conectado|Conectado|Connesso|Подключено
+notConnected|Offline|未连接|未連線|未接続|연결 안 됨|Hors ligne|Getrennt|Sin conexión|Desconectado|Non connesso|Нет связи
+offline|Offline|离线|離線|オフライン|오프라인|Hors ligne|Getrennt|Sin conexión|Desconectado|Non connesso|Нет связи
+connectedTo|Connected to {x}|已连接 {x}|已連線到 {x}|{x} に接続しました|{x}에 연결됨|Connecté à {x}|Verbunden mit {x}|Conectado a {x}|Conectado a {x}|Connesso a {x}|Подключено: {x}
+unsure|Current place unknown|当前位置未确认|目前位置未確認|現在の場所は未確認|현재 위치 미확인|Position actuelle inconnue|Aktueller Ort unbekannt|Lugar actual desconocido|Local atual desconhecido|Posizione attuale sconosciuta|Текущее место неизвестно
+verb.activate|Switch to|切换|切換|切り替え|전환|Afficher|Wechseln|Cambiar|Alternar|Passa a|Перейти
+verb.launch|New|新开|新開|新規|새로 열기|Nouveau|Neu|Nuevo|Novo|Nuovo|Новый
+verb.resume|Resume|恢复|恢復|再開|재개|Reprendre|Fortsetzen|Reanudar|Retomar|Riprendi|Возобновить
+short.none|None running|无运行中|無執行中|起動なし|실행 없음|Aucun actif|Keiner aktiv|Ninguno activo|Nenhum ativo|Nessuno attivo|Не запущен
+short.session|No session set|未指定会话|未指定工作階段|セッション未指定|세션 미지정|Session non définie|Keine Sitzung|Sin sesión|Sem sessão|Nessuna sessione|Сеанс не задан
+short.missing|Not installed|未安装|未安裝|未インストール|설치 안 됨|Non installé|Nicht installiert|No instalado|Não instalado|Non installato|Не установлен
+tab.fourth|Fourth column: {x}|第四列显示 {x}|第四欄顯示 {x}|4列目に {x} を表示|네 번째 열: {x}|Quatrième colonne : {x}|Vierte Spalte: {x}|Cuarta columna: {x}|Quarta coluna: {x}|Quarta colonna: {x}|Четвёртый столбец: {x}
+desk|Desktop|桌面|桌面|デスクトップ|데스크탑|Bureau|Desktop|Escritorio|Mesa|Scrivania|Стол
+desk.n|Desktop {n}|桌面 {n}|桌面 {n}|デスクトップ {n}|데스크탑 {n}|Bureau {n}|Desktop {n}|Escritorio {n}|Mesa {n}|Scrivania {n}|Стол {n}
+desk.unknown|Desktop unknown|桌面未知|桌面未知|デスクトップ不明|데스크탑 미확인|Bureau inconnu|Desktop unbekannt|Escritorio desconocido|Mesa desconhecida|Scrivania ignota|Стол неизвестен
+place.resume|Resume · {x}|恢复 · {x}|恢復 · {x}|再開 · {x}|재개 · {x}|Reprendre · {x}|Fortsetzen · {x}|Reanudar · {x}|Retomar · {x}|Riprendi · {x}|Возобновить · {x}
+place.quit|Quit · session {x}|已退出 · 会话 {x}|已結束 · 工作階段 {x}|終了 · セッション {x}|종료됨 · 세션 {x}|Fermé · session {x}|Beendet · Sitzung {x}|Cerrado · sesión {x}|Encerrado · sessão {x}|Chiuso · sessione {x}|Закрыт · сеанс {x}
+here|Here|当前|目前|現在|현재|Ici|Hier|Aquí|Aqui|Qui|Здесь
+unavailable|Unavailable|未连接|未連線|未接続|연결 안 됨|Indisponible|Nicht verfügbar|No disponible|Indisponível|Non disponibile|Недоступен
+expired|Unavailable|已失效|已失效|無効|사용 불가|Indisponible|Nicht verfügbar|No disponible|Indisponível|Non disponibile|Недоступен
+noTerminal|No terminal|无终端|無終端機|端末なし|터미널 없음|Aucun|Keins|Ninguno|Nenhum|Nessuno|Нет
+n.total|{n}|共 {n}|共 {n}|全 {n}|총 {n}|{n}|{n}|{n}|{n}|{n}|{n}
+tapView|Tap to view|点按查看|點一下查看|タップで表示|탭하여 보기|Voir|Ansehen|Ver|Ver|Mostra|Нажмите
+unbound|Unbound|未绑定|未綁定|未設定|미연결|Non lié|Nicht verknüpft|Sin vincular|Não vinculado|Non collegato|Не привязан
+gui.open|{x}: desktop app|{x} 桌面应用|{x} 桌面應用程式|{x} デスクトップアプリ|{x} 데스크탑 앱|{x} : application de bureau|{x}: Desktop-App|{x}: app de escritorio|{x}: app de mesa|{x}: app desktop|{x}: приложение
+lane.hint|Hold top for all · Tap repeatedly to cycle terminals · Dashes are empty|长按首格看全部　·　连按回溯本列所有终端　·　虚线为空位|長按首格看全部　·　連按依序回到本欄各終端機　·　虛線為空位|上段を長押しで全件　·　連続タップで端末を巡回　·　点線は空き|맨 위를 길게 눌러 전체 보기 · 연속 탭으로 터미널 순환 · 점선은 빈칸|Appui long en haut : tout voir · Touches répétées : terminaux · Pointillés : vide|Oben halten: alle · Mehrfach tippen: Terminals durchgehen · Gestrichelt: leer|Mantén arriba: ver todo · Toques seguidos: recorrer terminales · Punteado: vacío|Segure no topo: ver tudo · Toques seguidos: percorrer terminais · Tracejado: vazio|Tieni premuto in alto: tutto · Tocchi ripetuti: scorri terminali · Tratteggio: vuoto|Удерживайте верх: все · Повторные нажатия: по терминалам · Пунктир: пусто
+find.title|Find number|查编号|查編號|番号で探す|번호 찾기|Chercher un numéro|Nummer suchen|Buscar número|Buscar número|Cerca numero|Найти номер
+find|Find|查编号|查編號|番号|번호|N°|Nr.|N.º|N.º|N.|Номер
+find.show|Show|查看|查看|表示|보기|Voir|Zeigen|Ver|Ver|Mostra|Показать
+find.empty|Empty slot|编号为空|編號為空|空き番号です|빈 번호입니다|Emplacement vide|Leerer Platz|Espacio vacío|Posição vazia|Posizione vuota|Пустое место
+switch|Switch|切换|切換|切り替え|전환|Afficher|Wechseln|Cambiar|Alternar|Passa|Перейти
+page.prev|Prev|上一页|上一頁|前へ|이전|Préc.|Zurück|Ant.|Ant.|Prec.|Пред.
+page.next|Next|下一页|下一頁|次へ|다음|Suiv.|Weiter|Sig.|Próx.|Succ.|След.
+restore|Restore|恢复|恢復|再開|재개|Reprendre|Fortsetzen|Reanudar|Retomar|Riprendi|Вернуть
+restore.title|Restore session|恢复会话|恢復工作階段|セッションを再開|세션 재개|Reprendre une session|Sitzung fortsetzen|Reanudar sesión|Retomar sessão|Riprendi sessione|Вернуть сеанс
+new.plus|＋ New|＋ 新开|＋ 新開|＋ 新規|＋ 새로|＋ Nouveau|＋ Neu|＋ Nuevo|＋ Novo|＋ Nuovo|＋ Новый
+new.x|New {x}|新开 {x}|新開 {x}|{x} を新規に開く|{x} 새로 열기|Ouvrir {x}|{x} neu öffnen|Abrir {x}|Abrir {x}|Apri {x}|Открыть {x}
+new.ask|Start {x}?|确认新开 {x}？|確認新開 {x}？|{x} を新しく開きますか？|{x}을(를) 새로 열까요?|Ouvrir {x} ?|{x} neu starten?|¿Abrir {x}?|Abrir {x}?|Aprire {x}?|Открыть {x}?
+n.terminals|{n} terminals|{n} 个终端|{n} 個終端機|端末 {n}|터미널 {n}개|Terminaux : {n}|Terminals: {n}|Terminales: {n}|Terminais: {n}|Terminali: {n}|Терминалов: {n}
+fixedNumbers|Numbers stay fixed when switching|固定编号，切换后位置不变|固定編號，切換後位置不變|番号は固定。切り替えても変わりません|번호는 전환해도 바뀌지 않습니다|Les numéros ne changent pas|Nummern bleiben beim Wechseln gleich|Los números no cambian|Os números não mudam|I numeri non cambiano|Номера не меняются
+all.title|All · Select agent|全部 · 选择智能体|全部 · 選擇代理|すべて · エージェントを選択|전체 · 에이전트 선택|Tout · Choisir un agent|Alle · Agent wählen|Todo · Elige un agente|Tudo · Escolha um agente|Tutto · Scegli un agente|Все · Выберите агента
+notSet|Not set|未配置|未設定|未設定|미설정|Non défini|Nicht belegt|Sin asignar|Não definido|Non impostato|Не задано
+ws.left|Previous|左一个桌面|左一個桌面|左のデスクトップ|왼쪽 데스크탑|Précédent|Voriger|Anterior|Anterior|Precedente|Предыдущий
+ws.right|Next|右一个桌面|右一個桌面|右のデスクトップ|오른쪽 데스크탑|Suivant|Nächster|Siguiente|Próximo|Successivo|Следующий
+ws.back|Back to previous desktop|返回上一个桌面|返回上一個桌面|直前のデスクトップに戻る|이전 데스크탑으로 돌아가기|Revenir au bureau précédent|Zum vorherigen Desktop zurück|Volver al escritorio anterior|Voltar à mesa anterior|Torna alla scrivania precedente|К предыдущему столу
+noShortcut|No shortcut|无快捷键|無快速鍵|キー未設定|단축키 없음|Sans raccourci|Kein Kürzel|Sin atajo|Sem atalho|Senza tasti|Нет клавиш
+op.word|Word|删词|刪字詞|単語|단어|Mot|Wort|Palabra|Palavra|Parola|Слово
+op.sentence|Sentence|删句|刪句|文|문장|Phrase|Satz|Frase|Frase|Frase|Фраза
+op.sentShort|Sent.|删句|刪句|文|문장|Phrase|Satz|Frase|Frase|Frase|Фраза
+op.line|Line|删行|刪行|行|줄|Ligne|Zeile|Línea|Linha|Riga|Строка
+op.all|Clear input|清空输入|清空輸入|入力を消去|입력 지우기|Tout effacer|Eingabe leeren|Borrar todo|Limpar tudo|Cancella tutto|Очистить всё
+op.clear|Clear|清空|清空|全消去|모두 지움|Effacer|Leeren|Vaciar|Limpar|Svuota|Очистить
+op.undo|Undo|撤销|還原|元に戻す|실행 취소|Annuler|Rückgängig|Deshacer|Desfazer|Annulla|Отменить
+op.right|Right|右键|右鍵|右クリック|우클릭|Clic droit|Rechtsklick|Clic der.|Clique dir.|Clic destro|Правый клик
+op.paste|Paste|粘贴|貼上|ペースト|붙이기|Coller|Einsetzen|Pegar|Colar|Incolla|Вставить
+op.copy|Copy|复制|拷貝|コピー|복사|Copier|Kopieren|Copiar|Copiar|Copia|Копия
+op.selectAll|All|全选|全選|全選択|전체|Tout|Alles|Todo|Tudo|Tutto|Всё
+op.enter|Enter|换行|換行|改行|줄바꿈|Ligne|Umbruch|Salto|Quebra|A capo|Абзац
+op.save|Save|保存|儲存|保存|저장|Enreg.|Sichern|Guardar|Salvar|Salva|Сохран.
+op.address|Address|地址栏|網址列|アドレス|주소|Adresse|Adresse|Dirección|Endereço|Indirizzo|Адрес
+op.prevTab|Previous tab|上一标签|上一個分頁|前のタブ|이전 탭|Onglet précédent|Voriger Tab|Pestaña anterior|Aba anterior|Pannello precedente|Предыдущая вкладка
+op.nextTab|Next tab|下一标签|下一個分頁|次のタブ|다음 탭|Onglet suivant|Nächster Tab|Pestaña siguiente|Próxima aba|Pannello successivo|Следующая вкладка
+op.hardReload|Hard reload|强制刷新|強制重新載入|強制再読み込み|강력 새로고침|Recharger sans cache|Ohne Cache neu laden|Recargar sin caché|Recarregar sem cache|Ricarica senza cache|Обновить без кэша
+op.copyURL|Copy URL|复制网址|拷貝網址|アドレスをコピー|주소 복사|Copier l'adresse|Adresse kopieren|Copiar dirección|Copiar endereço|Copia indirizzo|Скопировать адрес
+op.newWindow|New window|新建窗口|新增視窗|新規ウインドウ|새 윈도우|Nouvelle fenêtre|Neues Fenster|Ventana nueva|Nova janela|Nuova finestra|Новое окно
+op.reopenTab|Reopen tab|恢复标签|重新打開分頁|タブを復元|탭 다시 열기|Rouvrir l'onglet|Tab wieder öffnen|Reabrir pestaña|Reabrir aba|Riapri pannello|Вернуть вкладку
+op.back|Back|后退|上一頁|戻る|뒤로|Page précédente|Zurück|Atrás|Voltar|Indietro|Назад
+op.forward|Forward|前进|下一頁|進む|앞으로|Page suivante|Vorwärts|Adelante|Avançar|Avanti|Вперёд
+op.reload|Reload|刷新|重新載入|再読み込み|새로고침|Recharger|Neu laden|Recargar|Recarregar|Ricarica|Обновить
+op.newTab|New tab|新标签|新增分頁|新規タブ|새 탭|Nouvel onglet|Neuer Tab|Pestaña nueva|Nova aba|Nuovo pannello|Новая вкладка
+op.closeTab|Close tab|关闭标签|關閉分頁|タブを閉じる|탭 닫기|Fermer l'onglet|Tab schließen|Cerrar pestaña|Fechar aba|Chiudi pannello|Закрыть вкладку
+pad.hint|Move · Hold to drag · Two fingers to scroll|单指移动　长按拖选　双指滚动|單指移動　長按拖選　雙指捲動|1本指で移動　長押しでドラッグ　2本指でスクロール|한 손가락 이동 · 길게 눌러 드래그 · 두 손가락 스크롤|Glisser : bouger · Appui long : sélectionner · Deux doigts : défiler|Bewegen · Halten zum Ziehen · Zwei Finger zum Scrollen|Mover · Mantén para arrastrar · Dos dedos para desplazar|Mover · Segure para arrastar · Dois dedos para rolar|Muovi · Tieni premuto per trascinare · Due dita per scorrere|Двигать · Удержание: выделить · Два пальца: прокрутка
+dict.about|The phone does not record. Check the dictation app on the Mac for its real state.|手机不采音。是否在录音，以 Mac 上的听写软件为准。|手機不收音。是否正在錄音，以 Mac 上的聽寫軟體為準。|電話は録音しません。録音中かどうかは Mac の音声入力アプリで確認してください。|휴대폰은 녹음하지 않습니다. 녹음 상태는 Mac의 받아쓰기 앱에서 확인하세요.|Le téléphone n'enregistre pas. Vérifiez l'état réel dans l'app de dictée du Mac.|Das Telefon nimmt nicht auf. Den Status zeigt die Diktat-App auf dem Mac.|El teléfono no graba. Comprueba el estado en la app de dictado del Mac.|O telefone não grava. Veja o estado real no app de ditado do Mac.|Il telefono non registra. Controlla lo stato nell'app di dettatura sul Mac.|Телефон не записывает. Состояние смотрите в программе диктовки на Mac.
+now.at|Now at {x}|已到 {x}|已到 {x}|{x} に移動しました|{x}(으)로 이동함|Affiché : {x}|Jetzt bei {x}|Ahora en {x}|Agora em {x}|Ora su {x}|Открыто: {x}
+did.activated|In front now|已切到前台|已切到最前|前面に表示しました|앞으로 가져왔습니다|Au premier plan|Jetzt im Vordergrund|Ahora en primer plano|Agora em primeiro plano|Ora in primo piano|На переднем плане
+did.launched|Started|已新开|已新開|新しく開きました|새로 열었습니다|Ouvert|Gestartet|Abierto|Aberto|Avviato|Запущено
+did.resumed|Resumed|已恢复|已恢復|再開しました|재개했습니다|Repris|Fortgesetzt|Reanudado|Retomado|Ripreso|Возобновлено
+ack.ok|Confirmed by the Mac|Mac 已确认|Mac 已確認|Mac が確認しました|Mac이 확인함|Confirmé par le Mac|Vom Mac bestätigt|Confirmado por el Mac|Confirmado pelo Mac|Confermato dal Mac|Mac подтвердил
+ack.sent|Sent|已发出|已送出|送信しました|보냄|Envoyé|Gesendet|Enviado|Enviado|Inviato|Отправлено
+db.toggle|Toggle sent · tap again to stop|已发出豆包切换 · 再按结束|已送出豆包切換 · 再按結束|切り替えを送信 · もう一度押すと終了|전환 보냄 · 다시 누르면 종료|Bascule envoyée · retoucher pour arrêter|Umschalten gesendet · erneut tippen zum Beenden|Cambio enviado · toca otra vez para parar|Alternância enviada · toque de novo para parar|Comando inviato · tocca di nuovo per fermare|Отправлено · нажмите ещё раз, чтобы остановить
+db.down|Right ⌘ down · release to stop|已按下右 ⌘ · 松手结束|已按下右 ⌘ · 放開結束|右 ⌘ を押しています · 離すと終了|오른쪽 ⌘ 누름 · 떼면 종료|⌘ droite enfoncée · relâcher pour arrêter|Rechte ⌘ gedrückt · loslassen zum Beenden|⌘ derecha pulsada · suelta para parar|⌘ direita pressionada · solte para parar|⌘ destro premuto · rilascia per fermare|Правая ⌘ нажата · отпустите, чтобы остановить
+db.up|Right ⌘ released|已松开右 ⌘|已放開右 ⌘|右 ⌘ を離しました|오른쪽 ⌘ 뗌|⌘ droite relâchée|Rechte ⌘ losgelassen|⌘ derecha soltada|⌘ direita solta|⌘ destro rilasciato|Правая ⌘ отпущена
+dict.started|Start sent. Press again to stop|已发出开始，再按停止|已送出開始，再按停止|開始を送信しました。もう一度押すと停止|시작을 보냈습니다. 다시 누르면 중지|Début envoyé. Appuyez encore pour arrêter|Start gesendet. Zum Beenden erneut drücken|Inicio enviado. Pulsa otra vez para parar|Início enviado. Pressione de novo para parar|Avvio inviato. Premi di nuovo per fermare|Запуск отправлен. Нажмите ещё раз для остановки
+dict.toggled|Toggle sent|已发出切换|已送出切換|切り替えを送信しました|전환을 보냈습니다|Bascule envoyée|Umschalten gesendet|Cambio enviado|Alternância enviada|Comando inviato|Переключение отправлено
+dict.stopped|Stop sent|已发出停止|已送出停止|停止を送信しました|중지를 보냈습니다|Arrêt envoyé|Stopp gesendet|Parada enviada|Parada enviada|Arresto inviato|Остановка отправлена
+releaseAll|Release to see all places|松开查看全部位置|放開查看全部位置|離すとすべての場所を表示|떼면 전체 위치 보기|Relâchez pour tout voir|Loslassen, um alle Orte zu sehen|Suelta para ver todos los lugares|Solte para ver todos os locais|Rilascia per vedere tutte le posizioni|Отпустите, чтобы увидеть все места
+mic.phoneStopped|Phone mic stopped|已停止手机采音|已停止手機收音|電話のマイクを停止しました|휴대폰 마이크 중지됨|Micro du téléphone arrêté|Telefonmikrofon gestoppt|Micrófono del teléfono parado|Microfone do telefone parado|Microfono del telefono fermato|Микрофон телефона выключен
+bt.cancel|Cancel and return to {x}|取消并返回 {x}|取消並返回 {x}|キャンセルして {x} に戻る|취소하고 {x}(으)로 돌아가기|Annuler et revenir à {x}|Abbrechen, zurück zu {x}|Cancelar y volver a {x}|Cancelar e voltar para {x}|Annulla e torna a {x}|Отмена, вернуться к {x}
+bt.pair|Open the NT9 pairing notification|下拉手机通知栏，点「NT9 配对请求」|下拉手機通知列，點「NT9 配對要求」|通知を下ろし、NT9 のペア設定をタップ|알림을 내려 NT9 페어링 요청을 탭하세요|Ouvrez la notification de jumelage NT9|NT9-Kopplungsmitteilung öffnen|Abre la notificación de enlace de NT9|Abra a notificação de emparelhamento do NT9|Apri la notifica di abbinamento NT9|Откройте уведомление о сопряжении NT9
+bt.auth|Verifying NT9|正在验证 NT9|正在驗證 NT9|NT9 を確認中|NT9 확인 중|Vérification de NT9|NT9 wird geprüft|Verificando NT9|Verificando o NT9|Verifica di NT9|Проверка NT9
+bt.connecting|Connecting Bluetooth|正在连接蓝牙|正在連接藍牙|Bluetooth に接続中|Bluetooth 연결 중|Connexion Bluetooth|Bluetooth wird verbunden|Conectando Bluetooth|Conectando Bluetooth|Connessione Bluetooth|Подключение Bluetooth
+bt.about|On first use, confirm on both devices only if the numbers match. Paired devices reconnect automatically.|首次配对请核对手机和 Mac 的数字，一致才在两端确认。已配对会自动连接。|首次配對請核對手機和 Mac 的數字，一致才在兩端確認。已配對會自動連線。|初回は両方の番号が一致する場合だけ、両方で確認してください。ペア設定済みなら自動で再接続します。|처음에는 두 기기의 숫자가 같을 때만 양쪽에서 확인하세요. 페어링된 기기는 자동으로 다시 연결됩니다.|La première fois, confirmez sur les deux appareils seulement si les nombres sont identiques. Ensuite, la connexion est automatique.|Beim ersten Mal nur bestätigen, wenn beide Zahlen gleich sind. Gekoppelte Geräte verbinden sich automatisch.|La primera vez, confirma en ambos dispositivos solo si los números coinciden. Después se conecta solo.|Na primeira vez, confirme nos dois aparelhos só se os números forem iguais. Depois a conexão é automática.|La prima volta conferma su entrambi solo se i numeri coincidono. Poi la connessione è automatica.|В первый раз подтвердите на обоих устройствах, только если числа совпадают. Затем связь восстанавливается сама.
+bt.sec|Confirm within about {n} s|请尽快确认 · 约 {n} 秒|請儘快確認 · 約 {n} 秒|約 {n} 秒以内に確認してください|약 {n}초 안에 확인하세요|Confirmez sous {n} s environ|In etwa {n} s bestätigen|Confirma en unos {n} s|Confirme em cerca de {n} s|Conferma entro circa {n} s|Подтвердите примерно за {n} с
+bt.again|Reconnecting automatically|正在自动重连|正在自動重新連線|自動で再接続中|자동으로 다시 연결 중|Reconnexion automatique|Automatische Wiederverbindung|Reconectando automáticamente|Reconectando automaticamente|Riconnessione automatica|Автоматическое переподключение
+bt.pairFail|Pairing incomplete. Retry, open the NT9 notification and confirm matching numbers on both devices.|配对未完成。重试后下拉通知栏，点 NT9 配对请求，在手机和 Mac 上核对并确认。|配對未完成。重試後下拉通知列，點 NT9 配對要求，在手機和 Mac 上核對並確認。|ペア設定が完了していません。再試行して NT9 の通知を開き、番号が一致することを両方で確認してください。|페어링이 끝나지 않았습니다. 다시 시도한 뒤 NT9 알림을 열고 숫자가 같은지 양쪽에서 확인하세요.|Jumelage incomplet. Réessayez, ouvrez la notification NT9 et confirmez les nombres sur les deux appareils.|Kopplung unvollständig. Erneut versuchen, NT9-Mitteilung öffnen und gleiche Zahlen auf beiden Geräten bestätigen.|Enlace incompleto. Reintenta, abre la notificación de NT9 y confirma los números en ambos dispositivos.|Emparelhamento incompleto. Tente de novo, abra a notificação do NT9 e confirme os números nos dois aparelhos.|Abbinamento incompleto. Riprova, apri la notifica NT9 e conferma i numeri su entrambi i dispositivi.|Сопряжение не завершено. Повторите, откройте уведомление NT9 и подтвердите числа на обоих устройствах.
+bt.authFail|NT9 verification incomplete. Check the Mac service.|NT9 验证未完成，请检查 Mac 服务。|NT9 驗證未完成，請檢查 Mac 服務。|NT9 の確認が完了していません。Mac のサービスを確認してください。|NT9 확인이 끝나지 않았습니다. Mac의 서비스를 확인하세요.|Vérification de NT9 incomplète. Vérifiez le service sur le Mac.|NT9-Prüfung unvollständig. Dienst auf dem Mac prüfen.|Verificación de NT9 incompleta. Revisa el servicio en el Mac.|Verificação do NT9 incompleta. Confira o serviço no Mac.|Verifica di NT9 incompleta. Controlla il servizio sul Mac.|Проверка NT9 не завершена. Проверьте службу на Mac.
+bt.lost|Bluetooth disconnected. Check Mac advertising.|蓝牙连接中断，请确认 Mac 正在广播。|藍牙連線中斷，請確認 Mac 正在廣播。|Bluetooth が切断されました。Mac が発信中か確認してください。|Bluetooth 연결이 끊겼습니다. Mac이 신호를 보내는지 확인하세요.|Bluetooth déconnecté. Vérifiez que le Mac est visible.|Bluetooth getrennt. Prüfen, ob der Mac sichtbar ist.|Bluetooth desconectado. Comprueba que el Mac esté visible.|Bluetooth desconectado. Confira se o Mac está visível.|Bluetooth disconnesso. Controlla che il Mac sia visibile.|Bluetooth отключён. Проверьте, виден ли Mac.
+bt.timeout|Bluetooth timed out|蓝牙连接超时|藍牙連線逾時|Bluetooth がタイムアウトしました|Bluetooth 시간 초과|Délai Bluetooth dépassé|Bluetooth: Zeit abgelaufen|Bluetooth: tiempo agotado|Bluetooth: tempo esgotado|Bluetooth: tempo scaduto|Bluetooth: время истекло
+bt.off|Bluetooth offline|蓝牙未连接|藍牙未連線|Bluetooth 未接続|Bluetooth 연결 안 됨|Bluetooth non connecté|Bluetooth nicht verbunden|Bluetooth sin conexión|Bluetooth desconectado|Bluetooth non connesso|Bluetooth не подключён
+bt.retry|Retry NT9|重试 NT9|重試 NT9|NT9 を再試行|NT9 다시 시도|Réessayer NT9|NT9 erneut versuchen|Reintentar NT9|Tentar NT9 de novo|Riprova NT9|Повторить NT9
+bt.other|Choose another Bluetooth device|重新选择蓝牙设备|重新選擇藍牙裝置|別の Bluetooth デバイスを選択|다른 Bluetooth 기기 선택|Choisir un autre appareil Bluetooth|Anderes Bluetooth-Gerät wählen|Elegir otro dispositivo Bluetooth|Escolher outro aparelho Bluetooth|Scegli un altro dispositivo Bluetooth|Выбрать другое устройство Bluetooth
+bt|Bluetooth|蓝牙|藍牙|Bluetooth|Bluetooth|Bluetooth|Bluetooth|Bluetooth|Bluetooth|Bluetooth|Bluetooth
+bt.first|First pair via USB or Wi-Fi.|首次请插线初始化或先用 Wi-Fi 配对。|首次請接線初始化，或先用 Wi-Fi 配對。|最初は USB か Wi-Fi でペア設定してください。|처음에는 USB나 Wi-Fi로 페어링하세요.|Jumelez d'abord par USB ou Wi-Fi.|Zuerst über USB oder Wi-Fi koppeln.|Primero enlaza por USB o Wi-Fi.|Primeiro emparelhe por USB ou Wi-Fi.|Prima abbina via USB o Wi-Fi.|Сначала выполните сопряжение по USB или Wi-Fi.
+bt.noPick|Bluetooth selection cancelled or unavailable|蓝牙未选择或权限不可用|未選擇藍牙或沒有權限|Bluetooth が選択されていないか、許可がありません|Bluetooth를 선택하지 않았거나 권한이 없습니다|Sélection Bluetooth annulée ou indisponible|Bluetooth-Auswahl abgebrochen oder nicht verfügbar|Selección de Bluetooth cancelada o no disponible|Seleção de Bluetooth cancelada ou indisponível|Selezione Bluetooth annullata o non disponibile|Выбор Bluetooth отменён или недоступен
+link.title|Connection|连接方式|連線方式|接続方法|연결 방식|Connexion|Verbindung|Conexión|Conexão|Connessione|Подключение
+link.about|USB-C requires an authorised Android phone. Bluetooth uses the cached interface.|USB-C 需先连接已授权的 Android 手机。蓝牙使用已缓存的界面。|USB-C 需先連接已授權的 Android 手機。藍牙使用已快取的介面。|USB-C には許可済みの Android 電話が必要です。Bluetooth は保存済みの画面を使います。|USB-C는 승인된 Android 휴대폰이 필요합니다. Bluetooth는 저장된 화면을 사용합니다.|USB-C : téléphone Android autorisé requis. Bluetooth utilise l'interface enregistrée.|USB-C benötigt ein autorisiertes Android-Telefon. Bluetooth nutzt die gespeicherte Oberfläche.|USB-C requiere un teléfono Android autorizado. Bluetooth usa la interfaz guardada.|USB-C exige um telefone Android autorizado. O Bluetooth usa a interface salva.|USB-C richiede un telefono Android autorizzato. Bluetooth usa l'interfaccia salvata.|Для USB-C нужен разрешённый телефон Android. Bluetooth использует сохранённый интерфейс.
+localUI|Local UI|本地界面|本機介面|ローカル画面|로컬 화면|Interface locale|Lokale Oberfläche|Interfaz local|Interface local|Interfaccia locale|Локальный интерфейс
+cache.no|Cache not confirmed|未确认缓存|未確認快取|保存は未確認|저장 확인 안 됨|Copie non confirmée|Speicherung unbestätigt|Copia sin confirmar|Cópia não confirmada|Copia non confermata|Копия не подтверждена
+link.lost|Link lost. The last action is unconfirmed and will not be resent|连接断开。上一操作结果未知，不会重发|連線中斷。上一個操作結果未知，不會重送|接続が切れました。直前の操作は未確認で、再送しません|연결이 끊겼습니다. 마지막 동작은 확인되지 않았으며 다시 보내지 않습니다|Connexion perdue. La dernière action n'est pas confirmée et ne sera pas renvoyée|Verbindung verloren. Letzte Aktion unbestätigt, sie wird nicht wiederholt|Conexión perdida. La última acción no está confirmada y no se reenviará|Conexão perdida. A última ação não foi confirmada e não será reenviada|Connessione persa. L'ultima azione non è confermata e non verrà ripetuta|Связь потеряна. Последнее действие не подтверждено и не будет повторено
+reconnecting|Reconnecting|重连中|重新連線中|再接続中|다시 연결 중|Reconnexion|Neu verbinden|Reconectando|Reconectando|Riconnessione|Переподключение
+usb.lost|USB disconnected. Tap Bluetooth to select the paired NT9, or reconnect USB.|USB 已断开。点蓝牙选择已配对的 NT9，或重新接线。|USB 已中斷。點藍牙選擇已配對的 NT9，或重新接線。|USB が切断されました。Bluetooth をタップしてペア設定済みの NT9 を選ぶか、USB をつなぎ直してください。|USB 연결이 끊겼습니다. Bluetooth를 탭해 페어링된 NT9을 선택하거나 USB를 다시 연결하세요.|USB déconnecté. Touchez Bluetooth pour choisir le NT9 jumelé, ou rebranchez l'USB.|USB getrennt. Bluetooth tippen und gekoppeltes NT9 wählen oder USB wieder anschließen.|USB desconectado. Toca Bluetooth para elegir el NT9 enlazado o reconecta el USB.|USB desconectado. Toque em Bluetooth para escolher o NT9 emparelhado ou reconecte o USB.|USB scollegato. Tocca Bluetooth per scegliere l'NT9 abbinato o ricollega l'USB.|USB отключён. Нажмите Bluetooth и выберите сопряжённый NT9 или подключите USB снова.
+pair.noSave|This browser cannot save the pairing|浏览器不允许保存配对，关闭后需重新配对|瀏覽器不允許儲存配對，關閉後需重新配對|このブラウザはペア設定を保存できません|이 브라우저는 페어링을 저장할 수 없습니다|Ce navigateur ne peut pas enregistrer le jumelage|Dieser Browser kann die Kopplung nicht speichern|Este navegador no puede guardar el enlace|Este navegador não pode salvar o emparelhamento|Questo browser non può salvare l'abbinamento|Этот браузер не может сохранить сопряжение
+pair.revoked|Pairing was revoked. Create a new code on the Mac.|配对已撤销。请在 Mac 上重新生成二维码。|配對已撤銷。請在 Mac 上重新產生行動條碼。|ペア設定が取り消されました。Mac で新しいコードを作成してください。|페어링이 취소되었습니다. Mac에서 새 코드를 만드세요.|Jumelage révoqué. Créez un nouveau code sur le Mac.|Kopplung widerrufen. Neuen Code auf dem Mac erstellen.|Enlace revocado. Crea un código nuevo en el Mac.|Emparelhamento revogado. Crie um novo código no Mac.|Abbinamento revocato. Crea un nuovo codice sul Mac.|Сопряжение отозвано. Создайте новый код на Mac.
+taken|Taken over|已被接管|已被接管|引き継がれました|넘겨짐|Repris ailleurs|Übernommen|Tomado por otro|Assumido por outro|Preso da un altro|Перехвачено
+stopped.service|Service stopped|Mac 已停止服务|Mac 已停止服務|サービス停止|서비스 중지됨|Service arrêté|Dienst beendet|Servicio detenido|Serviço parado|Servizio fermato|Служба остановлена
+pair.failed|Pairing failed. Try again.|配对失败，请重试。|配對失敗，請重試。|ペア設定に失敗しました。もう一度お試しください。|페어링하지 못했습니다. 다시 시도하세요.|Échec du jumelage. Réessayez.|Kopplung fehlgeschlagen. Erneut versuchen.|No se pudo enlazar. Inténtalo de nuevo.|Falha ao emparelhar. Tente de novo.|Abbinamento non riuscito. Riprova.|Сопряжение не удалось. Повторите.
+pair.lost|Link lost. Create a new code on the Mac.|连接中断。请在 Mac 上重新生成配对码。|連線中斷。請在 Mac 上重新產生配對碼。|接続が切れました。Mac で新しいコードを作成してください。|연결이 끊겼습니다. Mac에서 새 코드를 만드세요.|Connexion perdue. Créez un nouveau code sur le Mac.|Verbindung verloren. Neuen Code auf dem Mac erstellen.|Conexión perdida. Crea un código nuevo en el Mac.|Conexão perdida. Crie um novo código no Mac.|Connessione persa. Crea un nuovo codice sul Mac.|Связь потеряна. Создайте новый код на Mac.
+bye.bad_code|That code is wrong or expired. Create a new one on the Mac.|配对码不对或已过期。请在 Mac 上重新生成。|配對碼不正確或已過期。請在 Mac 上重新產生。|コードが違うか期限切れです。Mac で新しく作成してください。|코드가 틀렸거나 만료되었습니다. Mac에서 새로 만드세요.|Code incorrect ou expiré. Créez-en un autre sur le Mac.|Code falsch oder abgelaufen. Neuen auf dem Mac erstellen.|Código incorrecto o caducado. Crea otro en el Mac.|Código errado ou expirado. Crie outro no Mac.|Codice errato o scaduto. Creane uno nuovo sul Mac.|Код неверен или устарел. Создайте новый на Mac.
+bye.denied|The Mac declined this device.|Mac 拒绝了这次配对。|Mac 拒絕了這次配對。|Mac がこのデバイスを拒否しました。|Mac이 이 기기를 거부했습니다.|Le Mac a refusé cet appareil.|Der Mac hat dieses Gerät abgelehnt.|El Mac rechazó este dispositivo.|O Mac recusou este aparelho.|Il Mac ha rifiutato questo dispositivo.|Mac отклонил это устройство.
+bye.pair_timeout|The Mac did not confirm in time. Create a new code.|Mac 没有及时确认。请重新生成配对码。|Mac 沒有及時確認。請重新產生配對碼。|時間内に Mac で確認されませんでした。新しいコードを作成してください。|Mac에서 제때 확인하지 않았습니다. 새 코드를 만드세요.|Le Mac n'a pas confirmé à temps. Créez un nouveau code.|Der Mac hat nicht rechtzeitig bestätigt. Neuen Code erstellen.|El Mac no confirmó a tiempo. Crea un código nuevo.|O Mac não confirmou a tempo. Crie um novo código.|Il Mac non ha confermato in tempo. Crea un nuovo codice.|Mac не подтвердил вовремя. Создайте новый код.
+bye.auth_failed|This pairing is no longer valid. Pair again.|凭证无效。请重新配对。|憑證無效。請重新配對。|このペア設定は無効です。もう一度設定してください。|이 페어링은 더 이상 유효하지 않습니다. 다시 페어링하세요.|Ce jumelage n'est plus valable. Recommencez.|Diese Kopplung ist ungültig. Erneut koppeln.|Este enlace ya no es válido. Enlaza de nuevo.|Este emparelhamento não vale mais. Emparelhe de novo.|Abbinamento non più valido. Abbina di nuovo.|Сопряжение недействительно. Выполните его снова.
+paused|Paused|已暂停|已暫停|一時停止中|일시 정지|En pause|Pausiert|En pausa|Pausado|In pausa|Пауза
+full.refused|The browser refused full screen|浏览器拒绝了全屏|瀏覽器拒絕了全螢幕|ブラウザが全画面を拒否しました|브라우저가 전체 화면을 거부했습니다|Le navigateur a refusé le plein écran|Der Browser hat den Vollbildmodus abgelehnt|El navegador rechazó la pantalla completa|O navegador recusou a tela cheia|Il browser ha rifiutato lo schermo intero|Браузер отклонил полный экран
+pair.title|Connect to your Mac|连接 Mac|連接 Mac|Mac に接続|Mac에 연결|Se connecter au Mac|Mit dem Mac verbinden|Conectar con tu Mac|Conectar ao Mac|Connetti al Mac|Подключение к Mac
+pair.about|Start NT9 on the Mac, then scan the QR code or type the pairing code shown in the terminal.|在 Mac 上启动 NT9，用相机扫描二维码，或输入终端里显示的配对码。|在 Mac 上啟動 NT9，用相機掃描行動條碼，或輸入終端機顯示的配對碼。|Mac で NT9 を起動し、二次元コードを読み取るか、端末に表示されたコードを入力してください。|Mac에서 NT9을 시작하고 이차원 코드를 스캔하거나 터미널에 표시된 코드를 입력하세요.|Lancez NT9 sur le Mac, puis scannez le code ou saisissez celui affiché dans le terminal.|NT9 auf dem Mac starten, dann den Code scannen oder den im Terminal gezeigten Code eingeben.|Inicia NT9 en el Mac y escanea el código o escribe el que aparece en el terminal.|Inicie o NT9 no Mac e escaneie o código ou digite o que aparece no terminal.|Avvia NT9 sul Mac, poi scansiona il codice o scrivi quello mostrato nel terminale.|Запустите NT9 на Mac, затем отсканируйте код или введите код из терминала.
+pair.code|Pairing code|配对码|配對碼|ペア設定コード|페어링 코드|Code de jumelage|Kopplungscode|Código de enlace|Código de emparelhamento|Codice di abbinamento|Код сопряжения
+pair.go|Pair|配对|配對|ペア設定|페어링|Jumeler|Koppeln|Enlazar|Emparelhar|Abbina|Подключить
+pair.length|The pairing code has 8 letters and digits.|配对码是 8 位字母和数字。|配對碼是 8 位字母和數字。|コードは英数字 8 文字です。|코드는 영문자와 숫자 8자리입니다.|Le code comporte 8 lettres et chiffres.|Der Code hat 8 Buchstaben und Ziffern.|El código tiene 8 letras y números.|O código tem 8 letras e números.|Il codice ha 8 lettere e cifre.|Код состоит из 8 букв и цифр.
+pair.insecure|This address is not secure, so pairing is off. Use the HTTPS address, or open localhost over USB forwarding.|当前地址不是安全连接，不能配对。请使用 HTTPS 地址，或通过 USB 转发打开 localhost。|目前位址不是安全連線，不能配對。請使用 HTTPS 位址，或透過 USB 轉送打開 localhost。|安全な接続ではないためペア設定できません。HTTPS のアドレスを使うか、USB 転送で localhost を開いてください。|안전한 연결이 아니어서 페어링할 수 없습니다. HTTPS 주소를 쓰거나 USB 전달로 localhost를 여세요.|Adresse non sécurisée : jumelage impossible. Utilisez l'adresse HTTPS ou ouvrez localhost via USB.|Adresse nicht sicher, Koppeln nicht möglich. HTTPS-Adresse nutzen oder localhost über USB öffnen.|La dirección no es segura y no permite enlazar. Usa la dirección HTTPS o abre localhost por USB.|O endereço não é seguro e não permite emparelhar. Use o endereço HTTPS ou abra localhost por USB.|Indirizzo non sicuro, abbinamento non possibile. Usa l'indirizzo HTTPS o apri localhost via USB.|Адрес не защищён, сопряжение невозможно. Откройте адрес HTTPS или localhost через USB.
+connecting|Connecting…|正在连接…|正在連線…|接続中…|연결 중…|Connexion…|Verbinden…|Conectando…|Conectando…|Connessione…|Подключение…
+pair.confirmTitle|Confirm on the Mac|在 Mac 上确认|在 Mac 上確認|Mac で確認|Mac에서 확인|Confirmer sur le Mac|Auf dem Mac bestätigen|Confirma en el Mac|Confirme no Mac|Conferma sul Mac|Подтвердите на Mac
+pair.confirm|Check that the terminal shows the same number, then type y.|核对终端里的数字与下面一致，再输入 y 确认。|核對終端機裡的數字與下面一致，再輸入 y 確認。|端末に同じ番号が表示されていれば y を入力してください。|터미널에 같은 숫자가 보이면 y를 입력하세요.|Vérifiez que le terminal affiche le même nombre, puis tapez y.|Prüfen, ob das Terminal dieselbe Zahl zeigt, dann y eingeben.|Comprueba que el terminal muestre el mismo número y escribe y.|Confira se o terminal mostra o mesmo número e digite y.|Controlla che il terminale mostri lo stesso numero, poi digita y.|Убедитесь, что в терминале то же число, и введите y.
+mic.usePhone|Select BlackHole 2ch in Doubao.|豆包麦克风请选择 BlackHole 2ch。|豆包麥克風請選擇 BlackHole 2ch。|Doubao のマイクで BlackHole 2ch を選択してください。|Doubao 마이크에서 BlackHole 2ch를 선택하세요.|Choisissez BlackHole 2ch dans Doubao.|In Doubao BlackHole 2ch wählen.|Elige BlackHole 2ch en Doubao.|Escolha BlackHole 2ch no Doubao.|Scegli BlackHole 2ch in Doubao.|Выберите BlackHole 2ch в Doubao.
+mic.useMac|Controls dictation only. Use Auto in Doubao.|仅控制听写开关，豆包麦克风选自动检测。|僅控制聽寫開關，豆包麥克風選自動偵測。|音声入力の操作のみ。Doubao のマイクは自動にしてください。|받아쓰기만 제어합니다. Doubao 마이크는 자동으로 두세요.|Commande la dictée seulement. Dans Doubao, laissez le micro sur automatique.|Steuert nur das Diktat. In Doubao Automatik wählen.|Solo controla el dictado. En Doubao usa el modo automático.|Só controla o ditado. No Doubao, use o modo automático.|Controlla solo la dettatura. In Doubao usa la modalità automatica.|Только управление диктовкой. В Doubao выберите автоматический режим.
+mic.mac|Mac mic|Mac 麦克风|Mac 麥克風|Mac のマイク|Mac 마이크|Micro du Mac|Mac-Mikrofon|Micrófono del Mac|Microfone do Mac|Microfono del Mac|Микрофон Mac
+mic.phone|Phone mic|手机麦克风|手機麥克風|電話のマイク|휴대폰 마이크|Micro du téléphone|Telefonmikrofon|Micrófono del teléfono|Microfone do telefone|Microfono del telefono|Микрофон телефона
+mic.checkMac|Checking Mac…|正在检查 Mac…|正在檢查 Mac…|Mac を確認中…|Mac 확인 중…|Vérification du Mac…|Mac wird geprüft…|Comprobando el Mac…|Verificando o Mac…|Controllo del Mac…|Проверка Mac…
+noReply|No response. Try again.|未收到回复，请重试。|未收到回覆，請重試。|応答がありません。もう一度お試しください。|응답이 없습니다. 다시 시도하세요.|Pas de réponse. Réessayez.|Keine Antwort. Erneut versuchen.|Sin respuesta. Inténtalo de nuevo.|Sem resposta. Tente de novo.|Nessuna risposta. Riprova.|Нет ответа. Повторите.
+taken.title|Another device took over|已由另一台设备接管|已由另一台裝置接管|別のデバイスが操作しています|다른 기기가 제어 중입니다|Un autre appareil a pris le relais|Ein anderes Gerät hat übernommen|Otro dispositivo tomó el control|Outro aparelho assumiu o controle|Un altro dispositivo ha preso il controllo|Управление перешло к другому устройству
+taken.about|Only one device can control the Mac at a time.|同一时间只允许一台设备控制。|同一時間只允許一台裝置控制。|Mac を操作できるのは一度に 1 台だけです。|한 번에 한 기기만 Mac을 제어할 수 있습니다.|Un seul appareil à la fois peut contrôler le Mac.|Nur ein Gerät kann den Mac gleichzeitig steuern.|Solo un dispositivo puede controlar el Mac a la vez.|Só um aparelho pode controlar o Mac por vez.|Un solo dispositivo alla volta può controllare il Mac.|Управлять Mac может только одно устройство.
+taken.go|Use this device|在这台设备上继续|在這台裝置上繼續|このデバイスで続ける|이 기기에서 계속|Utiliser cet appareil|Dieses Gerät verwenden|Usar este dispositivo|Usar este aparelho|Usa questo dispositivo|Продолжить здесь
+pins.title|Pin first 3|固定前三列|固定前三欄|先頭3列を固定|앞 세 열 고정|Fixer 3 colonnes|3 Spalten fixieren|Fijar 3 columnas|Fixar 3 colunas|Fissa 3 colonne|Закрепить 3 столбца
+pins.about|Choose a column, then an agent. Pinned agents swap positions. Others share column 4.|先点列号，再选智能体。已固定的会交换位置，其余共用第四列。|先點欄號，再選代理。已固定的會交換位置，其餘共用第四欄。|列を選んでからエージェントを選択。固定済みは入れ替わり、残りは4列目を共有します。|열을 고른 뒤 에이전트를 고르세요. 고정된 항목은 자리를 바꾸고 나머지는 네 번째 열을 함께 씁니다.|Choisissez une colonne, puis un agent. Les agents fixés s'échangent. Les autres partagent la colonne 4.|Spalte wählen, dann Agent. Fixierte tauschen den Platz. Übrige teilen sich Spalte 4.|Elige una columna y luego un agente. Los fijados se intercambian. Los demás comparten la columna 4.|Escolha uma coluna e depois um agente. Os fixados trocam de lugar. Os outros dividem a coluna 4.|Scegli una colonna, poi un agente. Quelli fissati si scambiano. Gli altri condividono la colonna 4.|Выберите столбец, затем агента. Закреплённые меняются местами. Остальные делят столбец 4.
+pins.default|Defaults|恢复默认|恢復預設|初期設定|기본값|Par défaut|Standard|Restablecer|Padrão|Predefiniti|Сбросить
+mic.test5|Test 5s|试音 5 秒|試音 5 秒|5秒テスト|5초 테스트|Test 5 s|Test 5 s|Prueba 5 s|Teste 5 s|Prova 5 s|Тест 5 с
+mic.needOpus|Use Chrome with Opus on a secure origin|请用安全连接及支持 Opus 的 Chrome|請用安全連線及支援 Opus 的 Chrome|安全な接続と Opus 対応の Chrome を使ってください|안전한 연결과 Opus를 지원하는 Chrome을 사용하세요|Utilisez Chrome avec Opus sur une adresse sécurisée|Chrome mit Opus über eine sichere Adresse nutzen|Usa Chrome con Opus en una dirección segura|Use o Chrome com Opus em um endereço seguro|Usa Chrome con Opus su un indirizzo sicuro|Нужен Chrome с Opus по защищённому адресу
+mic.failed|Check microphone permission or Opus support|采音失败，请检查麦克风权限或编码支持|收音失敗，請檢查麥克風權限或編碼支援|マイクの許可か Opus 対応を確認してください|마이크 권한이나 Opus 지원을 확인하세요|Vérifiez l'autorisation du micro ou la prise en charge d'Opus|Mikrofonberechtigung oder Opus-Unterstützung prüfen|Revisa el permiso del micrófono o la compatibilidad con Opus|Verifique a permissão do microfone ou o suporte a Opus|Controlla il permesso del microfono o il supporto Opus|Проверьте доступ к микрофону или поддержку Opus
+mic.asking|Requesting phone microphone|正在请求手机麦克风|正在要求手機麥克風|電話のマイクを要求中|휴대폰 마이크 요청 중|Demande d'accès au micro|Mikrofon wird angefordert|Solicitando el micrófono|Solicitando o microfone|Richiesta del microfono|Запрос микрофона
+mic.stopTest|Stop test|停止试音|停止試音|テスト停止|테스트 중지|Arrêter le test|Test stoppen|Parar prueba|Parar teste|Ferma prova|Остановить тест
+mic.needRoute|Phone requires BlackHole 2ch and Doubao dual mode. You can select Mac mic.|手机采音需要 BlackHole 2ch 和豆包双模式，可先选 Mac 麦克风。|手機收音需要 BlackHole 2ch 和豆包雙模式，可先選 Mac 麥克風。|電話のマイクには BlackHole 2ch と Doubao のデュアルモードが必要です。Mac のマイクも選べます。|휴대폰 마이크에는 BlackHole 2ch와 Doubao 듀얼 모드가 필요합니다. Mac 마이크를 선택할 수 있습니다.|Le téléphone exige BlackHole 2ch et le mode double de Doubao. Vous pouvez choisir le micro du Mac.|Telefon benötigt BlackHole 2ch und den Doppelmodus in Doubao. Alternativ Mac-Mikrofon wählen.|El teléfono requiere BlackHole 2ch y el modo doble de Doubao. Puedes elegir el micrófono del Mac.|O telefone exige BlackHole 2ch e o modo duplo do Doubao. Você pode escolher o microfone do Mac.|Il telefono richiede BlackHole 2ch e la modalità doppia di Doubao. Puoi scegliere il microfono del Mac.|Для телефона нужны BlackHole 2ch и двойной режим Doubao. Можно выбрать микрофон Mac.
+mic.notReady|Need BlackHole 2ch and dual mode. You can still test.|Mac 未就绪 · 需 BlackHole 2ch 和豆包双模式。仍可试音。|Mac 尚未就緒 · 需 BlackHole 2ch 和豆包雙模式。仍可試音。|BlackHole 2ch とデュアルモードが必要です。テストはできます。|BlackHole 2ch와 듀얼 모드가 필요합니다. 테스트는 할 수 있습니다.|BlackHole 2ch et le mode double sont requis. Le test reste possible.|BlackHole 2ch und Doppelmodus nötig. Test ist trotzdem möglich.|Faltan BlackHole 2ch y el modo doble. Aún puedes probar.|Faltam BlackHole 2ch e o modo duplo. Ainda dá para testar.|Servono BlackHole 2ch e la modalità doppia. Puoi comunque provare.|Нужны BlackHole 2ch и двойной режим. Тест доступен.
+mic.on|Phone mic · {x}|手机采音中 · {x}|手機收音中 · {x}|電話のマイク使用中 · {x}|휴대폰 마이크 사용 중 · {x}|Micro du téléphone · {x}|Telefonmikrofon · {x}|Micrófono del teléfono · {x}|Microfone do telefone · {x}|Microfono del telefono · {x}|Микрофон телефона · {x}
+mic.tested|Test complete · Mac received {n} frames · peak {p}%|试音结束 · Mac 收到 {n} 帧 · 峰值 {p}%|試音結束 · Mac 收到 {n} 個音框 · 峰值 {p}%|テスト終了 · Mac 受信 {n} フレーム · 最大 {p}%|테스트 완료 · Mac 수신 {n}프레임 · 최대 {p}%|Test terminé · Mac : {n} trames · pic {p} %|Test beendet · Mac empfing {n} Rahmen · Spitze {p} %|Prueba terminada · Mac recibió {n} tramas · pico {p} %|Teste concluído · Mac recebeu {n} quadros · pico {p}%|Prova finita · Mac ha ricevuto {n} trame · picco {p}%|Тест завершён · Mac получил кадров: {n} · пик {p}%
+mic.limit|Time limit|已到单次时限|已達單次時限|制限時間です|시간 제한 도달|Durée maximale atteinte|Zeitlimit erreicht|Límite de tiempo|Limite de tempo|Limite di tempo|Лимит времени
+mic.level|Mac {n} frames · level {p}%|Mac {n} 帧 · 电平 {p}%|Mac {n} 個音框 · 音量 {p}%|Mac {n} フレーム · 音量 {p}%|Mac {n}프레임 · 음량 {p}%|Mac {n} trames · niveau {p} %|Mac {n} Rahmen · Pegel {p} %|Mac {n} tramas · nivel {p} %|Mac {n} quadros · nível {p}%|Mac {n} trame · livello {p}%|Mac кадров: {n} · уровень {p}%
+mic.driver|Set up BlackHole 2ch and Doubao first|请先配置 BlackHole 2ch 和豆包|請先設定 BlackHole 2ch 和豆包|先に BlackHole 2ch と Doubao を設定してください|먼저 BlackHole 2ch와 Doubao를 설정하세요|Configurez d'abord BlackHole 2ch et Doubao|Zuerst BlackHole 2ch und Doubao einrichten|Configura primero BlackHole 2ch y Doubao|Configure antes BlackHole 2ch e Doubao|Configura prima BlackHole 2ch e Doubao|Сначала настройте BlackHole 2ch и Doubao
+mic.stopped|Mic stopped|采音已停止|收音已停止|マイクが停止しました|마이크 중지됨|Micro arrêté|Mikrofon gestoppt|Micrófono parado|Microfone parado|Microfono fermato|Микрофон выключен
+mic.busy|The microphone is already in use|麦克风正在使用中|麥克風正在使用中|マイクは使用中です|마이크를 이미 사용 중입니다|Le micro est déjà utilisé|Das Mikrofon wird bereits verwendet|El micrófono ya está en uso|O microfone já está em uso|Il microfono è già in uso|Микрофон уже используется
+mic.silent|Mic stopped. No sound reached the Mac|采音已停止。Mac 没有收到声音|收音已停止。Mac 沒有收到聲音|マイクが停止しました。Mac に音が届いていません|마이크가 중지되었습니다. Mac에 소리가 도착하지 않았습니다|Micro arrêté. Aucun son reçu par le Mac|Mikrofon gestoppt. Beim Mac kam kein Ton an|Micrófono parado. No llegó sonido al Mac|Microfone parado. Nenhum som chegou ao Mac|Microfono fermato. Nessun suono arrivato al Mac|Микрофон выключен. Звук не дошёл до Mac
+cancelled|Cancelled|已取消|已取消|キャンセルしました|취소됨|Annulé|Abgebrochen|Cancelado|Cancelado|Annullato|Отменено
+prefs.failed|Check Mac and retry|操作未完成，请检查 Mac|操作未完成，請檢查 Mac|Mac を確認して再試行してください|Mac을 확인하고 다시 시도하세요|Vérifiez le Mac et réessayez|Mac prüfen und erneut versuchen|Revisa el Mac y reintenta|Confira o Mac e tente de novo|Controlla il Mac e riprova|Проверьте Mac и повторите
+cursor.arrow|Arrow|红箭头|紅箭頭|矢印|화살표|Flèche|Pfeil|Flecha|Seta|Freccia|Стрелка
+cursor.ring|Ring|红圈|紅圈|リング|고리|Anneau|Ring|Anillo|Anel|Anello|Кольцо
+cursor.off|Off|关|關|オフ|끔|Aucun|Aus|No|Não|No|Нет
+mic.testButton|Test mic|试音|試音|テスト|테스트|Test|Test|Probar|Testar|Prova|Тест
+mic|Microphone|麦克风|麥克風|マイク|마이크|Micro|Mikrofon|Micrófono|Microfone|Microfono|Микрофон
+phone|Phone|手机|手機|電話|휴대폰|Téléphone|Telefon|Teléfono|Telefone|Telefono|Телефон
+cat.link|Connection|连接|連線|接続|연결|Connexion|Verbindung|Conexión|Conexão|Connessione|Связь
+reconnect|Reconnect|重新连接|重新連線|再接続|다시 연결|Reconnecter|Neu verbinden|Reconectar|Reconectar|Riconnetti|Подключить
+cursor.remote|Remote cursor|远程光标|遠端游標|リモートカーソル|원격 커서|Curseur distant|Entfernter Zeiger|Cursor remoto|Cursor remoto|Cursore remoto|Удалённый курсор
+pins.tile|Pinned agents|固定前三列|固定前三欄|固定した列|고정된 에이전트|Agents fixés|Fixierte Agenten|Agentes fijados|Agentes fixados|Agenti fissati|Закреплённые
+magic.tile|Magic Key|快捷键|快速鍵|マジックキー|매직 키|Touche magique|Magietaste|Tecla mágica|Tecla mágica|Tasto magico|Магия
+magic.what|Apps & phrases|应用与常用语|應用程式與常用語|アプリと定型文|앱과 문구|Apps et phrases|Apps und Texte|Apps y frases|Apps e frases|App e frasi|Программы и фразы
+adv.open|Advanced ›|高级设置 ›|進階設定 ›|詳細設定 ›|고급 설정 ›|Avancé ›|Erweitert ›|Avanzado ›|Avançado ›|Avanzate ›|Подробнее ›
+checking|Checking…|检查中…|檢查中…|確認中…|확인 중…|Vérification…|Prüfen…|Comprobando…|Verificando…|Controllo…|Проверка…
+cat.sound|Sound|声音|聲音|音声|소리|Son|Ton|Sonido|Som|Suono|Звук
+cat.cursor|Cursor|光标|游標|カーソル|커서|Curseur|Zeiger|Cursor|Cursor|Cursore|Курсор
+cat.keys|Keys|按键|按鍵|キー|키|Touches|Tasten|Teclas|Teclas|Tasti|Клавиши
+cat.general|General|通用|一般|一般|일반|Général|Allgemein|General|Geral|Generali|Общие
+default|Default|默认|預設|標準|기본값|Par défaut|Standard|Predeterminado|Padrão|Predefinito|Стандартный
+sound.about|Select BlackHole 2ch in Doubao for phone dictation. Test measures phone audio only.|手机听写需在豆包选择 BlackHole 2ch。试音仅检测手机电平。|手機聽寫需在豆包選擇 BlackHole 2ch。試音僅檢測手機音量。|電話で音声入力するには Doubao で BlackHole 2ch を選択。テストは電話の音量だけを測ります。|휴대폰 받아쓰기는 Doubao에서 BlackHole 2ch를 선택하세요. 테스트는 휴대폰 음량만 측정합니다.|Pour dicter au téléphone, choisissez BlackHole 2ch dans Doubao. Le test mesure seulement le son du téléphone.|Für Telefondiktat in Doubao BlackHole 2ch wählen. Der Test misst nur den Telefonton.|Para dictar con el teléfono, elige BlackHole 2ch en Doubao. La prueba solo mide el audio del teléfono.|Para ditar pelo telefone, escolha BlackHole 2ch no Doubao. O teste mede só o áudio do telefone.|Per dettare dal telefono scegli BlackHole 2ch in Doubao. La prova misura solo l'audio del telefono.|Для диктовки с телефона выберите BlackHole 2ch в Doubao. Тест измеряет только звук телефона.
+sound.test|Test phone mic · 5s|手机试音 5 秒|手機試音 5 秒|電話のマイクをテスト · 5秒|휴대폰 마이크 테스트 · 5초|Tester le micro · 5 s|Telefonmikrofon testen · 5 s|Probar micrófono · 5 s|Testar microfone · 5 s|Prova microfono · 5 s|Тест микрофона · 5 с
+link.now|Current link|当前连接|目前連線|現在の接続|현재 연결|Connexion actuelle|Aktuelle Verbindung|Conexión actual|Conexão atual|Connessione attuale|Текущая связь
+link.tip|Use a cable for first setup. Bluetooth may ask you to select a device.|首次连接建议使用数据线。蓝牙可能需要选择设备。|首次連線建議使用傳輸線。藍牙可能需要選擇裝置。|初回はケーブル接続がおすすめです。Bluetooth ではデバイスの選択を求められることがあります。|처음에는 케이블 연결을 권장합니다. Bluetooth는 기기 선택을 요청할 수 있습니다.|Utilisez un câble la première fois. Bluetooth peut demander de choisir un appareil.|Für die Ersteinrichtung ein Kabel nutzen. Bluetooth fragt evtl. nach einem Gerät.|Usa un cable la primera vez. Bluetooth puede pedirte que elijas un dispositivo.|Use um cabo na primeira vez. O Bluetooth pode pedir que você escolha um aparelho.|Usa un cavo la prima volta. Bluetooth può chiederti di scegliere un dispositivo.|В первый раз используйте кабель. Bluetooth может попросить выбрать устройство.
+cursor.style|Remote cursor style|远程光标样式|遠端游標樣式|リモートカーソルの形|원격 커서 모양|Style du curseur distant|Stil des entfernten Zeigers|Estilo del cursor remoto|Estilo do cursor remoto|Stile del cursore remoto|Вид удалённого курсора
+phrases.note|Phrases are typed in {x}. Tap one to edit it on the Mac. A dot marks edits.|常用语以 {x} 输入。点选后在 Mac 上编辑，圆点表示已修改。|常用語以 {x} 輸入。點選後在 Mac 上編輯，圓點表示已修改。|定型文は {x} で入力されます。タップすると Mac で編集できます。点は変更済みです。|문구는 {x}(으)로 입력됩니다. 탭하면 Mac에서 편집합니다. 점은 수정됨을 뜻합니다.|Phrases saisies en {x}. Touchez-en une pour la modifier sur le Mac. Un point signale un changement.|Texte werden auf {x} eingegeben. Zum Bearbeiten am Mac antippen. Ein Punkt markiert Änderungen.|Las frases se escriben en {x}. Toca una para editarla en el Mac. Un punto indica cambios.|As frases são digitadas em {x}. Toque em uma para editar no Mac. Um ponto indica alteração.|Le frasi vengono scritte in {x}. Toccane una per modificarla sul Mac. Un punto indica le modifiche.|Язык фраз: {x}. Нажмите фразу, чтобы изменить её на Mac. Точка отмечает правки.
+phrases.six|Six phrases|六个常用语|六個常用語|6つの定型文|문구 여섯 개|Six phrases|Sechs Texte|Seis frases|Seis frases|Sei frasi|Шесть фраз
+lang.prev|Previous languages|上一组语言|上一組語言|前の言語|이전 언어|Langues précédentes|Vorherige Sprachen|Idiomas anteriores|Idiomas anteriores|Lingue precedenti|Предыдущие языки
+lang.next|More languages|更多语言|更多語言|次の言語|다음 언어|Autres langues|Weitere Sprachen|Más idiomas|Mais idiomas|Altre lingue|Другие языки
+tapConfirm|Tap to confirm|再点确认|再點確認|もう一度タップで確定|다시 탭하여 확인|Toucher pour confirmer|Zum Bestätigen tippen|Toca para confirmar|Toque para confirmar|Tocca per confermare|Нажмите ещё раз
+reset.about|Reset clears local preferences only. Mac apps and phrases are kept.|重置仅清除本机偏好，保留 Mac 上的应用与常用语。|重置僅清除本機偏好設定，保留 Mac 上的應用程式與常用語。|リセットはこのデバイスの設定だけを消去します。Mac のアプリと定型文は残ります。|이 기기의 설정만 초기화합니다. Mac의 앱과 문구는 유지됩니다.|Seuls les réglages de cet appareil sont effacés. Les apps et phrases du Mac sont conservées.|Löscht nur die Einstellungen dieses Geräts. Apps und Texte auf dem Mac bleiben.|Solo se borran los ajustes de este dispositivo. Se conservan las apps y frases del Mac.|Apaga só os ajustes deste aparelho. Os apps e frases do Mac são mantidos.|Cancella solo le impostazioni di questo dispositivo. App e frasi sul Mac restano.|Сбрасываются только настройки телефона. Программы и фразы на Mac сохраняются.
+reset|Reset local preferences|重置本机偏好|重置本機偏好設定|このデバイスの設定をリセット|이 기기 설정 초기화|Réinitialiser cet appareil|Geräteeinstellungen zurücksetzen|Restablecer este dispositivo|Redefinir este aparelho|Reimposta questo dispositivo|Сбросить настройки
+unpair|Unpair|解除配对|解除配對|ペア設定を解除|페어링 해제|Supprimer le jumelage|Kopplung aufheben|Desenlazar|Desemparelhar|Rimuovi abbinamento|Разорвать пару
+theme.mono|Mono|单色|單色|モノクロ|흑백|Mono|Mono|Mono|Mono|Mono|Моно
+theme.cool|Cool|冷色|冷色|寒色|차갑게|Froid|Kühl|Frío|Frio|Freddo|Холодная
+theme.warm|Warm|暖色|暖色|暖色|따뜻하게|Chaud|Warm|Cálido|Quente|Caldo|Тёплая
+wake|Keep awake|常亮|保持開啟|画面を維持|화면 켜 두기|Écran allumé|Wach halten|Pantalla activa|Manter tela ativa|Schermo acceso|Не гасить
+buzz|Vibrate|震动|震動|振動|진동|Vibrer|Vibrieren|Vibrar|Vibrar|Vibrazione|Вибрация
+full|Full screen|全屏|全螢幕|全画面|전체 화면|Plein écran|Vollbild|Pantalla completa|Tela cheia|Schermo intero|Полный экран
+manage|Device|设备管理|裝置管理|デバイス管理|기기 관리|Appareil|Gerät|Dispositivo|Aparelho|Dispositivo|Устройство
+adv|Advanced|高级设置|進階設定|詳細設定|고급 설정|Avancé|Erweitert|Avanzado|Avançado|Avanzate|Дополнительно
+stopped|Stopped|已停止|已停止|停止しました|중지됨|Arrêté|Gestoppt|Parado|Parado|Fermato|Остановлено
+apps.checking|Checking apps…|正在检查应用…|正在檢查應用程式…|アプリを確認中…|앱 확인 중…|Recherche des apps…|Apps werden geprüft…|Buscando apps…|Verificando apps…|Ricerca delle app…|Проверка программ…
+phrases.onMac|Edit and save on Mac.|请在 Mac 上编辑并保存。|請在 Mac 上編輯並儲存。|Mac で編集して保存してください。|Mac에서 편집하고 저장하세요.|Modifiez et enregistrez sur le Mac.|Auf dem Mac bearbeiten und sichern.|Edita y guarda en el Mac.|Edite e salve no Mac.|Modifica e salva sul Mac.|Измените и сохраните на Mac.
+unpaired|Unpaired.|已解除配对。|已解除配對。|ペア設定を解除しました。|페어링을 해제했습니다.|Jumelage supprimé.|Kopplung aufgehoben.|Desenlazado.|Desemparelhado.|Abbinamento rimosso.|Сопряжение удалено.
+r.offline|Offline. Nothing was sent|未连接，未发送|未連線，未送出|未接続のため送信していません|연결되지 않아 보내지 않았습니다|Hors ligne. Rien n'a été envoyé|Getrennt. Nichts wurde gesendet|Sin conexión. No se envió nada|Desconectado. Nada foi enviado|Non connesso. Nulla è stato inviato|Нет связи. Ничего не отправлено
+r.unbound|This slot is not set up|这个槽位还没有配置|這個位置尚未設定|この枠は未設定です|이 칸은 설정되지 않았습니다|Cet emplacement n'est pas configuré|Dieser Platz ist nicht belegt|Este espacio no está configurado|Esta posição não está configurada|Questa posizione non è impostata|Эта ячейка не настроена
+r.not_installed|App not installed on the Mac|Mac 上没有这个应用|Mac 上沒有這個應用程式|Mac にこのアプリがありません|Mac에 이 앱이 없습니다|App absente du Mac|App ist auf dem Mac nicht installiert|La app no está instalada en el Mac|O app não está instalado no Mac|App non installata sul Mac|Программа не установлена на Mac
+r.not_running|Target is not running. Open it on the Mac first|目标没有运行。请先在 Mac 上打开|目標未執行。請先在 Mac 上打開|対象が起動していません。先に Mac で開いてください|대상이 실행 중이 아닙니다. 먼저 Mac에서 여세요|La cible n'est pas lancée. Ouvrez-la d'abord sur le Mac|Ziel läuft nicht. Zuerst auf dem Mac öffnen|El destino no está abierto. Ábrelo antes en el Mac|O destino não está aberto. Abra-o antes no Mac|La destinazione non è attiva. Aprila prima sul Mac|Цель не запущена. Сначала откройте её на Mac
+r.window_missing|The window is gone|找不到指定窗口|找不到指定視窗|ウインドウが見つかりません|창을 찾을 수 없습니다|La fenêtre n'existe plus|Das Fenster ist weg|La ventana ya no existe|A janela não existe mais|La finestra non c'è più|Окно не найдено
+r.tmux_missing|The tmux pane is gone|tmux 目标不存在|tmux 目標不存在|tmux の対象がありません|tmux 대상이 없습니다|Le volet tmux n'existe plus|Der tmux-Bereich ist weg|El panel tmux ya no existe|O painel tmux não existe mais|Il riquadro tmux non c'è più|Панель tmux не найдена
+r.tmux_changed|The tmux pane is running something else|tmux 窗格里不是指定的助手|tmux 窗格裡不是指定的助理|tmux の対象で別のものが動いています|tmux 대상에서 다른 것이 실행 중입니다|Le volet tmux exécute autre chose|Im tmux-Bereich läuft etwas anderes|El panel tmux ejecuta otra cosa|O painel tmux executa outra coisa|Nel riquadro tmux è attivo altro|В панели tmux запущено другое
+r.tmux_detached|No terminal is attached to that tmux session|tmux 会话没有打开的终端|tmux 工作階段沒有打開的終端機|その tmux セッションを表示中の端末がありません|그 tmux 세션을 연 터미널이 없습니다|Aucun terminal n'affiche cette session tmux|Kein Terminal zeigt diese tmux-Sitzung|Ningún terminal muestra esa sesión tmux|Nenhum terminal mostra essa sessão tmux|Nessun terminale mostra quella sessione tmux|Сеанс tmux не открыт ни в одном терминале
+r.cli_missing|This command-line assistant is not installed on the Mac|Mac 上没有安装这个命令行助手|Mac 上沒有安裝這個命令列助理|このコマンドラインアシスタントは Mac にありません|이 명령줄 도우미가 Mac에 없습니다|Cet assistant en ligne de commande n'est pas installé sur le Mac|Dieser Befehlszeilen-Assistent fehlt auf dem Mac|Este asistente de línea de comandos no está en el Mac|Este assistente de linha de comando não está no Mac|Questo assistente a riga di comando non è sul Mac|Этот консольный помощник не установлен на Mac
+r.cli_none|Nothing started by NT9 is running. Use New first|没有由 NT9 启动的会话。先用“新开”|沒有由 NT9 啟動的工作階段。先用「新開」|NT9 が起動したものはありません。先に新規で開いてください|NT9이 시작한 항목이 없습니다. 먼저 새로 여세요|Rien n'a été lancé par NT9. Ouvrez d'abord une session|NT9 hat nichts gestartet. Zuerst neu öffnen|NT9 no ha iniciado nada. Abre antes una sesión|O NT9 não iniciou nada. Abra antes uma sessão|NT9 non ha avviato nulla. Apri prima una sessione|NT9 ничего не запускал. Сначала откройте сеанс
+r.cli_exited|The assistant quit at once. Run it in a terminal on the Mac to see why|助手启动后立即退出。请在 Mac 终端里手动运行查看原因|助理啟動後立即結束。請在 Mac 終端機手動執行查看原因|起動直後に終了しました。Mac の端末で実行して原因を確認してください|시작하자마자 종료되었습니다. Mac 터미널에서 실행해 원인을 확인하세요|L'assistant s'est fermé aussitôt. Lancez-le dans un terminal du Mac pour comprendre|Der Assistent endete sofort. Im Terminal auf dem Mac starten, um den Grund zu sehen|El asistente se cerró enseguida. Ejecútalo en un terminal del Mac para ver la causa|O assistente fechou na hora. Execute-o em um terminal do Mac para ver o motivo|L'assistente si è chiuso subito. Avvialo in un terminale sul Mac per capire perché|Помощник сразу завершился. Запустите его в терминале на Mac, чтобы узнать причину
+r.cwd_missing|The working folder does not exist|工作目录不存在|工作目錄不存在|作業フォルダがありません|작업 폴더가 없습니다|Le dossier de travail n'existe pas|Der Arbeitsordner existiert nicht|La carpeta de trabajo no existe|A pasta de trabalho não existe|La cartella di lavoro non esiste|Рабочая папка не существует
+r.session_unset|No session chosen to resume|还没有指定要恢复的会话|尚未指定要恢復的工作階段|再開するセッションが未指定です|재개할 세션이 지정되지 않았습니다|Aucune session à reprendre|Keine Sitzung zum Fortsetzen gewählt|No hay sesión elegida para reanudar|Nenhuma sessão escolhida para retomar|Nessuna sessione scelta da riprendere|Не выбран сеанс для возобновления
+r.session_missing|No saved session with that ID|找不到这个会话的记录|找不到這個工作階段的紀錄|その ID のセッションが見つかりません|해당 ID의 저장된 세션이 없습니다|Aucune session enregistrée avec cet ID|Keine gespeicherte Sitzung mit dieser ID|No hay sesión guardada con ese ID|Não há sessão salva com esse ID|Nessuna sessione salvata con quell'ID|Нет сохранённого сеанса с таким ID
+r.session_busy|That session is open elsewhere. No second copy was started|这个会话正在别处运行，未重复启动|這個工作階段正在別處執行，未重複啟動|そのセッションは別の場所で使用中です。二重には開きません|그 세션은 다른 곳에서 열려 있어 새로 시작하지 않았습니다|Session déjà ouverte ailleurs. Aucune copie lancée|Sitzung ist anderswo offen. Keine zweite Kopie gestartet|La sesión está abierta en otro sitio. No se inició otra copia|A sessão está aberta em outro lugar. Nenhuma cópia iniciada|La sessione è aperta altrove. Nessuna seconda copia avviata|Сеанс открыт в другом месте. Вторая копия не запущена
+r.session_unsure|Another Pi runs in the same folder and may have this session open. Not started|同一目录有其他 Pi 在运行，无法确认会话是否已打开，未启动|同一目錄有其他 Pi 在執行，無法確認工作階段是否已打開，未啟動|同じフォルダで別の Pi が動作中です。使用中の可能性があるため開きません|같은 폴더에서 다른 Pi가 실행 중입니다. 이미 열려 있을 수 있어 시작하지 않았습니다|Un autre Pi tourne dans ce dossier et a peut-être ouvert la session. Non lancé|Ein anderes Pi läuft im selben Ordner und nutzt die Sitzung evtl. Nicht gestartet|Otro Pi usa la misma carpeta y quizá esta sesión. No se inició|Outro Pi usa a mesma pasta e talvez esta sessão. Não iniciado|Un altro Pi usa la stessa cartella e forse questa sessione. Non avviato|В той же папке работает другой Pi, сеанс может быть открыт. Не запущено
+r.session_unverified|Opened, but the session ID was not confirmed. Check the Mac|已打开，但会话编号未能确认。请看 Mac|已打開，但工作階段編號未能確認。請看 Mac|開きましたが、セッション ID を確認できません。Mac を見てください|열었지만 세션 ID를 확인하지 못했습니다. Mac을 확인하세요|Ouvert, mais l'ID de session n'est pas confirmé. Regardez le Mac|Geöffnet, aber Sitzungs-ID unbestätigt. Auf dem Mac prüfen|Abierto, pero sin confirmar el ID de sesión. Mira el Mac|Aberto, mas o ID da sessão não foi confirmado. Veja o Mac|Aperto, ma l'ID della sessione non è confermato. Guarda il Mac|Открыто, но ID сеанса не подтверждён. Проверьте Mac
+r.terminal_missing|The chosen terminal app is not installed|Mac 上没有配置的终端应用|Mac 上沒有設定的終端機應用程式|選択した端末アプリがありません|선택한 터미널 앱이 없습니다|L'app de terminal choisie n'est pas installée|Die gewählte Terminal-App fehlt|La app de terminal elegida no está instalada|O app de terminal escolhido não está instalado|L'app terminale scelta non è installata|Выбранный терминал не установлен
+r.terminal_failed|The terminal window did not open|终端窗口没有打开|終端機視窗沒有打開|端末のウインドウが開きませんでした|터미널 창이 열리지 않았습니다|La fenêtre du terminal ne s'est pas ouverte|Das Terminalfenster ging nicht auf|La ventana del terminal no se abrió|A janela do terminal não abriu|La finestra del terminale non si è aperta|Окно терминала не открылось
+r.no_tmux|tmux is not installed on the Mac|Mac 上没有 tmux|Mac 上沒有 tmux|Mac に tmux がありません|Mac에 tmux가 없습니다|tmux n'est pas installé sur le Mac|tmux ist auf dem Mac nicht installiert|tmux no está instalado en el Mac|O tmux não está instalado no Mac|tmux non è installato sul Mac|tmux не установлен на Mac
+r.no_place|No place to go back to. Hold to resume or start one|没有可切换的位置。长按可恢复或新开|沒有可切換的位置。長按可恢復或新開|戻れる場所がありません。長押しで再開か新規|돌아갈 위치가 없습니다. 길게 눌러 재개하거나 새로 여세요|Aucun endroit où revenir. Appui long pour reprendre ou ouvrir|Kein Ort zum Zurückkehren. Halten zum Fortsetzen oder Öffnen|No hay adónde volver. Mantén pulsado para reanudar o abrir|Não há para onde voltar. Segure para retomar ou abrir|Nessuna posizione a cui tornare. Tieni premuto per riprendere o aprire|Возвращаться некуда. Удерживайте, чтобы возобновить или открыть
+r.place_gone|That place is no longer recorded|这个位置已不在记录里|這個位置已不在紀錄裡|その場所の記録はもうありません|그 위치는 더 이상 기록에 없습니다|Cet endroit n'est plus enregistré|Dieser Ort ist nicht mehr gespeichert|Ese lugar ya no está registrado|Esse local não está mais registrado|Quella posizione non è più registrata|Этого места больше нет в списке
+r.place_exited|It has quit. Hold the top key and resume it from all places|助手已退出。长按顶行，在全部位置里恢复|助理已結束。長按頂列，在全部位置裡恢復|終了しています。上段を長押しして一覧から再開してください|종료되었습니다. 맨 위를 길게 눌러 전체 위치에서 재개하세요|Il est fermé. Appui long en haut, puis reprenez-le dans la liste|Beendet. Oben halten und in der Liste fortsetzen|Se cerró. Mantén pulsado arriba y reanúdalo en la lista|Foi encerrado. Segure no topo e retome pela lista|È chiuso. Tieni premuto in alto e riprendilo dall'elenco|Завершён. Удерживайте верх и возобновите из списка
+r.place_running|That session is running. Switch to it instead|这个会话已在运行，请直接切换|這個工作階段已在執行，請直接切換|そのセッションは動作中です。切り替えてください|그 세션은 실행 중입니다. 전환하세요|Cette session tourne déjà. Affichez-la plutôt|Diese Sitzung läuft. Stattdessen dorthin wechseln|Esa sesión está activa. Cambia a ella|Essa sessão está ativa. Mude para ela|Quella sessione è attiva. Passa a quella|Сеанс уже работает. Перейдите к нему
+r.place_moved|Its tmux session moved to another window. Click it once on the Mac|tmux 会话换了终端窗口。在 Mac 上点一次它即可恢复识别|tmux 工作階段換了終端機視窗。在 Mac 上點一下即可恢復辨識|tmux セッションが別のウインドウに移りました。Mac で一度クリックしてください|tmux 세션이 다른 창으로 옮겨졌습니다. Mac에서 한 번 클릭하세요|Sa session tmux a changé de fenêtre. Cliquez-la une fois sur le Mac|Die tmux-Sitzung ist in einem anderen Fenster. Einmal auf dem Mac anklicken|Su sesión tmux cambió de ventana. Haz clic en ella en el Mac|A sessão tmux mudou de janela. Clique nela uma vez no Mac|La sessione tmux ha cambiato finestra. Fai clic su di essa sul Mac|Сеанс tmux перешёл в другое окно. Щёлкните его один раз на Mac
+r.place_unverified|Tried to switch, but the place was not confirmed. Check the Mac|已尝试切换，未能确认位置。请看 Mac|已嘗試切換，未能確認位置。請看 Mac|切り替えましたが、場所を確認できません。Mac を見てください|전환을 시도했지만 위치를 확인하지 못했습니다. Mac을 확인하세요|Tentative faite, mais position non confirmée. Regardez le Mac|Wechsel versucht, Ort unbestätigt. Auf dem Mac prüfen|Se intentó cambiar, pero sin confirmar el lugar. Mira el Mac|Tentou mudar, mas o local não foi confirmado. Veja o Mac|Passaggio tentato, ma posizione non confermata. Guarda il Mac|Переход выполнен, но место не подтверждено. Проверьте Mac
+r.window_hidden|The window is in a background tab|窗口在后台标签页里，无法直接切换|視窗在背景分頁裡，無法直接切換|ウインドウが背面のタブにあります|창이 배경 탭에 있습니다|La fenêtre est dans un onglet en arrière-plan|Das Fenster liegt in einem Hintergrund-Tab|La ventana está en una pestaña de fondo|A janela está em uma aba em segundo plano|La finestra è in un pannello in secondo piano|Окно находится в фоновой вкладке
+r.just_changed|The places just changed. Tap again|位置刚刚变化，请再点一次|位置剛剛變化，請再點一次|場所が変わりました。もう一度タップしてください|위치가 방금 바뀌었습니다. 다시 탭하세요|Les positions viennent de changer. Touchez encore|Die Orte haben sich geändert. Erneut tippen|Los lugares acaban de cambiar. Toca otra vez|Os locais acabaram de mudar. Toque de novo|Le posizioni sono appena cambiate. Tocca di nuovo|Места только что изменились. Нажмите ещё раз
+r.no_accessibility|Allow the terminal running NT9 in Accessibility settings|Mac 未授权辅助功能。在系统设置里允许启动 NT9 的终端|Mac 未授權輔助使用。請在系統設定裡允許啟動 NT9 的終端機|アクセシビリティ設定で、NT9 を実行中の端末を許可してください|손쉬운 사용 설정에서 NT9을 실행하는 터미널을 허용하세요|Autorisez le terminal de NT9 dans les réglages Accessibilité|Terminal von NT9 in den Bedienungshilfen erlauben|Permite el terminal de NT9 en los ajustes de Accesibilidad|Permita o terminal do NT9 nos ajustes de Acessibilidade|Consenti il terminale di NT9 nelle impostazioni Accessibilità|Разрешите терминал с NT9 в настройках Универсального доступа
+r.no_post_access|Allow sending keys in Accessibility settings|Mac 未授权发送按键。在系统设置的辅助功能里允许|Mac 未授權傳送按鍵。請在系統設定的輔助使用裡允許|アクセシビリティ設定でキー送信を許可してください|손쉬운 사용 설정에서 키 입력 전송을 허용하세요|Autorisez l'envoi de touches dans les réglages Accessibilité|Tasteneingaben in den Bedienungshilfen erlauben|Permite enviar teclas en los ajustes de Accesibilidad|Permita o envio de teclas nos ajustes de Acessibilidade|Consenti l'invio di tasti nelle impostazioni Accessibilità|Разрешите отправку клавиш в настройках Универсального доступа
+r.screen_locked|The Mac is locked|Mac 已锁屏|Mac 已鎖定|Mac はロック中です|Mac이 잠겨 있습니다|Le Mac est verrouillé|Der Mac ist gesperrt|El Mac está bloqueado|O Mac está bloqueado|Il Mac è bloccato|Mac заблокирован
+r.secure_input|Password entry is active. Refused|密码输入中，已拒绝|密碼輸入中，已拒絕|パスワード入力中のため拒否しました|암호 입력 중이라 거부했습니다|Saisie de mot de passe en cours. Refusé|Passworteingabe aktiv. Abgelehnt|Se está escribiendo una contraseña. Rechazado|Senha sendo digitada. Recusado|Inserimento password in corso. Rifiutato|Идёт ввод пароля. Отклонено
+r.no_hotkey|No system shortcut for this desktop|系统没有启用这个桌面的快捷键|系統沒有啟用這個桌面的快速鍵|このデスクトップのショートカットがありません|이 데스크탑의 시스템 단축키가 없습니다|Aucun raccourci système pour ce bureau|Kein Systemkürzel für diesen Desktop|No hay atajo del sistema para este escritorio|Não há atalho do sistema para esta mesa|Nessuna scorciatoia di sistema per questa scrivania|Нет системного сочетания для этого стола
+r.no_space|That desktop does not exist|没有这个桌面|沒有這個桌面|そのデスクトップはありません|그 데스크탑은 없습니다|Ce bureau n'existe pas|Diesen Desktop gibt es nicht|Ese escritorio no existe|Essa mesa não existe|Quella scrivania non esiste|Такого стола нет
+r.no_history|No previous desktop yet|还没有上一个桌面|還沒有上一個桌面|直前のデスクトップはまだありません|아직 이전 데스크탑이 없습니다|Pas encore de bureau précédent|Noch kein vorheriger Desktop|Aún no hay escritorio anterior|Ainda não há mesa anterior|Ancora nessuna scrivania precedente|Предыдущего стола пока нет
+r.unknown_focus|Cannot identify the focused field. Refused|看不清当前输入位置，已拒绝|無法辨識目前輸入位置，已拒絕|入力先を特定できないため拒否しました|입력 위치를 확인할 수 없어 거부했습니다|Champ actif non identifié. Refusé|Eingabefeld nicht erkannt. Abgelehnt|No se identifica el campo activo. Rechazado|Campo ativo não identificado. Recusado|Campo attivo non identificato. Rifiutato|Не удалось определить поле ввода. Отклонено
+r.not_authorized|This app is not allowed to receive phrases|当前应用未授权接收短语|目前應用程式未授權接收常用語|このアプリは定型文の入力を許可されていません|이 앱은 문구를 받을 수 없습니다|Cette app n'est pas autorisée à recevoir des phrases|Diese App darf keine Texte empfangen|Esta app no puede recibir frases|Este app não pode receber frases|Questa app non può ricevere frasi|Этой программе нельзя вводить фразы
+r.terminal|Focus is in a terminal. Refused|焦点在终端，已拒绝|焦點在終端機，已拒絕|端末が前面のため拒否しました|터미널에 포커스가 있어 거부했습니다|Le terminal est actif. Refusé|Fokus liegt im Terminal. Abgelehnt|El foco está en un terminal. Rechazado|O foco está em um terminal. Recusado|Il focus è su un terminale. Rifiutato|Фокус в терминале. Отклонено
+r.has_draft|The field has a draft. Nothing was sent|输入框里有草稿，未发送|輸入框裡有草稿，未送出|入力欄に下書きがあるため送信していません|입력란에 초안이 있어 보내지 않았습니다|Le champ contient un brouillon. Rien n'a été envoyé|Im Feld steht ein Entwurf. Nichts gesendet|El campo tiene un borrador. No se envió nada|O campo tem um rascunho. Nada foi enviado|Il campo contiene una bozza. Nulla è stato inviato|В поле есть черновик. Ничего не отправлено
+r.prompt_unclear|The assistant is not at an empty prompt. Nothing was sent|助手不在空白输入状态，未发送|助理不在空白輸入狀態，未送出|アシスタントの入力欄が空ではないため送信していません|도우미의 입력란이 비어 있지 않아 보내지 않았습니다|L'assistant n'attend pas de saisie. Rien n'a été envoyé|Der Assistent wartet nicht auf Eingabe. Nichts gesendet|El asistente no espera entrada. No se envió nada|O assistente não aguarda entrada. Nada foi enviado|L'assistente non attende input. Nulla è stato inviato|Помощник не ждёт ввода. Ничего не отправлено
+r.target_changed|The target changed. Stopped|目标中途变化，已停止|目標中途變化，已停止|対象が変わったため停止しました|대상이 바뀌어 중지했습니다|La cible a changé. Arrêté|Ziel hat sich geändert. Gestoppt|El destino cambió. Detenido|O destino mudou. Parado|La destinazione è cambiata. Fermato|Цель изменилась. Остановлено
+r.insert_unverified|The phrase may be in the field, not submitted. Check the Mac|短语可能已填入，未提交。请看 Mac|常用語可能已填入，未提交。請看 Mac|入力された可能性がありますが未送信です。Mac を見てください|문구가 입력되었을 수 있으나 제출하지 않았습니다. Mac을 확인하세요|La phrase est peut-être dans le champ, non validée. Regardez le Mac|Text steht evtl. im Feld, nicht abgeschickt. Auf dem Mac prüfen|La frase puede estar en el campo, sin enviar. Mira el Mac|A frase pode estar no campo, sem envio. Veja o Mac|La frase può essere nel campo, non inviata. Guarda il Mac|Фраза, возможно, введена, но не отправлена. Проверьте Mac
+r.submit_unverified|Submit was sent but not confirmed. Check the Mac|已按提交，结果未确认。请看 Mac|已按提交，結果未確認。請看 Mac|送信しましたが確認できません。Mac を見てください|제출했지만 확인되지 않았습니다. Mac을 확인하세요|Validation envoyée mais non confirmée. Regardez le Mac|Absenden unbestätigt. Auf dem Mac prüfen|Envío sin confirmar. Mira el Mac|Envio não confirmado. Veja o Mac|Invio non confermato. Guarda il Mac|Отправка не подтверждена. Проверьте Mac
+r.range_unsupported|This editor does not support that deletion|当前编辑器不支持此删除操作|目前編輯器不支援此刪除操作|このエディタではその削除を使えません|이 편집기는 해당 삭제를 지원하지 않습니다|Cet éditeur ne permet pas cet effacement|Dieser Editor unterstützt das Löschen nicht|Este editor no admite ese borrado|Este editor não permite essa exclusão|Questo editor non supporta quella cancellazione|Редактор не поддерживает такое удаление
+r.too_large|Too much text to clear|内容太长，不清空|內容太長，不清空|長すぎるため消去しません|내용이 너무 길어 지우지 않습니다|Trop de texte à effacer|Zu viel Text zum Leeren|Demasiado texto para borrar|Texto demais para limpar|Troppo testo da cancellare|Слишком много текста
+r.nothing|Nothing to delete|没有可删除的内容|沒有可刪除的內容|削除するものがありません|삭제할 내용이 없습니다|Rien à effacer|Nichts zu löschen|Nada que borrar|Nada para apagar|Nulla da cancellare|Нечего удалять
+r.nothing_copied|The clipboard did not change|剪贴板没有变化|剪貼簿沒有變化|クリップボードは変わっていません|클립보드가 바뀌지 않았습니다|Le presse-papiers n'a pas changé|Zwischenablage unverändert|El portapapeles no cambió|A área de transferência não mudou|Gli appunti non sono cambiati|Буфер обмена не изменился
+r.dictate_unset|No dictation shortcut is set on the Mac|Mac 上还没有配置听写热键|Mac 上尚未設定聽寫快速鍵|Mac に音声入力のショートカットが未設定です|Mac에 받아쓰기 단축키가 없습니다|Aucun raccourci de dictée sur le Mac|Kein Diktat-Kürzel auf dem Mac eingerichtet|No hay atajo de dictado en el Mac|Não há atalho de ditado no Mac|Nessuna scorciatoia di dettatura sul Mac|На Mac не задано сочетание для диктовки
+r.hold_unavailable|This shortcut only toggles, so hold to talk is off. Press again to stop|这个热键只能切换，按住说话不可用。再按一次停止|這個快速鍵只能切換，按住說話無法使用。再按一次停止|このキーは切り替え専用です。もう一度押すと停止します|이 단축키는 전환만 됩니다. 다시 누르면 중지합니다|Ce raccourci bascule seulement. Appuyez encore pour arrêter|Dieses Kürzel schaltet nur um. Zum Beenden erneut drücken|Este atajo solo alterna. Pulsa otra vez para parar|Este atalho só alterna. Pressione de novo para parar|Questa scorciatoia solo commuta. Premi di nuovo per fermare|Это сочетание только переключает. Нажмите ещё раз для остановки
+r.latch_unavailable|This shortcut is hold to talk only. Released|这个热键只能按住说话，松开已停止|這個快速鍵只能按住說話，放開已停止|このキーは押している間だけ有効です。離したので停止しました|이 단축키는 누르는 동안만 작동합니다. 떼어서 중지했습니다|Ce raccourci exige un appui maintenu. Relâché|Dieses Kürzel wirkt nur beim Halten. Losgelassen|Este atajo solo funciona al mantenerlo. Soltado|Este atalho só funciona enquanto pressionado. Solto|Questa scorciatoia funziona solo tenendo premuto. Rilasciato|Работает только при удержании. Отпущено
+r.bad_hotkey|The dictation shortcut is invalid|听写热键写法有误|聽寫快速鍵寫法有誤|音声入力のショートカットが正しくありません|받아쓰기 단축키가 잘못되었습니다|Le raccourci de dictée n'est pas valable|Das Diktat-Kürzel ist ungültig|El atajo de dictado no es válido|O atalho de ditado é inválido|La scorciatoia di dettatura non è valida|Сочетание для диктовки неверно
+r.expired|Too late. The command was dropped|网络延迟过大，指令已作废|網路延遲過大，指令已作廢|遅延が大きいため取り消しました|지연이 커서 명령을 취소했습니다|Trop tard. Commande abandonnée|Zu spät. Befehl verworfen|Demasiado tarde. Orden descartada|Tarde demais. Comando descartado|Troppo tardi. Comando scartato|Слишком поздно. Команда отменена
+r.duplicate|Duplicate ignored|重复指令，已忽略|重複指令，已忽略|重複のため無視しました|중복되어 무시했습니다|Doublon ignoré|Doppelt, ignoriert|Duplicado, ignorado|Duplicado, ignorado|Duplicato ignorato|Повтор пропущен
+r.rate_limited|Too fast. Ignored|操作太快，已忽略|操作太快，已忽略|速すぎるため無視しました|너무 빨라 무시했습니다|Trop rapide. Ignoré|Zu schnell. Ignoriert|Demasiado rápido. Ignorado|Rápido demais. Ignorado|Troppo veloce. Ignorato|Слишком быстро. Пропущено
+r.helper_down|The Mac helper is not running|Mac 端辅助进程未运行|Mac 端輔助程式未執行|Mac の補助プログラムが動いていません|Mac 보조 프로그램이 실행 중이 아닙니다|Le programme auxiliaire du Mac est arrêté|Das Hilfsprogramm auf dem Mac läuft nicht|El programa auxiliar del Mac no está activo|O programa auxiliar do Mac não está ativo|Il programma ausiliario sul Mac non è attivo|Вспомогательная программа на Mac не запущена
+r.dry_run|Dry run. The Mac did nothing|演练模式，Mac 未执行|演練模式，Mac 未執行|練習モードです。Mac は何もしていません|연습 모드입니다. Mac은 아무것도 하지 않았습니다|Mode d'essai. Le Mac n'a rien fait|Probemodus. Der Mac hat nichts getan|Modo de prueba. El Mac no hizo nada|Modo de teste. O Mac não fez nada|Modalità di prova. Il Mac non ha fatto nulla|Пробный режим. Mac ничего не сделал
+r.desktop_unset|No desktop app linked|尚未绑定桌面应用|尚未綁定桌面應用程式|デスクトップアプリが未設定です|연결된 데스크탑 앱이 없습니다|Aucune app de bureau liée|Keine Desktop-App verknüpft|No hay app de escritorio vinculada|Nenhum app de mesa vinculado|Nessuna app desktop collegata|Приложение не привязано
+r.window_unverified|Target window is not in front|目标窗口未到前台|目標視窗未到最前|対象のウインドウが前面にありません|대상 창이 앞에 없습니다|La fenêtre visée n'est pas au premier plan|Zielfenster ist nicht im Vordergrund|La ventana no está en primer plano|A janela não está em primeiro plano|La finestra non è in primo piano|Нужное окно не на переднем плане
+r.no_confirm|Sent. The Mac did not confirm|已发出，Mac 未确认结果|已送出，Mac 未確認結果|送信しましたが、Mac の確認がありません|보냈지만 Mac이 확인하지 않았습니다|Envoyé. Le Mac n'a pas confirmé|Gesendet. Der Mac hat nicht bestätigt|Enviado. El Mac no confirmó|Enviado. O Mac não confirmou|Inviato. Il Mac non ha confermato|Отправлено. Mac не подтвердил
+r.internal|The Mac reported an error|Mac 端出错，未执行|Mac 端出錯，未執行|Mac でエラーが発生しました|Mac에서 오류가 발생했습니다|Le Mac a signalé une erreur|Der Mac hat einen Fehler gemeldet|El Mac informó de un error|O Mac informou um erro|Il Mac ha segnalato un errore|Mac сообщил об ошибке
+`.trim().split('\n')){const [k,...v]=l.split('|');TEXT[k]=v}
+/* i18n:end */
+const t=(k,v={})=>{const row=TEXT[k]||[];let s=row[LANGS.indexOf(lang)]||row[0]||'';for(const n in v)s=s.replaceAll('{'+n+'}',()=>v[n]);return s};
+const why=r=>t(TEXT[`r.${r}`]?`r.${r}`:'r.internal');
 
 /* ---------- view state ---------- */
-const KEYS=[['Agent','agent','智能体'],['Workspace','ws','工作区'],['Magic Key','magic','魔法键'],['Backspace','del','退格'],['Dictate','mic','听写']];
+const KEYS=[['agent','agent'],['ws','ws'],['magic','magic'],['del','del'],['dict','mic']];
 const BASES=KEYS.slice(0,3).map(k=>k[1]);
 let T={lockMs:1000,longMs:500,doubleMs:250,quickDeleteMs:10000};
 let S=null,hostName='',live=false,linkText='';
@@ -371,13 +615,13 @@ function buzz(){if(store.get('buzz','1')==='1'&&navigator.vibrate)try{navigator.
 const cell=(attr,cls,inner,label)=>'<button class="cell '+cls+'" '+attr+' aria-label="'+esc(label)+'">'+inner+'</button>';
 
 function render(){
- document.documentElement.dataset.theme=theme;document.documentElement.lang=lang==='en'?'en':'zh-CN';
+ document.documentElement.dataset.theme=theme;document.documentElement.lang=lang;
  $('meta[name=theme-color]').content={cool:'#101b22',mono:'#141414',warm:'#201611'}[theme]||'#101b22';
  app.classList.toggle('live',live);
- $('#gear').innerHTML=ico('settings');$('#gear').setAttribute('aria-label',t('设置','Settings'));
+ $('#gear').innerHTML=ico('settings');$('#gear').setAttribute('aria-label',t('settings'));
  if(allOf&&!channels().some(x=>x.cli===allOf))allOf=null; // it left while its places were open
- $('#mode').textContent={agent:allOf?meta(allOf)[0]:t('智能体','Agent'),magic:t('魔法键','Magic Key'),ws:t('工作区','Workspace'),del:t('快速删除','Quick delete'),pad:deck==='browser'?t('浏览器','Browser'):deck==='editor'?t('编辑器','Editor'):t('触控板','Trackpad'),dict:t('听写','Dictate')}[mode];
- const recall=mode==='agent'&&S?.recall;$('#host').textContent=hostName+(recall&&recall.unsure?' · '+t('当前位置未确认','Current place unknown'):'');
+ $('#mode').textContent={agent:allOf?meta(allOf)[0]:t('key.agent'),magic:t('key.magic'),ws:t('key.ws'),del:t('mode.del'),pad:deck==='browser'?t('m.1'):deck==='editor'?t('m.4'):t('mode.pad'),dict:t('key.dict')}[mode];
+ const recall=mode==='agent'&&S?.recall;$('#host').textContent=hostName+(recall&&recall.unsure?' · '+t('unsure'):'');
  drawTabs();
  app.classList.toggle('mouseDeck',mode==='pad');
  $('#laneTools').hidden=true;
@@ -386,19 +630,19 @@ function render(){
   const current=channels().flatMap(x=>x.places.map(p=>[x.cli,p])).find(([,p])=>p.id===recall.here);
   $('#host').textContent=current?nick(current[0])+' / '+current[1].name+' · '+spot(current[1]):hostName;
  }
- $('#more').hidden=!recall;$('#more').textContent=allOf?t('返回','Back'):t('全部','All');
- $('#link').textContent=live?mediumLabel()+' · '+t('已连接','Connected'):linkText||t('未连接','Offline');
+ $('#more').hidden=!recall;$('#more').textContent=allOf?t('back'):t('all');
+ $('#link').textContent=live?mediumLabel()+' · '+t('connected'):linkText||t('notConnected');
  const active=BASES.includes(mode)?BASES.indexOf(mode):mode==='dict'?4:3;
- document.querySelectorAll('.key').forEach((k,i)=>{k.querySelector('span').textContent=t(KEYS[i][2],KEYS[i][0]);k.classList.toggle('on',i===active);k.setAttribute('aria-pressed',i===active);k.setAttribute('aria-disabled',!live)});
+ document.querySelectorAll('.key').forEach((k,i)=>{k.querySelector('span').textContent=t(`key.${KEYS[i][0]}`);k.classList.toggle('on',i===active);k.setAttribute('aria-pressed',i===active);k.setAttribute('aria-disabled',!live)});
  panel.innerHTML=({agent:agentView,magic:magicView,ws:wsView,del:delView,pad:padView,dict:dictView})[mode]();
  dirty=false;stampCells();pending.forEach(p=>mark(p,p.cls));
  if($('#timer'))$('#timer').style.animationDuration=T.quickDeleteMs+'ms';
 }
 const nine=f=>'<div class="grid">'+Array.from({length:9},(_,i)=>f(i+1)).join('')+'</div>';
-const verb=d=>({activate:t('切换','Switch to'),launch:t('新开','New'),resume:t('恢复','Resume')})[d];
-const short={cli_none:['无运行中','None running'],session_unset:['未指定会话','No session set'],cli_missing:['未安装','Not installed']};
+const verb=d=>t(`verb.${d}`);
+const short={cli_none:'none',session_unset:'session',cli_missing:'missing'};
 // A disabled cell keeps its verb, so the same assistant in three rows stays distinguishable.
-const agentNote=a=>!a.do?(a.enabled?a.target:why(a.reason)):verb(a.do)+' · '+(a.enabled?a.target+(a.session?' '+a.session:''):short[a.reason]?t(...short[a.reason]):why(a.reason));
+const agentNote=a=>!a.do?(a.enabled?a.target:why(a.reason)):verb(a.do)+' · '+(a.enabled?a.target+(a.session?' '+a.session:''):short[a.reason]?t(`short.${short[a.reason]}`):why(a.reason));
 const glyph=k=>k==='pi'?'<b class="glyph">π</b>':ico(k);
 /* Agent Recall: the top row walks back through one assistant, the two rows below go straight to a place. */
 const CLI={claude:['Claude Code','claude',1,'Claude'],codex:['Codex','code',2,'Codex'],pi:['Pi','pi',3,'Pi'],'dsh-tui':['DSH TUI','code',4,'DSH']};
@@ -432,7 +676,7 @@ function drawTabs(){
  const key=on?JSON.stringify([lang,rest.map(x=>x.cli)]):'';
  if(key!==tabKey){ // rebuilt only when the list changes, so an update cannot swallow a tap
   tabKey=key;
-  el.innerHTML=on?rest.map(({cli:c})=>'<button class="tab" data-tail="'+esc(c)+'" data-c="'+meta(c)[2]+'" aria-label="'+esc(t('第四列显示 ','Fourth column: ')+meta(c)[0])+'">'+esc(nick(c))+'</button>').join(''):'';
+  el.innerHTML=on?rest.map(({cli:c})=>'<button class="tab" data-tail="'+esc(c)+'" data-c="'+meta(c)[2]+'" aria-label="'+esc(t('tab.fourth',{x:meta(c)[0]}))+'">'+esc(nick(c))+'</button>').join(''):'';
  }
  if(on)[...el.children].forEach((b,i)=>{const x=rest[i];
   b.setAttribute('aria-pressed',x===pick);
@@ -449,13 +693,13 @@ $('#tabs').onclick=e=>{const b=e.target.closest('[data-tail]');if(b)pickTail(b.d
 const tailBusy=el=>mode==='agent'&&!allOf&&performance.now()-tailAt<250&&el.dataset.lane==='3';
 let allOf=null,page=0,dirty=false,stamps=[];
 const who=c=>'<span class="who">'+(c==='pi'?'<i>π</i>':ico(meta(c)[1]))+(known(c)?meta(c)[0]:'<span>'+esc(c)+'</span>')+'</span>';
-const desk=p=>p.desktop?t('桌面 ','Desktop ')+p.desktop:t('桌面未知','Desktop unknown');
+const desk=p=>p.desktop?t('desk.n',{n:p.desktop}):t('desk.unknown');
 const spot=p=>desk(p)+(p.pane?' · '+p.pane:p.tty?' · '+p.tty:'');
 const colour=(c,html)=>html.replace('<button ','<button data-c="'+meta(c)[2]+'" ');
 function placeCell(c,p){
  const here=p.id===S.recall.here;
- if(!p.live)return colour(c,cell('data-act="recall.resume" data-place="'+p.id+'"','gone','<strong>'+t('恢复 · ','Resume · ')+esc(p.name)+'</strong><small>'+t('已退出 · 会话 ','Quit · session ')+esc(p.session)+'</small>',t('恢复 ','Resume ')+p.name));
- return colour(c,cell('data-act="recall.go" data-place="'+p.id+'"'+(p.reason?' data-no="'+p.reason+'"':''),(here?'cur':'')+(p.reason?' off':''),'<strong>'+esc(p.name)+'</strong><small>'+(here?t('当前 · ','Here · '):'')+esc(p.reason?why(p.reason):spot(p))+'</small>',meta(c)[0]+' '+p.name+' '+spot(p)));
+ if(!p.live)return colour(c,cell('data-act="recall.resume" data-place="'+p.id+'"','gone','<strong>'+esc(t('place.resume',{x:p.name}))+'</strong><small>'+esc(t('place.quit',{x:p.session}))+'</small>',t('place.resume',{x:p.name})));
+ return colour(c,cell('data-act="recall.go" data-place="'+p.id+'"'+(p.reason?' data-no="'+p.reason+'"':''),(here?'cur':'')+(p.reason?' off':''),'<strong>'+esc(p.name)+'</strong><small>'+(here?t('here')+' · ':'')+esc(p.reason?why(p.reason):spot(p))+'</small>',meta(c)[0]+' '+p.name+' '+spot(p)));
 }
 function recallView(){
  const R=S.recall,{fixed,pick}=lanes(),shown=pick?.cli||'';
@@ -463,25 +707,25 @@ function recallView(){
  tailShown=shown;
  const columns=[...fixed,pick].map((x,index)=>{
   const blank='<div class="vacant" aria-hidden="true">·</div>';
-  if(!x||x.missing)return ['<div class="cell off">'+esc(x?nick(x.cli):'—')+'<small>'+t('未连接','Unavailable')+'</small></div>',blank,blank,blank];
+  if(!x||x.missing)return ['<div class="cell off">'+esc(x?nick(x.cli):'—')+'<small>'+t('unavailable')+'</small></div>',blank,blank,blank];
   const c=x.cli,attr=' data-cli="'+esc(c)+'"',w=S.desktops?.[c];
   const q=x.queue.map(id=>x.places.find(p=>p.id===id)).filter(p=>p&&p.live!==false&&!p.reason);
-  const head=q[0], nextName=head?'→ '+head.name:t('无终端','No terminal');
-  const note=head?spot(head)+' · '+(x.step?x.step+'/'+x.total:t('共 ','')+q.length):t('点按查看','Tap to view');
+  const head=q[0], nextName=head?'→ '+head.name:t('noTerminal');
+  const note=head?spot(head)+' · '+(x.step?x.step+'/'+x.total:t('n.total',{n:q.length})):t('tapView');
   const title='<span class="who">'+esc(nick(c))+'</span>';
   const first=colour(c,cell('data-act="recall.next"'+attr+(head?'':' data-no="no_place"'),'top'+(R.round===c?' round':''),title+'<strong>'+esc(nextName)+'</strong><small>'+esc(note)+'</small>',nick(c)+' '+nextName));
   const history=i=>{
    const id=x.pinned?x.pinned[i-1]:q[i]?.id;
    if(!id)return blank;
    const p=x.places.find(y=>y.id===id);
-   if(!p?.live||p.reason)return '<div class="cell off">'+title+'<small>'+t('已失效','Unavailable')+'</small></div>';
+   if(!p?.live||p.reason)return '<div class="cell off">'+title+'<small>'+t('expired')+'</small></div>';
    return placeCell(c,p).replace('<strong>',title+'<strong>');
   };
   const reason=w?.reason||(!w?'desktop_unset':'');
-  const gui=colour(c,cell('data-act="desktop.open"'+attr+(reason?' data-no="'+esc(reason)+'"':''),'gui'+(w?.active?' cur':'')+(reason?' off':''),'GUI · '+esc(reason==='desktop_unset'?t('未绑定','Unbound'):nick(c))+(w?.count>1?' × '+w.count:''),nick(c)+' Desktop'));
+  const gui=colour(c,cell('data-act="desktop.open"'+attr+(reason?' data-no="'+esc(reason)+'"':''),'gui'+(w?.active?' cur':'')+(reason?' off':''),'GUI · '+esc(reason==='desktop_unset'?t('unbound'):nick(c))+(w?.count>1?' × '+w.count:''),t('gui.open',{x:nick(c)})));
   return [first,history(1),history(2),gui].map(html=>html.replace('<button ','<button data-lane="'+index+'" '));
  });
- return '<div class="grid agents">'+[0,1,2,3].map(row=>columns.map(col=>col[row]).join('')).join('')+'</div><div id="laneHint">'+t('长按首格看全部　·　连按回溯本列所有终端　·　虚线为空位','Hold top for all · Tap repeatedly to cycle terminals · Dashes are empty')+'</div>';
+ return '<div class="grid agents">'+[0,1,2,3].map(row=>columns.map(col=>col[row]).join('')).join('')+'</div><div id="laneHint">'+t('lane.hint')+'</div>';
 }
 
 // Keep seat numbers independent of MRU. Release a seat only when its terminal exits.
@@ -504,13 +748,13 @@ function seatList(x){
 const seatNum=n=>String(n+1).padStart(2,'0');
 function findSeat(c){
  const list=seatList(channels().find(x=>x.cli===c));
- openSheet('<h1>'+esc(nick(c))+' · '+t('查编号','Find number')+'</h1><input id="seat" type="number" min="1" max="'+list.length+'"><p id="seatMsg"></p><div class="opts"><button id="backSeat">'+t('返回','Back')+'</button><button id="goSeat">'+t('查看','Show')+'</button></div>',{
+ openSheet('<h1>'+esc(nick(c))+' · '+t('find.title')+'</h1><input id="seat" type="number" min="1" max="'+list.length+'"><p id="seatMsg"></p><div class="opts"><button id="backSeat">'+t('back')+'</button><button id="goSeat">'+t('find.show')+'</button></div>',{
   '#backSeat':closeSheet,'#goSeat':()=>{
    const n=Number($('#seat').value)-1,p=list[n];
-   if(!Number.isInteger(n)||!p){$('#seatMsg').textContent=t('编号为空','Empty slot');return}
+   if(!Number.isInteger(n)||!p){$('#seatMsg').textContent=t('find.empty');return}
    closeSheet();if(allOf!==c)return;
    if(n<32){page=Math.floor(n/16);render();return}
-   openSheet('<h1>'+seatNum(n)+' · '+esc(p.name)+'</h1><p>'+esc(spot(p))+'</p><div class="opts"><button id="noSeat">'+t('返回','Back')+'</button><button id="yesSeat">'+t('切换','Switch')+'</button></div>',{
+   openSheet('<h1>'+seatNum(n)+' · '+esc(p.name)+'</h1><p>'+esc(spot(p))+'</p><div class="opts"><button id="noSeat">'+t('back')+'</button><button id="yesSeat">'+t('switch')+'</button></div>',{
     '#noSeat':closeSheet,'#yesSeat':()=>{closeSheet();if(allOf===c&&channels().find(x=>x.cli===c)?.places.some(x=>x.id===p.id&&x.live&&!x.reason)&&send('recall.go',{place:p.id})){allOf=null;render()}}});
   }
  });
@@ -522,22 +766,22 @@ function placesView(){
  const attr=' data-cli="'+esc(c)+'"';
  if(list.length<=16)page=0;
  tools.hidden=false;
- tools.innerHTML=(list.length>32?cell('data-act="locate"'+attr,'',t('查编号','Find')):'')+
-  (list.length>16?cell('data-act="page"','',page?t('上一页','Prev'):t('下一页','Next')):'')+
-  (exited.length?'<button id="restoreList">'+t('恢复','Restore')+'</button>':'')+
-  cell('data-act="recall.new"'+attr+(f.reason?' data-no="'+esc(f.reason)+'"':''),f.reason?'off':'',t('＋ 新开','＋ New'),nick(c)+' New');
+ tools.innerHTML=(list.length>32?cell('data-act="locate"'+attr,'',t('find')):'')+
+  (list.length>16?cell('data-act="page"','',page?t('page.prev'):t('page.next')):'')+
+  (exited.length?'<button id="restoreList">'+t('restore')+'</button>':'')+
+  cell('data-act="recall.new"'+attr+(f.reason?' data-no="'+esc(f.reason)+'"':''),f.reason?'off':'',t('new.plus'),t('new.x',{x:nick(c)}));
  if(exited.length)$('#restoreList').onclick=()=>{
-  openSheet('<h1>'+esc(nick(c))+' · '+t('恢复会话','Restore session')+'</h1><div class="opts">'+exited.map((p,i)=>'<button data-resume="'+i+'">'+esc(p.name)+' · '+esc(p.session)+'</button>').join('')+'</div><button id="noResume">'+t('返回','Back')+'</button>',{
+  openSheet('<h1>'+esc(nick(c))+' · '+t('restore.title')+'</h1><div class="opts">'+exited.map((p,i)=>'<button data-resume="'+i+'">'+esc(p.name)+' · '+esc(p.session)+'</button>').join('')+'</div><button id="noResume">'+t('back')+'</button>',{
    '#noResume':closeSheet,'[data-resume]':b=>{const p=exited[+b.dataset.resume];closeSheet();if(allOf===c&&channels().find(x=>x.cli===c)?.places.some(x=>x.id===p.id&&!x.live)&&send('recall.resume',{place:p.id})){allOf=null;render()}}
   });
  };
- $('#host').textContent=x.queue.length+t(' 个终端',' terminals');
+ $('#host').textContent=t('n.terminals',{n:x.queue.length});
  let out='';
  for(let i=16*page;i<16*(page+1);i++){
   const p=list[i];
   out+=p?placeCell(c,p).replace('<strong>','<strong>'+seatNum(i)+'　'):'<div></div>';
  }
- return '<div class="grid directory">'+out+'</div><div id="laneHint">'+(page+1)+' / '+(list.length>16?2:1)+'　·　'+t('固定编号，切换后位置不变','Numbers stay fixed when switching')+'</div>';
+ return '<div class="grid directory">'+out+'</div><div id="laneHint">'+(page+1)+' / '+(list.length>16?2:1)+'　·　'+t('fixedNumbers')+'</div>';
 }
 
 /* When a cell gets different content just before the finger lands, that tap was meant for something else. */
@@ -547,60 +791,61 @@ function showAll(c){allOf=c;page=0;stamps=[];render()}
 $('#more').onclick=()=>{
  if(press||pad)return;
  if(allOf){allOf=null;stamps=[];render();return}
- openSheet('<h1>'+t('全部 · 选择 Agent','All · Select agent')+'</h1><div class="opts">'+channels().map(x=>'<button data-show="'+esc(x.cli)+'">'+esc(nick(x.cli))+' · '+x.queue.length+'</button>').join('')+'</div><button id="cancelAllPlaces">'+t('返回','Back')+'</button>',{
+ openSheet('<h1>'+t('all.title')+'</h1><div class="opts">'+channels().map(x=>'<button data-show="'+esc(x.cli)+'">'+esc(nick(x.cli))+' · '+x.queue.length+'</button>').join('')+'</div><button id="cancelAllPlaces">'+t('back')+'</button>',{
  '[data-show]':b=>{closeSheet();showAll(b.dataset.show)},'#cancelAllPlaces':closeSheet});
 };
 function agentView(){if(S?.recall)return allOf?placesView():recallView();return nine(n=>{const a=S?.agents.find(x=>x.slot===n);
  return a?cell('data-act="agent.select" data-slot="'+n+'"',a.enabled?'':'off',glyph(a.icon)+'<span>'+esc(a.name)+'</span><small>'+esc(agentNote(a))+'</small>',n+' '+a.name+(a.do?' '+verb(a.do):''))
- :cell('data-act="agent.select" data-slot="'+n+'" data-no="unbound"','off','<b class="glyph">'+n+'</b><small>'+t('未配置','Not set')+'</small>',n+' '+t('未配置','Not set'))})}
+ :cell('data-act="agent.select" data-slot="'+n+'" data-no="unbound"','off','<b class="glyph">'+n+'</b><small>'+t('notSet')+'</small>',n+' '+t('notSet'))})}
 const magicTaps=new Map();
+/* Captions follow this page. What is typed follows the Mac's own phrase language, never the page. */
+const typedLang=()=>LANGS.includes(S?.prefs?.phraseLang)?S.prefs.phraseLang:'en';
+function caption(n){
+ const own=S?.magic?.find(m=>m.slot===n)?.label;if(!own)return '';
+ if(lang==='zh-CN')return own.zh;
+ return own.en===TEXT[`m.${n}`]?.[0]?t(`m.${n}`):own.en; // a name written in the host config is shown as it is
+}
+const PHRASES=[11,8,10,5,7,6];
 function magicView(){
  const button=n=>{
   const item=S?.magic.find(m=>m.slot===n);
-  const label=item?.label[lang]||t('未配置','Not set');
+  const label=caption(n)||t('notSet'),other=n>4&&item&&typedLang()!==lang;
   const attr='data-act="magic.trigger" data-slot="'+n+'"'+(item?.enabled?'':' data-no="'+(item?.reason||'unbound')+'"');
-  return cell(attr,(n>4?'ph':'')+(item?.enabled?'':' off'),'<span>'+esc(label)+'</span>',label)
+  return cell(attr+(other?' data-typed="'+typedLang().toUpperCase()+'"':''),(n>4?'ph':'')+(item?.enabled?'':' off'),'<span>'+esc(label)+'</span>',label+(other?' · '+NATIVE[LANGS.indexOf(typedLang())]:''))
  };
- return '<div class="magicC1"><div>'+[1,4].map(button).join('')+'</div><div class="phrases">'+[11,8,10,5,7,6].map(button).join('')+'</div></div>'
+ return '<div class="magicC1"><div>'+[1,4].map(button).join('')+'</div><div class="phrases">'+PHRASES.map(button).join('')+'</div></div>'
 }
 function wsView(){const w=S?.workspace;
- if(w&&!w.direct.some(Boolean))return '<div class="grid step">'+[['ws.left','left',t('左一个桌面','Previous')],['ws.right','right',t('右一个桌面','Next')]].map(([a,i,l])=>cell('data-act="'+a+'"'+(w.step?'':' data-no="no_hotkey"'),w.step?'':'off',ico(i)+'<span>'+l+'</span>',l)).join('')+'</div>';
+ if(w&&!w.direct.some(Boolean))return '<div class="grid step">'+[['ws.left','left',t('ws.left')],['ws.right','right',t('ws.right')]].map(([a,i,l])=>cell('data-act="'+a+'"'+(w.step?'':' data-no="no_hotkey"'),w.step?'':'off',ico(i)+'<span>'+l+'</span>',l)).join('')+'</div>';
  return nine(n=>{
- if(n===9&&w?.count>0&&w.count<9&&!w.direct[8])return cell('data-act="ws.back"','wsBack','<b class="glyph">↩</b><span>Back</span>',t('返回上一个桌面','Back to previous desktop'));
+ if(n===9&&w?.count>0&&w.count<9&&!w.direct[8])return cell('data-act="ws.back"','wsBack','<b class="glyph">↩</b><span>'+t('back')+'</span>',t('ws.back'));
  const ok=w&&w.direct[n-1],no=w&&w.count&&n>w.count?'no_space':'no_hotkey';
- return cell('data-act="ws.goto" data-slot="'+n+'"'+(ok?'':' data-no="'+no+'"'),(ok?'':'off')+(w&&w.current===n?' cur':''),'<b class="glyph">'+n+'</b><small>'+(ok||!w?t('桌面','Desktop'):no==='no_space'?t('无','None'):t('无快捷键','No shortcut'))+'</small>',t('桌面 ','Desktop ')+n)})}
-function delView(){return '<div class="grid two">'+[['word','删词','Word'],['sentence','删句','Sentence'],['line','删行','Line'],['all','清空输入','Clear input']].map(([u,z,e])=>{const ok=!units||units.includes(u);
- return cell('data-act="del.'+u+'"'+(ok?'':' data-no="range_unsupported"'),ok?'':'off',ico('del')+'<span>'+t(z,e)+'</span>',t(z,e))}).join('')+'</div><div id="timer"></div>'}
+ return cell('data-act="ws.goto" data-slot="'+n+'"'+(ok?'':' data-no="'+no+'"'),(ok?'':'off')+(w&&w.current===n?' cur':''),'<b class="glyph">'+n+'</b><small>'+(ok||!w?t('desk'):no==='no_space'?t('none'):t('noShortcut'))+'</small>',t('desk.n',{n}))})}
+function delView(){return '<div class="grid two">'+['word','sentence','line','all'].map(u=>{const name=t(`op.${u}`),ok=!units||units.includes(u);
+ return cell('data-act="del.'+u+'"'+(ok?'':' data-no="range_unsupported"'),ok?'':'off',ico('del')+'<span>'+name+'</span>',name)}).join('')+'</div><div id="timer"></div>'}
 let deck='';
 const decks={
- browser:[
-  ['back','←','←','prevTab','上一标签','Previous tab','后退','Back'],
-  ['forward','→','→','nextTab','下一标签','Next tab','前进','Forward'],
-  ['reload','↻','↻','hardReload','强制刷新','Hard reload','刷新','Reload'],
-  ['address','地址栏','Address','copyURL','复制网址','Copy URL'],
-  ['newTab','＋','＋','newWindow','新建窗口','New window','新标签','New tab'],
-  ['closeTab','×','×','restoreTab','恢复标签','Reopen tab','关闭标签','Close tab']
- ],
- editor:[['undo','撤销','Undo'],['selectAll','全选','All'],['copy','复制','Copy'],['paste','粘贴','Paste'],['newline','换行','Enter'],['save','保存','Save']]
+ browser:[['back','prevTab','←'],['forward','nextTab','→'],['reload','hardReload','↻'],['address','copyURL'],['newTab','newWindow','＋'],['closeTab','reopenTab','×','restoreTab']],
+ editor:[['undo'],['selectAll'],['copy'],['paste'],['newline',,,,'enter'],['save']]
 };
 function deckBar(){
- return '<div class="acts deck">'+decks[deck].map(([op,z,en,alt,az,ae,lz,le])=>{
-  const hint=alt?' data-hold="'+deck+'.'+alt+'" data-hint="'+t(az,ae)+'"':'';
-  return '<button class="act'+(lz?' symbol':'')+'" data-act="'+deck+'.'+op+'"'+hint+' aria-label="'+t(lz||z,le||en)+'">'+t(z,en)+'</button>'
+ return '<div class="acts deck">'+decks[deck].map(([op,alt,symbol,altOp,text])=>{
+  const name=t(`op.${text||op}`),hint=alt?' data-hold="'+deck+'.'+(altOp||alt)+'" data-hint="'+t(`op.${alt}`)+'"':'';
+  return '<button class="act'+(symbol?' symbol':'')+'" data-act="'+deck+'.'+op+'"'+hint+' aria-label="'+name+'">'+(symbol||name)+'</button>'
  }).join('')+'</div>'
 }
 let padQuick=false,glide=0,focusAction=0;
 function padView(){
- const tools=padQuick?[['del.word','删词','Word'],['del.sentence','删句','Sent.'],['del.line','删行','Line'],['del.all','清空','Clear']]:
-  [['pad.undo','撤销','Undo'],['pad.rightClick','右键','Right'],['pad.paste','粘贴','Paste'],['pad.copy','复制','Copy']];
- const surface='<div id="surface"><div id="pad">'+t('单指移动　长按拖选　双指滚动','Move · Hold to drag · Two fingers to scroll')+'</div></div>';
+ const tools=padQuick?[['del.word','word'],['del.sentence','sentShort'],['del.line','line'],['del.all','clear']]:
+  [['pad.undo','undo'],['pad.rightClick','right'],['pad.paste','paste'],['pad.copy','copy']];
+ const surface='<div id="surface"><div id="pad">'+t('pad.hint')+'</div></div>';
  if(deck&&!padQuick)return deckBar()+surface;
- return '<div class="acts">'+tools.map(([a,z,e])=>{
+ return '<div class="acts">'+tools.map(([a,k])=>{
   const disabled=a.startsWith('del.')&&units&&!units.includes(a.slice(4));
-  return '<button class="act'+(disabled?' off" data-no="range_unsupported':'')+'" data-act="'+a+'">'+t(z,e)+'</button>'
+  return '<button class="act'+(disabled?' off" data-no="range_unsupported':'')+'" data-act="'+a+'">'+t(`op.${k}`)+'</button>'
  }).join('')+'</div>'+(padQuick?'<div id="timer"></div>':'')+ surface;
 }
-function dictView(){return '<div class="center">'+ico('mic')+'<b>'+esc(dictNote)+'</b><p>'+t('手机不采音。是否在录音，以 Mac 上的听写软件为准。','The phone does not record. Check the dictation app on the Mac for its real state.')+'</p></div>'}
+function dictView(){return '<div class="center">'+ico('mic')+'<b>'+esc(dictNote)+'</b><p>'+t('dict.about')+'</p></div>'}
 
 function setMode(m,appDeck=''){deck=m==='pad'?appDeck:'';stopGlide();focusAction++;padQuick=false;allOf=null;stamps=[];clearTimeout(quickTimer);if(m!=='dict')clearTimeout(dictTimer);mode=m;if(BASES.includes(m)){base=m;store.set('panel',m)}render()}
 function openQuick(){units=null;if(mode==='pad'){padQuick=true;render()}else setMode('del');armQuick()}
@@ -643,25 +888,25 @@ function onAck(m){
  if(m.detail?.units&&(mode==='del'||padQuick)){units=m.detail.units;const c=panel.querySelectorAll('[data-act^="del."]');['word','sentence','line','all'].forEach((u,i)=>{const ok=units.includes(u);c[i]?.classList.toggle('off',!ok);if(ok)delete c[i]?.dataset.no;else if(c[i])c[i].dataset.no='range_unsupported'})}
  if(p.action.startsWith('prefs.'))return prefsReply(m,p);
  if(p.action.startsWith('dictate'))return onDictate(m);
- if(m.status==='rejected'||m.status==='timeout'){mark(p,'fail');toast(why(m.reason)+(m.detail?.preview?' · '+m.detail.preview:''),true);return}
+ if(m.status==='rejected'||m.status==='timeout'){mark(p,'fail');toast(why(m.reason)+(m.detail?.preview?' · '+(caption(p.slot)||m.detail.preview):''),true);return}
  mark(p,m.status==='confirmed'?'done':'sent');
  if(p.action==='magic.trigger'&&[1,4].includes(p.slot)&&m.status==='confirmed'&&mode==='magic'&&p.epoch===focusAction&&!press&&!document.hidden&&$('#sheet').hidden){setMode('pad',p.slot===1?'browser':'editor')}
  if(m.detail?.gui){toast(nick(m.detail.gui)+' · '+desk(m.detail));return}
- if(m.detail?.project){toast((m.detail.desktop?t('已到 ','Now at ')+m.detail.project+' · '+desk(m.detail):t('已到 ','Now at ')+m.detail.project));return}
- if(m.detail?.did){toast({activated:t('已切到前台','In front now'),launched:t('已新开','Started'),resumed:t('已恢复','Resumed')}[m.detail.did]+(m.detail.session?' · '+m.detail.session:''));return}
- if(!['del.char','pad.dragStart','pad.dragEnd'].includes(p.action))toast(m.status==='confirmed'?t('Mac 已确认','Confirmed by the Mac'):t('已发出','Sent'));
+ if(m.detail?.project){toast(t('now.at',{x:m.detail.project+(m.detail.desktop?' · '+desk(m.detail):'')}));return}
+ if(m.detail?.did){toast(t(`did.${m.detail.did}`)+(m.detail.session?' · '+m.detail.session:''));return}
+ if(!['del.char','pad.dragStart','pad.dragEnd'].includes(p.action))toast(m.status==='confirmed'?t('ack.ok'):t('ack.sent'));
 }
 function onDictate(m){
  if(S?.dictate?.mode==='dual'&&m.detail?.sent){
   const s=m.detail.sent;
-  toast(s==='toggle'?t('已发出豆包切换 · 再按结束','Toggle sent · tap again to stop'):s==='start'?t('已按下右 ⌘ · 松手结束','Right ⌘ down · release to stop'):t('已松开右 ⌘','Right ⌘ released'));
+  toast(s==='toggle'?t('db.toggle'):s==='start'?t('db.down'):t('db.up'));
   return
  }
  if(m.status==='rejected'||m.status==='timeout'){toast(why(m.reason),true);if(m.status==='rejected'&&m.detail?.phase==='press')setMode(base);return}
  const d=m.detail||{};if(d.note)toast(why(d.note),true);
- if(d.sent==='start'){dictNote=t('已发出开始，再按停止','Start sent. Press again to stop');clearTimeout(dictTimer)}
- else if(d.sent==='toggle')dictNote=t('已发出切换','Toggle sent');
- else if(d.sent==='stop')dictNote=t('已发出停止','Stop sent');
+ if(d.sent==='start'){dictNote=t('dict.started');clearTimeout(dictTimer)}
+ else if(d.sent==='toggle')dictNote=t('dict.toggled');
+ else if(d.sent==='stop')dictNote=t('dict.stopped');
  else return;
  setMode('dict');clearTimeout(dictTimer);if(d.sent!=='start')dictTimer=setTimeout(()=>{if(mode==='dict')setMode(base)},1500);
 }
@@ -679,7 +924,7 @@ function armLong(ms,fn){
   if(document.hidden||(innerWidth>innerHeight)!==wide){cancelAll();return} // resize may arrive late
   press.fired=true;fn()},ms);
 }
-const holdHint=()=>{press.el.classList.add('held');toast(t('松开查看全部位置','Release to see all places'))};
+const holdHint=()=>{press.el.classList.add('held');toast(t('releaseAll'))};
 const enterPad=()=>{buzz();setMode(mode==='pad'?base:'pad')};
 function stopGlide(){cancelAnimationFrame(glide);glide=0}
 function coast(speed){
@@ -718,7 +963,7 @@ function keyDown(i,el,e){
  if(i===4){
   if(store.get('phoneMic')==='1'){
    press.phone=true;
-   if(mic){micStop(t('已停止手机采音','Phone mic stopped'));return}
+   if(mic){micStop(t('mic.phoneStopped'));return}
    micStart(false);press.session=mic;return
   }
   if(!S?.dictate?.mode){toast(why(S?.dictate?.reason||'dictate_unset'),true);return}
@@ -742,7 +987,7 @@ function release(e){
  }
  if(p.kind==='cell'){if(!inside){if(mode==='del'||padQuick)armQuick();return}if(p.el.dataset.hold&&(p.fired||held>=T.longMs)){send(p.el.dataset.hold,{},p.el);return}if(p.el.dataset.act==='recall.next'&&(p.fired||held>=T.longMs))showAll(p.el.dataset.cli);else tapCell(p.el);return}
  if(p.i===4&&p.phone){
-  if(mic&&mic===p.session&&(held>=T.longMs||!inside))micStop(t('已停止手机采音','Phone mic stopped'));
+  if(mic&&mic===p.session&&(held>=T.longMs||!inside))micStop(t('mic.phoneStopped'));
   return
  }
  if(p.i===4&&p.dual){
@@ -774,7 +1019,7 @@ function tapCell(el){
  if(d.act.startsWith('recall.')){
   if(d.act==='recall.new'&&!el.dataset.confirm){
    const c=d.cli;
-   openSheet('<h1>'+t('确认新开 ','Start ')+esc(nick(c))+'?</h1><div class="opts"><button id="noNew">'+t('取消','Cancel')+'</button><button id="yesNew" class="go">'+t('确认','Confirm')+'</button></div>',{
+   openSheet('<h1>'+esc(t('new.ask',{x:nick(c)}))+'</h1><div class="opts"><button id="noNew">'+t('cancel')+'</button><button id="yesNew" class="go">'+t('confirm')+'</button></div>',{
     '#noNew':closeSheet,'#yesNew':()=>{closeSheet();const button=$('#laneTools [data-act="recall.new"]');if(button&&button.dataset.cli===c&&!button.dataset.no){button.dataset.confirm='yes';tapCell(button)}}});return;
   }
   if(!send(d.act,d.place?{place:d.place}:{cli:d.cli},el))return;
@@ -783,7 +1028,7 @@ function tapCell(el){
  if(d.act==='magic.trigger'){
   const now=performance.now();
   if(now-(magicTaps.get(d.slot)??-Infinity)<800)return;
-  if(send(d.act,+d.slot>4?{slot:+d.slot,lang}:{slot:+d.slot},el))magicTaps.set(d.slot,now);
+  if(send(d.act,+d.slot>4?{slot:+d.slot,lang:typedLang()}:{slot:+d.slot},el))magicTaps.set(d.slot,now);
   return
  }
  if(d.act.startsWith('del.'))armQuick();
@@ -840,7 +1085,7 @@ function cancelAll(){micStop();stopGlide();lastPadTap=null;focusAction++;padQuic
  if(press){const p=end();if(p.talk&&live)send('dictate',{phase:'cancel'});keepAlive(false)}
  finishPad(true);lastWs=-1e9;clearTimeout(quickTimer);if(mode==='del')setMode(base);else if(mode==='pad')render();
 }
-$('#keys').innerHTML=KEYS.map(([n,k],i)=>'<button class="key" data-key="'+i+'">'+ico(k)+'<span>'+n+'</span></button>').join('');
+$('#keys').innerHTML=KEYS.map(([,k],i)=>'<button class="key" data-key="'+i+'">'+ico(k)+'<span></span></button>').join('');
 document.addEventListener('pointerdown',e=>{
  if(e.button!==0||!$('#sheet').hidden)return;
  focusAction++;
@@ -929,13 +1174,13 @@ async function savedPeer(){
 }
 function bluetoothProgress(w){
  const deadline=Date.now()+30000;
- openSheet('<h1 role="alert" id="btTitle"></h1><p id="btHint"></p><strong id="btWait" role="status"></strong><button id="btCancel">'+t('取消并返回 ','Cancel and return to ')+(localHost?'USB-C':'Wi-Fi')+'</button>',{'#btCancel':()=>choose(network)});
+ openSheet('<h1 role="alert" id="btTitle"></h1><p id="btHint"></p><strong id="btWait" role="status"></strong><button id="btCancel">'+t('bt.cancel',{x:localHost?'USB-C':'Wi-Fi'})+'</button>',{'#btCancel':()=>choose(network)});
  const tick=()=>{
   if(ws!==w||!$('#btWait'))return;
   const sec=Math.max(0,Math.ceil((deadline-Date.now())/1000));
-  $('#btTitle').textContent=w.stage==='pair'?t('下拉手机通知栏，点「NT9 配对请求」','Open the NT9 pairing notification'):w.stage==='auth'?t('正在验证 NT9','Verifying NT9'):t('正在连接蓝牙','Connecting Bluetooth');
-  $('#btHint').textContent=t('首次配对请核对手机和 Mac 的数字，一致才在两端确认。已配对会自动连接。','On first use, confirm on both devices only if the numbers match. Paired devices reconnect automatically.');
-  $('#btWait').textContent=w.stage==='pair'?t('请尽快确认 · 约 ','Confirm within about ')+sec+' s':bleRetries?t('正在自动重连','Reconnecting automatically'):'';
+  $('#btTitle').textContent=w.stage==='pair'?t('bt.pair'):w.stage==='auth'?t('bt.auth'):t('bt.connecting');
+  $('#btHint').textContent=t('bt.about');
+  $('#btWait').textContent=w.stage==='pair'?t('bt.sec',{n:sec}):bleRetries?t('bt.again'):'';
  };
  tick();w.tick=setInterval(tick,300);
  w.timeout=setTimeout(()=>{if(ws===w&&!live){w.timedOut=true;w.close()}},40000);
@@ -952,8 +1197,8 @@ function bleLost(w){
   bleRetries++;retry=setTimeout(()=>connect(),700);return;
  }
  parked=true;
- const msg=w.stage==='pair'?t('配对未完成。重试后下拉通知栏，点 NT9 配对请求，在手机和 Mac 上核对并确认。','Pairing incomplete. Retry, open the NT9 notification and confirm matching numbers on both devices.'):w.stage==='auth'?t('NT9 验证未完成，请检查 Mac 服务。','NT9 verification incomplete. Check the Mac service.'):t('蓝牙连接中断，请确认 Mac 正在广播。','Bluetooth disconnected. Check Mac advertising.');
- openSheet('<h1 role="alert">'+(w.timedOut?t('蓝牙连接超时','Bluetooth timed out'):t('蓝牙未连接','Bluetooth offline'))+'</h1><p>'+msg+'</p><button class="go" id="btRetry">'+t('重试 NT9','Retry NT9')+'</button><button id="btOther">'+t('重新选择蓝牙设备','Choose another Bluetooth device')+'</button>'+choices(),{...paths,'#btRetry':()=>startBluetooth(btDevice),'#btOther':()=>choose('ble',true)});
+ const msg=w.stage==='pair'?t('bt.pairFail'):w.stage==='auth'?t('bt.authFail'):t('bt.lost');
+ openSheet('<h1 role="alert">'+(w.timedOut?t('bt.timeout'):t('bt.off'))+'</h1><p>'+msg+'</p><button class="go" id="btRetry">'+t('bt.retry')+'</button><button id="btOther">'+t('bt.other')+'</button>'+choices(),{...paths,'#btRetry':()=>startBluetooth(btDevice),'#btOther':()=>choose('ble',true)});
 }
 class BluetoothLink {
  constructor(device){
@@ -1011,19 +1256,19 @@ function detach(){
 }
 function choices(){
  const b=(id,label,ok=true)=>'<button data-path="'+id+'" class="'+(medium===id?'on':'')+'" '+(ok?'':'disabled')+'>'+label+'</button>';
- return '<div class="opts">'+b('usb','USB-C')+b('ble',t('蓝牙','Bluetooth'),!!navigator.bluetooth)+b('wifi','Wi-Fi',!!wifiURL)+'</div>';
+ return '<div class="opts">'+b('usb','USB-C')+b('ble',t('bt'),!!navigator.bluetooth)+b('wifi','Wi-Fi',!!wifiURL)+'</div>';
 }
 async function choose(id,force=false){
  const attempt=++bleAttempt;
  if(id==='usb')usbOnly=true;
  if(id==='ble'){
-  if(!ident){sheetPair(t('首次请插线初始化或先用 Wi-Fi 配对。','First pair via USB or Wi-Fi.'));return}
+  if(!ident){sheetPair(t('bt.first'));return}
   try{
    const known=force?null:btDevice;
    clearTimeout(retry);
    const d=known||await navigator.bluetooth.requestDevice({filters:[{services:[btID(0)]}]});
    if(attempt===bleAttempt)startBluetooth(d);
-  }catch{if(attempt!==bleAttempt)return;if(!live&&!ws)again(false);connections(t('蓝牙未选择或权限不可用','Bluetooth selection cancelled or unavailable'))}
+  }catch{if(attempt!==bleAttempt)return;if(!live&&!ws)again(false);connections(t('bt.noPick'))}
   return;
  }
  store.set('preferBLE','0');
@@ -1037,7 +1282,7 @@ async function choose(id,force=false){
 }
 const paths={'[data-path]':b=>choose(b.dataset.path)};
 function connections(msg=''){
- openSheet('<h1>'+t('连接方式','Connection')+'</h1>'+choices()+'<p>'+esc(msg||t('USB-C 需先连接已授权的 Android 手机。蓝牙使用已缓存的界面。','USB-C requires an authorised Android phone. Bluetooth uses the cached interface.'))+'</p><p>'+t('本地界面','Local UI')+' · '+(offlineUI?t('已保存','Saved'):t('未确认缓存','Cache not confirmed'))+'</p><button id="return">'+t('返回','Back')+'</button>',{...paths,'#return':()=>ident?closeSheet():sheetPair()});
+ openSheet('<h1>'+t('link.title')+'</h1>'+choices()+'<p>'+esc(msg||t('link.about'))+'</p><p>'+t('localUI')+' · '+(offlineUI?t('saved'):t('cache.no'))+'</p><button id="return">'+t('back')+'</button>',{...paths,'#return':()=>ident?closeSheet():sheetPair()});
 }
 
 
@@ -1050,9 +1295,9 @@ function goOffline(text){
  const lost=pending.size;pending.forEach(p=>clearTimeout(p.timer));pending.clear();
  const was=live;live=false;linkText=text||'';clearInterval(beat);clearTimeout(pongTimer);pongTimer=0;keepAlive(false);lat=[];
  cancelAll();if(mode==='dict'||mode==='pad')setMode(base);render();
- if(was&&lost)toast(t('连接断开。上一操作结果未知，不会重发','Link lost. The last action is unconfirmed and will not be resent'),true);
+ if(was&&lost)toast(t('link.lost'),true);
 }
-function drop(){const w=ws;ws=null;if(w){w.onclose=w.onmessage=w.onerror=null;try{w.close()}catch{}}goOffline(t('重连中','Reconnecting'));again()}
+function drop(){const w=ws;ws=null;if(w){w.onclose=w.onmessage=w.onerror=null;try{w.close()}catch{}}goOffline(t('reconnecting'));again()}
 async function again(handoff=true){
  clearTimeout(retry);
  if(parked||document.hidden||!ident||ws)return;
@@ -1065,7 +1310,7 @@ async function again(handoff=true){
   if(d&&d.id===peer&&peer===store.get('blePeer')){
    startBluetooth(d);ws.autoUSB=true;return;
   }
-  if(!tries&&sheet.hidden)connections(t('USB 已断开。点蓝牙选择已配对的 NT9，或重新接线。','USB disconnected. Tap Bluetooth to select the paired NT9, or reconnect USB.'));
+  if(!tries&&sheet.hidden)connections(t('usb.lost'));
  }
  retry=setTimeout(connect,Math.min(10000,500*2**tries++)*(.8+Math.random()*.4));
 }
@@ -1079,23 +1324,22 @@ function connect(pair){
   if(m.type==='mic'){micReply(m);return}
   if(m.type==='challenge'){nonce=m.nonce;if(pair){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(pair.pub+'|'+nonce)));pair.check=String(((h[0]<<24|h[1]<<16|h[2]<<8|h[3])>>>0)%1e6).padStart(6,'0');if(w===ws)send0({type:'pair',code:pair.code,key:pair.pub,name:deviceName()})}else auth()}
   else if(m.type==='pair_wait')sheetCheck(pair.check);
-  else if(m.type==='paired'){ident={device:m.device,key:pair.key};try{await saveId(ident)}catch{toast(t('浏览器不允许保存配对，关闭后需重新配对','This browser cannot save the pairing'),true)}pair=null;auth()}
+  else if(m.type==='paired'){ident={device:m.device,key:pair.key};try{await saveId(ident)}catch{toast(t('pair.noSave'),true)}pair=null;auth()}
   else if(m.type==='ready'){usbOnly=false;if(medium==='ble'){stopProgress(w);bleRetries=0;store.set('blePeer',btDevice.id);store.set('preferBLE','1')}tries=0;conn=m.conn;seq=0;hostName=m.host;Object.assign(T,m.timing);S=m.state;live=true;clearInterval(beat);beat=setInterval(ping,medium==='usb'?2000:10000);render();ping();keepAwake();if(store.get('setup')!=='1')sheetWelcome();else closeSheet()}
   else if(m.type==='state'||m.type==='recall'){if(m.type==='state')S=m.state;else if(S)S.recall=m.recall;if(!press&&!pad&&!padQuick&&mode!=='del')render();else dirty=true}
   else if(m.type==='ack')onAck(m);
   else if(m.type==='pong'){clearTimeout(pongTimer);pongTimer=0}
   else if(m.type==='bye'){
    parked=true;ws=null;w.onclose=null;w.close();
-   if(m.reason==='revoked'){ident=null;dropId();goOffline();sheetPair(t('配对已撤销。请在 Mac 上重新生成二维码。','Pairing was revoked. Create a new code on the Mac.'))}
-   else if(m.reason==='superseded'){goOffline(t('已被接管','Taken over'));sheetTaken()}
-   else if(m.reason==='shutdown'){parked=false;goOffline(t('Mac 已停止服务','Service stopped'));tries=3;again(false)}
-   else{goOffline();sheetPair(PAIR_ERR[m.reason]?t(...PAIR_ERR[m.reason]):t('配对失败，请重试。','Pairing failed. Try again.'))}
+   if(m.reason==='revoked'){ident=null;dropId();goOffline();sheetPair(t('pair.revoked'))}
+   else if(m.reason==='superseded'){goOffline(t('taken'));sheetTaken()}
+   else if(m.reason==='shutdown'){parked=false;goOffline(t('stopped.service'));tries=3;again(false)}
+   else{goOffline();sheetPair(t(TEXT[`bye.${m.reason}`]?`bye.${m.reason}`:'pair.failed'))}
   }};
- w.onclose=()=>{if(w!==ws)return;ws=null;if(medium==='ble'){bleLost(w);return}if(pair){goOffline();sheetPair(t('连接中断。请在 Mac 上重新生成配对码。','Link lost. Create a new code on the Mac.'));return}goOffline(t('重连中','Reconnecting'));again()};
+ w.onclose=()=>{if(w!==ws)return;ws=null;if(medium==='ble'){bleLost(w);return}if(pair){goOffline();sheetPair(t('pair.lost'));return}goOffline(t('reconnecting'));again()};
 }
-const PAIR_ERR={bad_code:['配对码不对或已过期。请在 Mac 上重新生成。','That code is wrong or expired. Create a new one on the Mac.'],denied:['Mac 拒绝了这次配对。','The Mac declined this device.'],pair_timeout:['Mac 没有及时确认。请重新生成配对码。','The Mac did not confirm in time. Create a new code.'],auth_failed:['凭证无效。请重新配对。','This pairing is no longer valid. Pair again.']};
 document.addEventListener('visibilitychange',()=>{
- if(document.hidden){cancelAll();clearTimeout(retry);if(medium==='ble'&&ws&&!live)return;if(ws&&!parked){const w=ws;ws=null;w.onclose=w.onmessage=null;w.close();goOffline(t('已暂停','Paused'))}}
+ if(document.hidden){cancelAll();clearTimeout(retry);if(medium==='ble'&&ws&&!live)return;if(ws&&!parked){const w=ws;ws=null;w.onclose=w.onmessage=null;w.close();goOffline(t('paused'))}}
  else if(ident&&!ws&&!parked){tries=0;connect()}});
 addEventListener('pagehide',cancelAll);
 addEventListener('online',()=>{if(ident&&!ws&&!parked&&!document.hidden){tries=0;connect()}});
@@ -1110,40 +1354,59 @@ document.addEventListener('fullscreenchange',async()=>{
   try{await screen.orientation?.lock?.('landscape')}catch{}
  }
 });
-async function toggleFull(){try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch{toast(t('浏览器拒绝了全屏','The browser refused full screen'),true)}}
+async function toggleFull(){try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch{toast(t('full.refused'),true)}}
 function deviceName(){const u=navigator.userAgent;const os=/Android/.test(u)?'Android':/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Mac/.test(u)?'Mac':'Device';return os+' · '+(/Edg/.test(u)?'Edge':/Firefox|FxiOS/.test(u)?'Firefox':/Chrome|CriOS/.test(u)?'Chrome':'Safari')}
 
 /* ---------- sheets ---------- */
 const sheet=$('#sheet');
 function openSheet(html,bind){detachPrefs();cancelAll();sheet.innerHTML='<div>'+html+'</div>';sheet.hidden=false;for(const [s,f] of Object.entries(bind||{}))sheet.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b))}
-function closeSheet(){detachPrefs();sheet.hidden=true;sheet.innerHTML='';render()}
+function closeSheet(){delete langAt.lang;delete langAt.phrase;detachPrefs();sheet.hidden=true;sheet.innerHTML='';render()}
 const pick=(key,cur,list)=>'<div class="opts">'+list.map(([v,l])=>'<button data-'+key+'="'+v+'" class="'+(v===cur?'on':'')+'" aria-pressed="'+(v===cur)+'">'+l+'</button>').join('')+'</div>';
-const looks=()=>pick('lang',lang,[['zh','简体中文'],['en','English']])+pick('theme',theme,[['mono','Mono'],['cool','Cool'],['warm','Warm']]);
-const lookBind=again=>({'[data-lang]':b=>{store.set('lang',lang=b.dataset.lang);render();again()},'[data-theme]':b=>{store.set('theme',theme=b.dataset.theme);render();again()}});
+/* Three languages at a time, opening at the current one. Used for the page and, apart from it, for the phrases. */
+const langAt={},langPages=Math.ceil(LANGS.length/3);
+function langRow(attr,cur,ok=true){
+ const at=langAt[attr]??Math.floor(LANGS.indexOf(cur)/3),off=ok?'':' disabled',turn=(by,s,k)=>'<button data-turn="'+attr+'" data-by="'+by+'" aria-label="'+t(k)+'"'+off+'>'+s+'</button>';
+ return '<div class="langs">'+turn(-1,'‹','lang.prev')+[0,1,2].map(i=>{const l=LANGS[at*3+i];return l?'<button data-'+attr+'="'+l+'" lang="'+l+'" class="'+(l===cur?'on':'')+'" aria-pressed="'+(l===cur)+'"'+off+'>'+NATIVE[at*3+i]+'</button>':'<span></span>'}).join('')+turn(1,'›','lang.next')+'</div>'
+}
+// Turning a page swaps only this row, so a half-typed pairing code stays.
+function langBind(again,attr='lang',choose=v=>{store.set('lang',lang=v);render()},cur=()=>lang){
+ const on={
+  ['[data-'+attr+']']:b=>{delete langAt[attr];choose(b.dataset[attr]);again()},
+  ['[data-turn="'+attr+'"]']:b=>{
+   const by=b.dataset.by;langAt[attr]=((langAt[attr]??Math.floor(LANGS.indexOf(cur())/3))+ +by+langPages)%langPages;
+   b.parentElement.outerHTML=langRow(attr,cur());
+   for(const [s,f] of Object.entries(on))sheet.querySelectorAll(s).forEach(x=>x.onclick=()=>f(x));
+   sheet.querySelector('[data-turn="'+attr+'"][data-by="'+by+'"]').focus({preventScroll:true})
+  }};
+ return on
+}
+const themes=()=>pick('theme',theme,['mono','cool','warm'].map(k=>[k,t(`theme.${k}`)]));
+const looks=()=>langRow('lang',lang)+themes();
+const lookBind=again=>({...langBind(again),'[data-theme]':b=>{store.set('theme',theme=b.dataset.theme);render();again()}});
 function sheetPair(msg){
- openSheet('<h1>'+t('连接 Mac','Connect to your Mac')+'</h1>'+choices()+'<p>'+esc(msg||t('在 Mac 上启动 NT9，用相机扫描二维码，或输入终端里显示的配对码。','Start NT9 on the Mac, then scan the QR code or type the pairing code shown in the terminal.'))+'</p><input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="'+t('配对码','Pairing code')+'"><button class="go" id="go">'+t('配对','Pair')+'</button>'+pick('lang',lang,[['zh','简体中文'],['en','English']]),
- {...paths,'#go':()=>startPair($('#code').value),'[data-lang]':b=>{store.set('lang',lang=b.dataset.lang);render();sheetPair()}});
+ openSheet('<h1>'+t('pair.title')+'</h1>'+choices()+'<p>'+esc(msg||t('pair.about'))+'</p><input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="'+t('pair.code')+'"><button class="go" id="go">'+t('pair.go')+'</button>'+langRow('lang',lang),
+ {...paths,'#go':()=>startPair($('#code').value),...langBind(()=>sheetPair())});
 }
 async function startPair(raw){
  const code=raw.toUpperCase().replace(/[^A-Z0-9]/g,'');
- if(code.length!==8){sheetPair(t('配对码是 8 位字母和数字。','The pairing code has 8 letters and digits.'));return}
- if(!window.isSecureContext||!crypto.subtle){sheetPair(t('当前地址不是安全连接，不能配对。请使用 HTTPS 地址，或通过 USB 转发打开 localhost。','This address is not secure, so pairing is off. Use the HTTPS address, or open localhost over USB forwarding.'));return}
- openSheet('<h1>'+t('正在连接…','Connecting…')+'</h1>');
+ if(code.length!==8){sheetPair(t('pair.length'));return}
+ if(!window.isSecureContext||!crypto.subtle){sheetPair(t('pair.insecure'));return}
+ openSheet('<h1>'+t('connecting')+'</h1>');
  const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
  connect({code,key:k.privateKey,pub:b64(await crypto.subtle.exportKey('spki',k.publicKey))});
 }
-function sheetCheck(n){openSheet('<h1>'+t('在 Mac 上确认','Confirm on the Mac')+'</h1><p>'+t('核对终端里的数字与下面一致，再输入 y 确认。','Check that the terminal shows the same number, then type y.')+'</p><div id="check">'+esc(n)+'</div>')}
+function sheetCheck(n){openSheet('<h1>'+t('pair.confirmTitle')+'</h1><p>'+t('pair.confirm')+'</p><div id="check">'+esc(n)+'</div>')}
 function sheetWelcome(phone=store.get('phoneMic')==='1'){
- const hint=phone?t('豆包麦克风请选择 BlackHole 2ch。','Select BlackHole 2ch in Doubao.'):t('仅控制听写开关，豆包麦克风选自动检测。','Controls dictation only. Use Auto in Doubao.');
- openSheet('<h1>'+t('已连接 ','Connected to ')+esc(hostName)+'</h1>'+choices()+
-  '<div class="opts pairOptions"><button id="setupMac" aria-pressed="'+!phone+'" class="'+(!phone?'on':'')+'">'+t('Mac 麦克风','Mac mic')+'</button><button id="setupPhone" aria-pressed="'+phone+'" class="'+(phone?'on':'')+'">'+t('手机麦克风','Phone mic')+'</button></div>'+
-  '<p id="micInfo" role="status">'+hint+'</p>'+looks()+'<button class="go" id="done">'+t('开始使用','Start')+'</button>',{
+ const hint=phone?t('mic.usePhone'):t('mic.useMac');
+ openSheet('<h1>'+esc(t('connectedTo',{x:hostName}))+'</h1>'+choices()+
+  '<div class="opts pairOptions"><button id="setupMac" aria-pressed="'+!phone+'" class="'+(!phone?'on':'')+'">'+t('mic.mac')+'</button><button id="setupPhone" aria-pressed="'+phone+'" class="'+(phone?'on':'')+'">'+t('mic.phone')+'</button></div>'+
+  '<p id="micInfo" role="status">'+hint+'</p>'+looks()+'<button class="go" id="done">'+t('start')+'</button>',{
    ...paths,...lookBind(()=>sheetWelcome(phone)),
    '#setupMac':()=>sheetWelcome(false),'#setupPhone':()=>sheetWelcome(true),
    '#done':b=>{
     if(!phone){finishWelcome(false);return}
-    b.disabled=true;micNote(t('正在检查 Mac…','Checking Mac…'));
-    setTimeout(()=>{if(b.isConnected&&b.disabled){b.disabled=false;micNote(t('未收到回复，请重试。','No response. Try again.'))}},3000);
+    b.disabled=true;micNote(t('mic.checkMac'));
+    setTimeout(()=>{if(b.isConnected&&b.disabled){b.disabled=false;micNote(t('noReply'))}},3000);
     send0({type:'mic',op:'probe',conn})
    }
  })
@@ -1151,13 +1414,13 @@ function sheetWelcome(phone=store.get('phoneMic')==='1'){
 function finishWelcome(phone){
  store.set('phoneMic',phone?'1':'0');store.set('setup','1');closeSheet()
 }
-function sheetTaken(){openSheet('<h1>'+t('已由另一台设备接管','Another device took over')+'</h1><p>'+t('同一时间只允许一台设备控制。','Only one device can control the Mac at a time.')+'</p><button class="go" id="back">'+t('在这台设备上继续','Use this device')+'</button>',{'#back':()=>{closeSheet();tries=0;connect()}})}
+function sheetTaken(){openSheet('<h1>'+t('taken.title')+'</h1><p>'+t('taken.about')+'</p><button class="go" id="back">'+t('taken.go')+'</button>',{'#back':()=>{closeSheet();tries=0;connect()}})}
 let armed='';
 function laneSettings(draft=[...pinOrder()],pos=0){
  const list=channels().map(x=>x.cli);
  const positions=draft.map((c,i)=>'<button data-pos="'+i+'" class="'+(i===pos?'on':'')+'">'+(i+1)+' · '+esc(nick(c))+'</button>').join('');
  const choices=list.map(c=>'<button data-pin="'+esc(c)+'" class="'+(draft[pos]===c?'on':'')+'">'+esc(nick(c))+'</button>').join('');
- prefsOpen('<h1>'+t('固定前三列','Pin first 3')+'</h1><div class="opts">'+positions+'</div><p>'+t('先点列号，再选智能体。已固定的会交换位置，其余共用第四列。','Choose a column, then an agent. Pinned agents swap positions. Others share column 4.')+'</p><div id="pinSet">'+choices+'</div><div class="opts"><button id="cancelPins">'+t('取消','Cancel')+'</button><button id="defaults">'+t('恢复默认','Defaults')+'</button><button class="go" id="savePins">'+t('保存','Save')+'</button></div>',{
+ prefsOpen('<h1>'+t('pins.title')+'</h1><div class="opts">'+positions+'</div><p>'+t('pins.about')+'</p><div id="pinSet">'+choices+'</div><div class="opts"><button id="cancelPins">'+t('cancel')+'</button><button id="defaults">'+t('pins.default')+'</button><button class="go" id="savePins">'+t('save')+'</button></div>',{
   '[data-pos]':b=>laneSettings(draft,+b.dataset.pos),
   '[data-pin]':b=>{const c=b.dataset.pin,i=draft.indexOf(c);if(i>=0)draft[i]=draft[pos];draft[pos]=c;laneSettings(draft,(pos+1)%3)},
   '#cancelPins':sheetSettings,'#defaults':()=>laneSettings([...FIXED],0),
@@ -1178,17 +1441,17 @@ function micStop(reason='',notify=true){
  try{m.encoder?.close()}catch{}
  m.ctx?.close().catch(()=>{});
  document.querySelector('[data-key="4"]')?.style.removeProperty('box-shadow');
- if($('#micTest'))$('#micTest').textContent=t('试音 5 秒','Test 5s');
+ if($('#micTest'))$('#micTest').textContent=t('mic.test5');
  if(reason)micNote(reason)
 }
 async function micStart(test){
  if(mic||!live||document.hidden)return;
- if(!navigator.mediaDevices?.getUserMedia||!window.AudioEncoder||!window.AudioData)return micNote(t('请用安全连接及支持 Opus 的 Chrome','Use Chrome with Opus on a secure origin'));
+ if(!navigator.mediaDevices?.getUserMedia||!window.AudioEncoder||!window.AudioData)return micNote(t('mic.needOpus'));
  const m=mic={ws,test,seq:0,frames:[],peak:0};
- const fail=()=>{if(mic===m)micStop(t('采音失败，请检查麦克风权限或编码支持','Check microphone permission or Opus support'))};
+ const fail=()=>{if(mic===m)micStop(t('mic.failed'))};
  try{
   m.ctx=new AudioContext({sampleRate:48000});m.ctx.resume().catch(fail);
-  micNote(t('正在请求手机麦克风','Requesting phone microphone'));
+  micNote(t('mic.asking'));
   m.wait=setTimeout(fail,25000);
   const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true},video:false});
   if(mic!==m){stream.getTracks().forEach(t=>t.stop());return}
@@ -1216,37 +1479,38 @@ async function micStart(test){
   clearTimeout(m.wait);m.wait=setTimeout(fail,3500);
   m.sent=true;send0({type:'mic',op:'start',conn,test});
   document.querySelector('[data-key="4"]').style.boxShadow='inset 0 0 0 3px #ff8676';
-  if($('#micTest'))$('#micTest').textContent=t('停止试音','Stop test')
+  if($('#micTest'))$('#micTest').textContent=t('mic.stopTest')
  }catch{fail()}
 }
 function micReply(x){
  if(x.event==='route'&&$('#setupPhone')&&$('#done')?.disabled){
   if(x.ok)finishWelcome(true);
-  else{$('#done').disabled=false;micNote(t('手机采音需要 BlackHole 2ch 和豆包双模式，可先选 Mac 麦克风。','Phone requires BlackHole 2ch and Doubao dual mode. You can select Mac mic.'))}
+  else{$('#done').disabled=false;micNote(t('mic.needRoute'))}
   return
  }
  if(x.event==='route'&&($('#phoneMic')||$('#micSource')?.dataset.probing)){
   if(!x.ok&&$('#micSource'))advanced('sound');
   if(x.ok){store.set('phoneMic','1');sheetSettings()}
-  else micNote(t('Mac 未就绪 · 需 BlackHole 2ch 和豆包双模式。仍可试音。','Need BlackHole 2ch and dual mode. You can still test.'))
+  else micNote(t('mic.notReady'))
   return
  }
  const m=mic;if(!m)return;
  if(x.event==='ready'){
   m.ready=true;clearTimeout(m.wait);
-  micNote(t('手机采音中 · ','Phone mic · ')+mediumLabel());
-  m.timer=setTimeout(()=>micStop(m.test?t('试音结束 · Mac 收到 ','Test complete · Mac received ')+(m.n||0)+t(' 帧 · 峰值 ',' frames · peak ')+m.peak+'%':t('已到单次时限','Time limit')),m.test?5000:149000)
+  micNote(t('mic.on',{x:mediumLabel()}));
+  m.timer=setTimeout(()=>micStop(m.test?t('mic.tested',{n:m.n||0,p:m.peak}):t('mic.limit')),m.test?5000:149000)
  }else if(x.event==='level'){
   m.peak=Math.max(m.peak,x.peak);m.n=x.n;
-  if(m.test)micNote(mediumLabel()+' · Mac '+x.n+t(' 帧 · 电平 ',' frames · level ')+x.peak+'%')
- }else micStop(x.event==='driver'?t('请先配置 BlackHole 2ch 和豆包','Set up BlackHole 2ch and Doubao first'):t('采音已停止 · ','Mic stopped · ')+x.event,false)
+  if(m.test)micNote(mediumLabel()+' · '+t('mic.level',{n:x.n,p:x.peak}))
+ }else micStop(x.event==='driver'?t('mic.driver'):x.event==='busy'?t('mic.busy'):x.event==='timeout'?t('mic.silent'):t('mic.stopped'),false)
 }
 function prefsReply(m,p){
  const sub=sheet.querySelector('article')?.dataset.sub;
- if(m.status!=='confirmed'){const msg=m.reason==='cancelled'?t('已取消','Cancelled'):t('操作未完成，请检查 Mac','Check Mac and retry');if(sub&&sub!=='manage')advanced('keys',sub,msg);else toast(msg,true);return}
+ if(m.status!=='confirmed'){const msg=m.reason==='cancelled'?t('cancelled'):t('prefs.failed');if(sub&&sub!=='manage')advanced('keys',sub,msg);else toast(msg,true);return}
  if(S&&m.detail?.prefs)S.prefs=m.detail.prefs;
  if(m.detail?.installed)availableApps=m.detail.installed;
- if(p.action==='prefs.edit'){if(sub==='phrases')advanced('keys',sub,t('已保存','Saved'));return}
+ if(p.action==='prefs.phraseLang'){render();if(sub==='phrases')advanced('keys',sub);return}
+ if(p.action==='prefs.edit'){if(sub==='phrases')advanced('keys',sub,t('saved'));return}
  if(sub==='1'||sub==='4')advanced('keys',p.action==='prefs.bind'&&+sub===p.slot?'':sub)
 }
 function detachPrefs(){
@@ -1263,28 +1527,28 @@ $('#keys').addEventListener('click',e=>{
  if(!sheet.classList.contains('prefs'))return;
  e.stopPropagation();leavePrefs()
 });
-const cursorNames=()=>({arrow:t('红箭头','Arrow'),ring:t('红圈','Ring'),off:t('关','Off')});
+const cursorNames=()=>({arrow:t('cursor.arrow'),ring:t('cursor.ring'),off:t('cursor.off')});
 function changeCursor(v){store.set('cursor',v);if(live)send('pad.cursorHide',{})}
 function prefTitle(name,back=false){
- return '<header>'+(back?'<button id="prefBack">‹ '+t('返回','Back')+'</button>':'')+'<strong>'+name+'</strong><small>'+esc(live?mediumLabel():t('离线','Offline'))+'</small>'+(back?'':'<button id="soundDetails">'+t('试音','Test mic')+'</button>')+'<button id="close" class="go">'+t('完成','Done')+'</button></header>'
+ return '<header>'+(back?'<button id="prefBack">‹ '+t('back')+'</button>':'')+'<strong>'+name+'</strong><small>'+esc(live?mediumLabel():t('offline'))+'</small>'+(back?'':'<button id="soundDetails">'+t('mic.testButton')+'</button>')+'<button id="close" class="go">'+t('done')+'</button></header>'
 }
 function sheetSettings(){
  armed='';
  const tile=(id,k,v)=>'<button id="'+id+'"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></button>';
- prefsOpen(prefTitle(t('设置','Settings'))+'<div class="tiles">'+
- tile('micSource',t('麦克风','Microphone'),store.get('phoneMic')==='1'?t('手机','Phone'):'Mac')+
- tile('connections',t('连接','Connection'),live?mediumLabel():t('重新连接','Reconnect'))+
- tile('cursorStyle',t('远程光标','Remote cursor'),cursorNames()[pointerStyle()])+
- tile('laneConfig',t('固定前三列','Pinned agents'),pinOrder().map(x=>nick(x)).join(' · '))+
- tile('bindings',t('快捷键','Magic Key'),t('应用与常用语','Apps & phrases'))+
- tile('advancedPrefs',t('更多','More'),t('高级设置 ›','Advanced ›'))+'</div>',{
+ prefsOpen(prefTitle(t('settings'))+'<div class="tiles">'+
+ tile('micSource',t('mic'),store.get('phoneMic')==='1'?t('phone'):'Mac')+
+ tile('connections',t('cat.link'),live?mediumLabel():t('reconnect'))+
+ tile('cursorStyle',t('cursor.remote'),cursorNames()[pointerStyle()])+
+ tile('laneConfig',t('pins.tile'),pinOrder().map(x=>nick(x)).join(' · '))+
+ tile('bindings',t('magic.tile'),t('magic.what'))+
+ tile('advancedPrefs',t('more'),t('adv.open'))+'</div>',{
  '#soundDetails':()=>advanced('sound'),
  '#micSource':b=>{
    if(store.get('phoneMic')==='1'){store.set('phoneMic','0');sheetSettings();return}
    if(!live){advanced('sound');return}
-   b.disabled=true;b.dataset.probing='1';b.querySelector('b').textContent=t('检查中…','Checking…');
+   b.disabled=true;b.dataset.probing='1';b.querySelector('b').textContent=t('checking');
    send0({type:'mic',op:'probe',conn});
-   setTimeout(()=>{if(b.isConnected&&b.disabled){advanced('sound');micNote(t('未收到回复，请重试。','No response. Try again.'))}},4000)
+   setTimeout(()=>{if(b.isConnected&&b.disabled){advanced('sound');micNote(t('noReply'))}},4000)
  },'#connections':()=>advanced('link'),
  '#cursorStyle':()=>{changeCursor(pointerStyles[(pointerStyles.indexOf(pointerStyle())+1)%3]);sheetSettings()},
  '#laneConfig':()=>laneSettings(),'#bindings':()=>advanced('keys'),
@@ -1293,50 +1557,50 @@ function sheetSettings(){
 const appNames={safari:'Safari',chrome:'Chrome',firefox:'Firefox',edge:'Edge',sublime:'Sublime Text',textedit:'TextEdit'};
 let availableApps=[];
 function advanced(cat,sub='',note=''){
- const sections={sound:t('声音','Sound'),link:t('连接','Connection'),cursor:t('光标','Cursor'),keys:t('按键','Keys'),general:t('通用','General')};
+ const sections={sound:t('cat.sound'),link:t('cat.link'),cursor:t('cat.cursor'),keys:t('cat.keys'),general:t('cat.general')};
  if(!Object.hasOwn(sections,cat))cat='general';
  store.set('lastCategory',cat);
  if(sub!=='manage')armed='';
  const button=(id,label,on=false,ok=true)=>'<button id="'+id+'" class="'+(on?'on':'')+'" '+(ok?'':'disabled')+'>'+esc(label)+'</button>';
  const row=(...items)=>'<div class="pair">'+items.join('')+'</div>';
- const phone=store.get('phoneMic')==='1',prefs=S?.prefs,appName=i=>appNames[prefs?.apps[i]]||t('默认','Default');
+ const phone=store.get('phoneMic')==='1',prefs=S?.prefs,appName=i=>appNames[prefs?.apps[i]]||t('default');
  let body='';
- if(cat==='sound')body=row(button('hostMic','Mac',!phone),button('phoneMic',t('手机','Phone'),phone,live))+
- '<p id="micInfo" role="status">'+t('手机听写需在豆包选择 BlackHole 2ch。试音仅检测手机电平。','Select BlackHole 2ch in Doubao for phone dictation. Test measures phone audio only.')+'</p>'+button('micTest',t('手机试音 5 秒','Test phone mic · 5s'),false,live);
- if(cat==='link')body='<p>'+t('当前连接','Current link')+' · '+esc(live?mediumLabel():t('离线','Offline'))+'</p>'+choices()+'<p>'+t('首次连接建议使用数据线。蓝牙可能需要选择设备。','Use a cable for first setup. Bluetooth may ask you to select a device.')+'</p>';
- if(cat==='cursor')body='<p>'+t('远程光标样式','Remote cursor style')+'</p>'+pick('style',pointerStyle(),Object.entries(cursorNames()));
+ if(cat==='sound')body=row(button('hostMic','Mac',!phone),button('phoneMic',t('phone'),phone,live))+
+ '<p id="micInfo" role="status">'+t('sound.about')+'</p>'+button('micTest',t('sound.test'),false,live);
+ if(cat==='link')body='<p>'+t('link.now')+' · '+esc(live?mediumLabel():t('offline'))+'</p>'+choices()+'<p>'+t('link.tip')+'</p>';
+ if(cat==='cursor')body='<p>'+t('cursor.style')+'</p>'+pick('style',pointerStyle(),Object.entries(cursorNames()));
  if(cat==='keys'){
-  if(sub==='phrases')body='<p id="phraseNote" role="status">'+esc(note||t('点选后在 Mac 编辑中文常用语。圆点表示已修改。','Tap to edit English text on Mac. A dot marks customized phrases.'))+'</p><div class="matrix">'+[11,8,10,5,7,6].map(n=>button('phrase'+n,(S?.magic?.find(x=>x.slot===n)?.label[lang]||String(n))+(prefs?.custom.includes(lang+n)?' •':''),false,live)).join('')+'</div>';
+  if(sub==='phrases')body=(prefs?.phraseLang?langRow('phrase',typedLang(),live):'')+'<p id="phraseNote" role="status">'+esc(note||t('phrases.note',{x:NATIVE[LANGS.indexOf(typedLang())]}))+'</p><div class="matrix">'+PHRASES.map(n=>button('phrase'+n,(caption(n)||String(n))+(prefs?.custom.includes((typedLang()==='zh-CN'?'zh':typedLang())+n)?' •':''),false,live)).join('')+'</div>';
   else if(sub==='1'||sub==='4'){
    const slot=+sub;
-   body='<p id="appNote">'+esc(note||(slot===1?t('浏览器','Browser'):t('编辑器','Editor')))+'</p><div class="matrix">'+['default',...availableApps.filter(k=>(slot===1?['safari','chrome','firefox','edge']:['sublime','textedit']).includes(k))].map(k=>button('bind_'+k,appNames[k]||t('默认','Default'),prefs?.apps[slot===1?0:1]===k,live)).join('')+'</div>';
-  }else body=button('bindBrowser',t('浏览器','Browser')+' · '+appName(0),false,live)+button('bindEditor',t('编辑器','Editor')+' · '+appName(1),false,live)+button('editPhrases',t('六个常用语','Six phrases'),false,live)+button('laneConfig',t('固定前三列','Pin first 3'));
+   body='<p id="appNote">'+esc(note||(slot===1?t('m.1'):t('m.4')))+'</p><div class="matrix">'+['default',...availableApps.filter(k=>(slot===1?['safari','chrome','firefox','edge']:['sublime','textedit']).includes(k))].map(k=>button('bind_'+k,appNames[k]||t('default'),prefs?.apps[slot===1?0:1]===k,live)).join('')+'</div>';
+  }else body=button('bindBrowser',t('m.1')+' · '+appName(0),false,live)+button('bindEditor',t('m.4')+' · '+appName(1),false,live)+button('editPhrases',t('phrases.six'),false,live)+button('laneConfig',t('pins.title'));
  }
  if(cat==='general'){
-  const arm=(id,name)=>'<button data-arm="'+id+'" class="'+(armed===id?'on':'')+'">'+(armed===id?t('再点确认','Tap to confirm'):name)+'</button>';
-  body=sub==='manage'?'<p>'+t('重置仅清除本机偏好，保留 Mac 上的应用与常用语。','Reset clears local preferences only. Mac apps and phrases are kept.')+'</p>'+arm('wipe',t('重置本机偏好','Reset local preferences'))+arm('unpair',t('解除配对','Unpair')):
-   pick('lang',lang,[['zh','简体中文'],['en','English']])+pick('theme',theme,[['mono',t('单色','Mono')],['cool',t('冷色','Cool')],['warm',t('暖色','Warm')]])+
-   row(button('wakeOpt',t('常亮','Keep awake'),!!navigator.wakeLock&&store.get('wake','1')==='1',!!navigator.wakeLock),button('buzzOpt',t('震动','Vibrate'),!!navigator.vibrate&&store.get('buzz','1')==='1',!!navigator.vibrate))+
-   row(button('full',t('全屏','Full screen'),!!document.fullscreenElement,!!document.documentElement.requestFullscreen),button('manage',t('设备管理','Device')))
+  const arm=(id,name)=>'<button data-arm="'+id+'" class="'+(armed===id?'on':'')+'">'+(armed===id?t('tapConfirm'):name)+'</button>';
+  body=sub==='manage'?'<p>'+t('reset.about')+'</p>'+arm('wipe',t('reset'))+arm('unpair',t('unpair')):
+   looks()+
+   row(button('wakeOpt',t('wake'),!!navigator.wakeLock&&store.get('wake','1')==='1',!!navigator.wakeLock),button('buzzOpt',t('buzz'),!!navigator.vibrate&&store.get('buzz','1')==='1',!!navigator.vibrate))+
+   row(button('full',t('full'),!!document.fullscreenElement,!!document.documentElement.requestFullscreen),button('manage',t('manage')))
  }
- prefsOpen(prefTitle(t('高级设置','Advanced'),true)+'<div class="split"><nav>'+Object.entries(sections).map(([k,v])=>button('tab_'+k,v,k===cat)).join('')+'</nav><article data-sub="'+sub+'">'+body+'</article></div>',{
+ prefsOpen(prefTitle(t('adv'),true)+'<div class="split"><nav>'+Object.entries(sections).map(([k,v])=>button('tab_'+k,v,k===cat)).join('')+'</nav><article data-sub="'+sub+'">'+body+'</article></div>',{
  '#prefBack':()=>sub?advanced(cat):sheetSettings(),'#close':leavePrefs,
- 'nav button':b=>advanced(b.id.slice(4)),...paths,...lookBind(()=>advanced(cat)),
- '#micTest':()=>mic?micStop(t('已停止','Stopped')):micStart(true),
+ 'nav button':b=>advanced(b.id.slice(4)),...paths,...lookBind(()=>advanced(cat)),...langBind(()=>{},'phrase',v=>send('prefs.phraseLang',{lang:v}),typedLang),
+ '#micTest':()=>mic?micStop(t('stopped')):micStart(true),
  '#hostMic':()=>{store.set('phoneMic','0');sheetSettings()},
  '#phoneMic':()=>{micStop();send0({type:'mic',op:'probe',conn})},
  '[data-style]':b=>{changeCursor(b.dataset.style);advanced(cat)},
  '#laneConfig':()=>laneSettings(),
- '#bindBrowser,#bindEditor':b=>{availableApps=[];advanced(cat,b.id==='bindBrowser'?'1':'4',t('正在检查应用…','Checking apps…'));send('prefs.list',{})},
+ '#bindBrowser,#bindEditor':b=>{availableApps=[];advanced(cat,b.id==='bindBrowser'?'1':'4',t('apps.checking'));send('prefs.list',{})},
  '[id^="bind_"]':b=>send('prefs.bind',{slot:+sub,choice:b.id.slice(5)}),
  '#editPhrases':()=>advanced(cat,'phrases'),
- 'button[id^="phrase"]':b=>{if(send('prefs.edit',{slot:+b.id.slice(6),lang}))$('#phraseNote').textContent=t('请在 Mac 上编辑并保存。','Edit and save on Mac.')},
+ 'button[id^="phrase"]':b=>{if(send('prefs.edit',{slot:+b.id.slice(6),lang:typedLang(),...(S?.prefs?.phraseLang?{ui:lang}:{})}))$('#phraseNote').textContent=t('phrases.onMac')},
  '#wakeOpt,#buzzOpt':b=>{const k=b.id.slice(0,4),on=store.get(k,'1')!=='1';store.set(k,on?'1':'0');if(k==='wake'){if(on)keepAwake();else wake?.release()}advanced(cat)},
  '#full':toggleFull,'#manage':()=>advanced(cat,'manage'),
  '[data-arm]':b=>{const k=b.dataset.arm;if(armed!==k){armed=k;advanced(cat,'manage');return}armed='';
 
-  if(k==='wipe'){seats.clear();store.clear();tail='dsh-tui';lang='zh';theme='cool';base=mode='agent';store.set('setup','1');render();sheetSettings()}
-  else{send0({type:'unpair'});ident=null;dropId();parked=true;const w=ws;ws=null;if(w){w.onclose=w.onmessage=null;setTimeout(()=>w.close(),150)}goOffline();sheetPair(t('已解除配对。','Unpaired.'))}}});
+  if(k==='wipe'){seats.clear();store.clear();tail='dsh-tui';lang='en';theme='cool';base=mode='agent';store.set('setup','1');render();sheetSettings()}
+  else{send0({type:'unpair'});ident=null;dropId();parked=true;const w=ws;ws=null;if(w){w.onclose=w.onmessage=null;setTimeout(()=>w.close(),150)}goOffline();sheetPair(t('unpaired'))}}});
 }
 $('#gear').onclick=()=>{armed='';sheetSettings()};
 
