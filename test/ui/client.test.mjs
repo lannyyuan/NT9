@@ -240,6 +240,32 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     assert.deepEqual(r.errors, []);
   });
 
+  await t.test('Input: five side keys preserve fullscreen and recover only by preference',async st=>{
+    const r=await rig(st,{clock:false}),p=r.page;
+    await p.evaluate(()=>{
+      let full=null;
+      window.fsCalls=[];
+      Object.defineProperty(document,'fullscreenElement',{get:()=>full});
+      document.documentElement.requestFullscreen=async()=>{
+        fsCalls.push('enter');full=document.documentElement;document.dispatchEvent(new Event('fullscreenchange'))
+      };
+      document.exitFullscreen=async()=>{
+        fsCalls.push('exit');full=null;document.dispatchEvent(new Event('fullscreenchange'))
+      };
+    });
+    const tap=i=>p.tap(r.key(i));
+    await tap(1);assert.deepEqual(await p.evaluate(()=>fsCalls),[]);
+    await p.evaluate(()=>toggleFull());
+    for(const i of [0,1,2,3,0,4])await tap(i);
+    assert.deepEqual(await p.evaluate(()=>fsCalls),['enter']);
+    await p.evaluate(()=>document.exitFullscreen());
+    await tap(2);
+    assert.equal(await p.evaluate(()=>mode),'magic');
+    assert.deepEqual(await p.evaluate(()=>fsCalls),['enter','exit','enter']);
+    await p.evaluate(()=>toggleFull());await tap(0);
+    assert.deepEqual(await p.evaluate(()=>fsCalls),['enter','exit','enter','exit']);
+    assert.deepEqual(r.errors,[]);
+  });
   await t.test('Input: mouse modes, independent hold across lifts, Esc and keyboard',async st=>{
     const r=await rig(st),p=r.page,k=r.key(3),at=r.at();
     assert.deepEqual(await p.evaluate(()=>Array.from("abcdefghijklmnopqrstuvwxyz",k=>vkMap.get(k))),[0,11,8,2,14,3,5,4,34,38,40,37,46,45,31,35,12,15,1,17,32,9,13,7,16,6]);

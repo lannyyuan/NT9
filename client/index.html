@@ -1660,14 +1660,43 @@ addEventListener('offline',()=>{if(medium!=='ble'&&ws&&!/^(localhost|127\.)/.tes
 
 /* ---------- optional device features ---------- */
 async function keepAwake(){if(store.get('wake','1')!=='1'||!navigator.wakeLock||wake)return;try{wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}catch{wake=null}}
-// The page still renders sideways if the browser declines the native lock.
-document.addEventListener('fullscreenchange',async()=>{
- cancelAll();
- if(document.fullscreenElement){
-  try{await screen.orientation?.lock?.('landscape')}catch{}
+// Remember an explicit fullscreen choice. Chrome may leave fullscreen on a
+// system gesture or app switch. Only a fresh user gesture can restore it.
+let fullBusy=false;
+const wantsFull=()=>store.get('fullscreen')==='1';
+function syncFull(){
+ const button=sheet.querySelector('#full');
+ if(button){
+  button.classList.toggle('on',wantsFull()||!!document.fullscreenElement);
+  button.setAttribute('aria-pressed',String(wantsFull()||!!document.fullscreenElement))
  }
+}
+document.addEventListener('fullscreenchange',async()=>{
+ if(!document.fullscreenElement){cancelAll();syncFull();return}
+ store.set('fullscreen','1');syncFull();
+ try{await screen.orientation?.lock?.('landscape')}catch{}
 });
-async function toggleFull(){try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch{toast(t('full.refused'),true)}}
+async function enterFull(explicit=false){
+ if(fullBusy||document.fullscreenElement||document.hidden||!document.documentElement.requestFullscreen)return;
+ fullBusy=true;
+ try{await document.documentElement.requestFullscreen({navigationUI:'hide'})}
+ catch{if(explicit)toast(t('full.refused'),true)}
+ finally{fullBusy=false;syncFull()}
+}
+async function toggleFull(){
+ if(fullBusy)return;
+ if(!document.fullscreenElement&&!wantsFull())return enterFull(true);
+ store.set('fullscreen','0');
+ try{if(document.fullscreenElement)await document.exitFullscreen()}
+ catch{store.set('fullscreen','1');toast(t('full.refused'),true)}
+ syncFull()
+}
+// Run after release, never replay the action or resize underneath a hold.
+document.addEventListener('pointerup',e=>{
+ if(!e.isTrusted||e.button!==0||!sheet.hidden||!live||!e.target.closest?.('#keys .key')||
+    press||pad||leftButton||document.fullscreenElement||!wantsFull())return;
+ enterFull()
+});
 function deviceName(){const u=navigator.userAgent;const os=/Android/.test(u)?'Android':/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Mac/.test(u)?'Mac':'Device';return os+' · '+(/Edg/.test(u)?'Edge':/Firefox|FxiOS/.test(u)?'Firefox':/Chrome|CriOS/.test(u)?'Chrome':'Safari')}
 
 /* ---------- sheets ---------- */
@@ -1901,7 +1930,7 @@ function advanced(cat,sub='',note=''){
   body=sub==='manage'?'<p>'+t('reset.about')+'</p>'+arm('wipe',t('reset'))+arm('unpair',t('unpair')):
    looks()+
    row(button('wakeOpt',t('wake'),!!navigator.wakeLock&&store.get('wake','1')==='1',!!navigator.wakeLock),button('buzzOpt',t('buzz'),!!navigator.vibrate&&store.get('buzz','1')==='1',!!navigator.vibrate))+
-   row(button('full',t('full'),!!document.fullscreenElement,!!document.documentElement.requestFullscreen),button('manage',t('manage')))
+   row(button('full',t('full'),wantsFull()||!!document.fullscreenElement,!!document.documentElement.requestFullscreen),button('manage',t('manage')))
  }
  prefsOpen(prefTitle(t('adv'),true)+'<div class="split"><nav>'+Object.entries(sections).map(([k,v])=>button('tab_'+k,v,k===cat)).join('')+'</nav><article data-sub="'+sub+'">'+body+'</article></div>',{
  '#prefBack':()=>sub?advanced(cat):sheetSettings(),'#close':leavePrefs,
