@@ -10,7 +10,7 @@ Convierte un teléfono que ya no usas en un mando de cinco teclas para Mac. Desd
 
 [Inicio rápido](#quick-start) · [Código y verificación de R4][r4]
 
-[Mac Host HOW-TO · 中文](docs/HOWTO-Mac.zh-CN.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="Vista real de agentes en inglés, conectada a un Mac simulado con sesiones de ejemplo."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Escritorios accesibles y celda Volver."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Tecla mágica con dos apps y seis frases."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Panel táctil con teclas laterales"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Dictado con cuatro controles en las esquinas"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Vista general de ajustes y acceso a la prueba del micrófono."></pre>
 

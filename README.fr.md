@@ -10,7 +10,7 @@ Transformez un téléphone inutilisé en clavier de commande à cinq touches pou
 
 [Démarrage rapide](#quick-start) · [Sources et vérification de R4][r4]
 
-[Mac Host HOW-TO · 中文](docs/HOWTO-Mac.zh-CN.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="L’écran Agent de la véritable page en anglais, connecté à un Mac simulé avec des sessions d’exemple."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Bureaux accessibles et case Retour."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Touche magique avec deux apps et six phrases."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Pavé tactile et touches latérales"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Dictée avec quatre commandes dans les coins"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Aperçu des réglages et accès au test du micro."></pre>
 

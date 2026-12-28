@@ -10,7 +10,7 @@ Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 [快速开始](#quick-start) · [R4 源码与验证][r4]
 
-[Mac Host 安装与语音热键](docs/HOWTO-Mac.zh-CN.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="真实英文手机页的智能体面板，连接模拟 Mac，显示合成会话。"> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="工作区、可达桌面和返回格。"> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="魔法键的两个应用与六个常用语。"> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="全幅触控板与五个重新分配的侧键"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="听写触控板与四角操作"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="设置概览和试音入口。"></pre>
 

@@ -10,7 +10,7 @@ Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 
 [クイックスタート](#quick-start) · [R4 のソースと検証][r4]
 
-[Mac Host HOW-TO · 中文](docs/HOWTO-Mac.zh-CN.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="実際の英語版エージェント画面。模擬 Mac に接続し、サンプルのセッションを表示しています。"> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="移動可能なデスクトップと戻るボタン。"> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="2 種類のアプリと 6 つの定型文。"> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="トラックパッドと切り替わる側面キー"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="四隅に操作ボタンがある音声入力パッド"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="設定一覧とマイクのテスト。"></pre>
 

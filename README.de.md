@@ -10,7 +10,7 @@ Mit NT9 wird ein ungenutztes Smartphone zur Mac-Fernbedienung mit fünf Tasten. 
 
 [Schnellstart](#quick-start) · [R4-Quellcode und Prüfung][r4]
 
-[Mac Host HOW-TO · 中文](docs/HOWTO-Mac.zh-CN.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="Die echte Agentenansicht auf Englisch, mit einem simulierten Mac und Beispielsitzungen."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Erreichbare Schreibtische und das Feld Zurück."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Magietaste mit zwei Apps und sechs Texten."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Trackpad mit neu belegten Seitentasten"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Diktat mit vier Eckfunktionen"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Einstellungsübersicht und Mikrofontest."></pre>
 
