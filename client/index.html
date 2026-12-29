@@ -1531,11 +1531,13 @@ function startBluetooth(d){
 function bleLost(w){
  const connected=live;
  goOffline();
- if((connected||w.autoUSB||bleRetries>0||(knownPeer(w)&&w.stage==='pair'&&!w.timedOut))&&!document.hidden&&bleRetries<3&&btDevice){
+ // Keep the selected peer across a host outage. Explicit rejection is handled in bye.
+ if(btDevice&&(connected||w.autoUSB||bleRetries>0||knownPeer(w))){
+  if(document.hidden)return;
   const attempt=bleAttempt,peer=btDevice;
   retry=setTimeout(()=>{
    if(!parked&&!document.hidden&&!ws&&medium==='ble'&&attempt===bleAttempt&&btDevice===peer)connect();
-  },[700,1700,3500][bleRetries++]);
+  },[700,1700,3500,7000,12000][bleRetries++]??20000);
   if(!sheet.hidden&&$('#btHint'))$('#btHint').textContent=t('bt.again');
   return;
  }
@@ -1554,6 +1556,7 @@ class BluetoothLink extends EventTarget {
  async start(){
   const g=await this.device.gatt.connect();
   if(this.readyState===3){g.disconnect();return}
+  this.stage='discover';
   const service=await g.getPrimaryService(btID(0));
   this.rx=await service.getCharacteristic(btID(1));
   this.tx=await service.getCharacteristic(btID(2));
@@ -1752,6 +1755,9 @@ function connect(pair,manualWifi=false){
   else if(m.type==='ack')onAck(m);
   else if(m.type==='pong'){clearTimeout(pongTimer);pongTimer=0}
   else if(m.type==='bye'){
+   if(medium==='ble'&&ident&&!pair&&knownPeer(w)&&['shutdown','desktop_unavailable','host_unavailable'].includes(m.reason)){
+    w.close();return
+   }
    parked=true;ws=null;w.onclose=null;w.close();
    if(m.reason==='revoked'){ident=null;dropId();goOffline();sheetPair(t('pair.revoked'))}
    else if(m.reason==='superseded'){goOffline(t('taken'));sheetTaken()}

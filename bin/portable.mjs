@@ -15,9 +15,22 @@ if(leo&&live&&process.env.NT9_BLE==='1'){
  const {enablePairHelp}=await import('../server/ble-assist.mjs');
  if(gw.usb)enablePairHelp(gw,msg=>console.log(msg));
  const {attachBLE}=await import('../server/ble.mjs');
- const child=spawn(fileURLToPath(new URL('./leo-ble',import.meta.url)),[],{stdio:['pipe','pipe','inherit']});
- ble=attachBLE(gw,child,msg=>console.log(msg));
- gw.on('ble_setup',()=>{if(child.stdin.writable)child.stdin.write('arm\n')});
+ let current,child,timer,stopped=false,delay=2000;
+ function launch(){
+  const started=Date.now();
+  child=spawn(fileURLToPath(new URL('./leo-ble',import.meta.url)),[],{stdio:['pipe','pipe','inherit']});
+  current=attachBLE(gw,child,msg=>console.log(msg));
+  child.once('close',()=>{
+   if(stopped)return;
+   if(Date.now()-started>60000)delay=2000;
+   console.log('BLE restart in '+delay+'ms');
+   timer=setTimeout(launch,delay);
+   delay=Math.min(30000,2*delay);
+  });
+ }
+ launch();
+ ble={stop(){stopped=true;clearTimeout(timer);current.stop()}};
+ gw.on('ble_setup',()=>{if(!stopped&&child.stdin.writable)child.stdin.write('arm\n')});
 }
 const desktop=leo&&live&&!!process.env.DISPLAY;
 let dialog;
@@ -65,7 +78,7 @@ async function stop(){
  ble?.stop();await host.close();
 }
 for(const s of ['SIGINT','SIGTERM'])process.on(s,stop);
-lines.on('close',stop);
+if(process.env.NT9_SERVICE!=='1')lines.on('close',stop);
 lines.on('line',line=>{
  const k=line.trim().toLowerCase();
  if(k==='p')pair();

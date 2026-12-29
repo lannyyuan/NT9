@@ -11,7 +11,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' R6 transport policy',
  const html=await (await fetch(gw.origins[0]+'/r6/')).text();
  const b=await engine.launch();t.after(()=>b.close());
  const url='https://nt9.test/r6/';
- for(const scenario of ['empty','remembered','both','hidden','manual','protocol','desktop_unavailable','select','cancel','notify']){
+ for(const scenario of ['empty','remembered','both','hidden','manual','protocol','desktop_unavailable','select','cancel','notify','discover','connect']){
   await t.test(scenario,async st=>{
    const p=await b.newPage({serviceWorkers:'block',viewport:{width:844,height:390}});
    st.after(()=>p.close());p.setDefaultTimeout(4000);
@@ -38,12 +38,19 @@ for(const engine of [chromium,webkit])test(engine.name()+' R6 transport policy',
     localStorage.setItem('nt9.blePeer','known');
     const d=new EventTarget();d.name='NT9 Leo';d.id='known';
     d.gatt={connect:()=>{attempts.push('BLE');return new Promise(()=>{})},disconnect(){}};
+    if(s==='discover'||s==='connect'){
+     d.gatt.connect=async()=>{
+      attempts.push('BLE');
+      if(s==='connect')throw Error('offline');
+      return {getPrimaryService:async()=>{throw new DOMException('absent','NotFoundError')}};
+     };
+    }
     if(s==='notify'){
      const tx=new EventTarget();
      tx.startNotifications=async()=>{throw Error('transient')};
      d.gatt.connect=async()=>{attempts.push('BLE');return {getPrimaryService:async()=>({getCharacteristic:async()=>tx})}};
     }
-    Object.defineProperty(navigator,'bluetooth',{value:{getDevices:async()=>['both','remembered','cancel','notify'].includes(s)?[d]:[]}});
+    Object.defineProperty(navigator,'bluetooth',{value:{getDevices:async()=>['both','remembered','cancel','notify','discover','connect'].includes(s)?[d]:[]}});
     window.WebSocket=class{constructor(){attempts.push('LAN');this.readyState=0}close(){}};
    },{s:scenario,usb,stub:engine===webkit});
    await p.goto(url);
@@ -55,9 +62,10 @@ for(const engine of [chromium,webkit])test(engine.name()+' R6 transport policy',
     await p.waitForFunction(()=>!!ident);
     await p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:false});document.dispatchEvent(new Event('visibilitychange'))});
    }
-   if(scenario==='notify'){
-    await p.waitForSelector('#btRetry',{timeout:10000});
-    assert.match(await p.innerText('#sheet'),/Pairing retained/);
+   if(['notify','discover','connect'].includes(scenario)){
+    await p.waitForFunction(()=>attempts.length>=4,null,{timeout:10000});
+    await p.click('#btCancel');
+    await p.waitForTimeout(200);
     assert.equal(await p.locator('#code').count(),0);
     assert.deepEqual(await p.evaluate(()=>attempts),Array(4).fill('BLE'));
    }else if(scenario==='both'){

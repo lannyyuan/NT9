@@ -1,0 +1,8 @@
+[Unit]
+Description=Start NT9 when NeoDWM is ready
+
+[Path]
+PathExists=%t/neodwm/ctl.sock
+
+[Install]
+WantedBy=default.target

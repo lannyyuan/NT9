@@ -51,7 +51,6 @@ class Link:
         self.out=collections.deque()
         self.buf=bytearray()
     def reset(self):
-        had_socket=bool(self.sock)
         if self.sid: emit('down',self.sid)
         self.sid=None
         self.out.clear()
@@ -61,7 +60,6 @@ class Link:
         self.watch=self.writer=None
         if self.sock: self.sock.close()
         self.sock=None
-        if had_socket:GLib.timeout_add(120,renew_subscription)
     def lost(self,*args):
         self.watch=None
         self.reset()
@@ -104,7 +102,10 @@ class Rx(Object):
     @service.method(ch,in_signature='aya{sv}',byte_arrays=True)
     def WriteValue(self,value,options):
         if not link.sock:
-            emit('state','missing-notify')
+            if not getattr(link,'renewing',False):
+                link.renewing=True
+                emit('state','missing-notify')
+                GLib.timeout_add(250,renew_subscription)
             fail()
         if link.device!=options.get('device') or options.get('offset',0):fail()
         if not link.sid:
@@ -132,7 +133,9 @@ def error(e):
 attempts=iter((2,4,8,16,30))
 def publish_error(e):
     delay=next(attempts,None)
-    if delay is None:return error(e)
+    if delay is None:
+        if not link.sock:return error(e)
+        delay=30  # Never tear down an active session for an advertising failure.
     emit('state','advertise-retry-'+str(delay))
     GLib.timeout_add_seconds(delay,publish)
 def publish():
@@ -140,10 +143,15 @@ def publish():
 def renew_subscription():
     # A bonded central can restore its CCC without BlueZ handing us a new
     # AcquireNotify fd. Discard the old registration, never reuse a stale fd.
-    if link.sock:return False
+    if link.sock:
+        link.renewing=False
+        return False
+    def renewed():
+        link.renewing=False
+        emit('state','ready')
     gatt=iface(adapter,'GattManager1')
     def again():
-        gatt.RegisterApplication(root,{},reply_handler=lambda:emit('state','ready'),error_handler=error)
+        gatt.RegisterApplication(root,{},reply_handler=renewed,error_handler=error)
     gatt.UnregisterApplication(root,reply_handler=again,error_handler=error)
     return False
 def stop(*args):
@@ -236,7 +244,29 @@ def arm():
     except dbus.DBusException as e:
         disarm()
         print(e,file=sys.stderr)
-iface(adapter,'GattManager1').RegisterApplication(root,{},reply_handler=publish,error_handler=error)
+def owner_changed(name,old,new):
+    if old and old!=new:
+        emit('state','bluez-replaced')
+        stop()
+bus.add_signal_receiver(owner_changed,signal_name='NameOwnerChanged',
+    dbus_interface='org.freedesktop.DBus',bus_name='org.freedesktop.DBus',arg0=blue)
+# During a hot restart Android can still be discovering the removed database.
+# Give that connection time to drain. Other connected peripherals must not block startup.
+deadline=time.monotonic()+8
+def register():
+    try:
+        manager=dbus.Interface(bus.get_object(blue,'/'),om)
+        devices=manager.GetManagedObjects()
+        if time.monotonic()<deadline and any(
+                v.get(blue+'.Device1',{}).get('Connected') for k,v in devices.items()
+                if k.startswith(adapter+'/dev_')):
+            GLib.timeout_add(500,register)
+            return False
+        iface(adapter,'GattManager1').RegisterApplication(root,{},reply_handler=publish,error_handler=error)
+    except dbus.DBusException as e:
+        error(e)
+    return False
+GLib.idle_add(register)
 GLib.io_add_watch(0,GLib.IO_IN|GLib.IO_HUP,read)
 GLibUnix.signal_add(GLib.PRIORITY_DEFAULT,signal.SIGTERM,stop)
 loop.run()

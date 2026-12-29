@@ -1,0 +1,13 @@
+[Unit]
+Description=NT9 nt9-leo-usb
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/.local/opt/nt9-r5
+EnvironmentFile=%h/.config/nt9/leo.env
+Environment=NT9_SERVICE=1 NT9_BLE=1 NT9_DISCOVERY=1
+ExecStart=%h/.local/opt/nt9-r5/bin/leo-usb $NT9_SERIAL $NT9_USB_FORWARD_PORT $NT9_PORT
+Restart=always
+RestartSec=4
+KillMode=control-group
+TimeoutStopSec=6
