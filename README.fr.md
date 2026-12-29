@@ -1,28 +1,33 @@
-# Virtual NT9 R4
+# Virtual NT9 R6.4
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **Français** · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
+<!--
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · Entrée / Personnaliser 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
+Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
+-->
 
 Transformez un téléphone inutilisé en clavier de commande à cinq touches pour Mac. La page Web en mode paysage permet de retrouver des sessions d’agents, de changer de bureau, d’ouvrir des apps et de commander le pointeur ou la dictée. Les actions sont exécutées par un hôte local sur le Mac.
 
-[Démarrage rapide](#quick-start) · [Sources et vérification de R4][r4]
+**Testé sur** · ARM64 (macOS) · Intel x64 (Linux)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+[Démarrage rapide](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
+
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.4.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.4.0/Virtual-NT9-6.4.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="L’écran Agent de la véritable page en anglais, connecté à un Mac simulé avec des sessions d’exemple."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Bureaux accessibles et case Retour."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Touche magique avec deux apps et six phrases."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Pavé tactile et touches latérales"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Dictée avec quatre commandes dans les coins"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Aperçu des réglages et accès au test du micro."></pre>
 
 [↔ Balayez horizontalement · Télécharger la galerie](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
-Les [captures](#screenshots) ont été réalisées dans Playwright Chromium sur l’interface de bouclage, à 844×390 pixels CSS. La page affiche USB-C pour cette connexion. Le Wi-Fi est désactivé dans la simulation. La capture n’a utilisé ni téléphone physique, ni saisie système, ni microphone réel.
+R4 · Les [captures](#screenshots) ont été réalisées dans Playwright Chromium sur l’interface de bouclage, à 844×390 pixels CSS. La page affiche USB-C pour cette connexion. Le Wi-Fi est désactivé dans la simulation. La capture n’a utilisé ni téléphone physique, ni saisie système, ni microphone réel.
 
 <a id="quick-start"></a>
 
 ## Installer l’hôte Mac
 
-Il faut un Mac Apple Silicon, Node.js 22+ et les outils en ligne de commande de Xcode. Le dossier de validation R4 couvre un Mac M4. Les hôtes Windows, Linux et Mac Intel restent non vérifiés. Récupérez les sources dans le dépôt privé ou ouvrez votre copie existante dans le Terminal. Le premier démarrage compile l’assistant natif. Le clavier de base fonctionne sans paquets npm à l’exécution.
+macOS · Node.js 24+ · Xcode Command Line Tools · Android Platform-Tools (USB)
 
 Si les outils en ligne de commande manquent, lancez d’abord `xcode-select --install`.
 
@@ -40,7 +45,7 @@ Dans macOS, autorisez le terminal qui lance NT9 dans **Réglages Système → Co
 
 ### Android en USB-C
 
-Installez Android Platform-Tools sur le Mac. Activez le débogage USB sur Android, branchez un câble de données et autorisez ce Mac sur le téléphone. Lancez NT9 dans un terminal, puis exécutez `adb reverse` dans un autre. Ouvrez `http://localhost:9909/` dans Chrome sur Android. Rétablissez la redirection après avoir rebranché le câble si nécessaire.
+Installez Android Platform-Tools sur le Mac. Activez le débogage USB sur Android, branchez un câble de données et autorisez ce Mac sur le téléphone. Lancez NT9 dans un terminal, puis exécutez `adb reverse` dans un autre. Ouvrez `http://localhost:9909/r6/` dans Chrome sur Android. Rétablissez la redirection après avoir rebranché le câble si nécessaire.
 
 ```sh
 node bin/nt9.mjs start --usb --dry-run
@@ -81,7 +86,7 @@ node bin/nt9.mjs stop
 
 | Touche | Geste et effet |
 | --- | --- |
-| **Agent** | Touchez la touche pour afficher les colonnes. La case du haut rappelle le prochain terminal récent. Répétez dans les 1,6 s pour parcourir l’historique, ou touchez un projet pour y aller directement. Maintenez la case du haut 500 ms puis relâchez, ou ouvrez **Tout**, pour afficher les emplacements et créer ou restaurer des sessions. Les cases GUI ouvrent les apps de bureau configurées. |
+| **Agent** | Balayez la ligne horizontalement. Desktop active l’application, Next passe au terminal suivant et Restore en fin de ligne rouvre une session. |
 | **Espace** | Touchez puis choisissez un bureau accessible. Deux pressions dans un intervalle de 250 ms ramènent au précédent. La case 9 devient **Retour** si le bureau 9 est absent. Sans raccourcis directs, utilisez les commandes gauche et droite si elles sont disponibles. Activez les raccourcis dans **Clavier → Raccourcis clavier → Mission Control**. |
 | **Touche magique** | Ouvre **Navigateur**, **Éditeur** et six phrases. L’activation confirmée d’une app ouvre son pavé tactile avec six commandes. Le navigateur propose précédent, suivant, actualiser, barre d’adresse, nouvel onglet, fermer l’onglet. Les appuis longs correspondants changent d’onglet, forcent l’actualisation, copient l’URL, ouvrent une fenêtre ou restaurent un onglet. L’éditeur propose annuler, tout sélectionner, copier, coller, saut de ligne et enregistrer. |
 | **Entrée** | Touchez une fois pour le pavé, deux fois en 300 ms pour le clavier. ⇄ permet de basculer. Sur le pavé, Retour quitte le mode et un appui de 600 ms envoie Échap. |
@@ -121,7 +126,7 @@ Le **micro du téléphone**, facultatif, requiert un navigateur compatible avec 
 
 ## Tests et limites
 
-[Le dossier R4][r4] décrit les essais isolés sous Chromium et WebKit, le contrôle de la page USB sur Xiaomi 8 et les essais audio synthétiques. Il cite aussi l’ancienne assertion CLI qui attend neuf cases magiques au lieu des huit actuelles. La validation complète sur iPhone, neuf traductions d’interface, la parole réelle et la reprise de connexion restent à vérifier. Le maintien de l’écran dépend du navigateur et du système. Les cinq touches ne verrouillent pas l’écran. Le téléphone envoie des actions délimitées, avec un canal audio distinct si celui-ci est activé. La clé privée reste dans le navigateur, l’hôte conserve les clés publiques.
+[R6.4 · Mi 8](docs/R6.4.md) · [Agent](docs/screenshots/r64-agent.png) · [Restore](docs/screenshots/r64-restore.png) · [R4 · Mac M4][r4]
 
 ```sh
 npm ci
