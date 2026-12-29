@@ -11,6 +11,7 @@ Updated 2026-12-29 (UTC+8) · v6.4.0 · Release & USB setup
 Updated 2026-12-29 (UTC+8) · 简化使用与验证说明
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
+Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 -->
 
 把闲置手机变成五键遥控器。横屏操作即可找回智能体会话、切换工作区、打开应用、移动指针和控制听写。
@@ -21,15 +22,10 @@ Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 
 [Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
-[**▶ 小米 8 实机演示 · 切换终端**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [新版静态截图 · 8 PNG](#r65)
-
-<pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="真实英文手机页的智能体面板，连接模拟 Mac，显示合成会话。"> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="工作区、可达桌面和返回格。"> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="魔法键的两个应用与六个常用语。"> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="全幅触控板与五个重新分配的侧键"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="听写触控板与四角操作"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="设置概览和试音入口。"></pre>
-
-[↔ 左右滑动 · 下载交互图册](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
-
-R4 · [截图](#screenshots)由 Playwright Chromium 在临时回环环境中以 844×390 CSS 像素捕获。USB-C 是页面对该连接的标记，模拟环境未启用 Wi-Fi。拍摄未使用实机、系统输入或真实麦克风。
+[**▶ 在线播放 · 小米 8 实机演示**](https://lannyyuan.github.io/NT9/)
 
 <a id="r65"></a>
+<a id="screenshots"></a>
 
 **R6.5 · 新版静态截图** · 1688 × 780 · Chromium · Demo Mac
 
@@ -135,17 +131,6 @@ node bin/nt9.mjs stop
 
 使用可选的**手机麦克风**需浏览器支持采音和 WebCodecs Opus。实时听写的 Mac 需要 libopus、BlackHole 2ch 和豆包 `dual` 模式。只在豆包中把输入选为 BlackHole 2ch，保留系统默认输入和输出。到**设置 → 试音**允许浏览器麦克风权限，运行 5 秒电平测试后，在声音设置中选**手机**。点听写键开关，或按住后松手结束。保持网页在前台。单次约限 149 秒。切回时选 **Mac**，豆包恢复自动检测。[音频接入与证据][mic]
 
-<a id="screenshots"></a>
-
-## 截图
-
-1. [真实英文手机页的智能体面板，连接模拟 Mac，显示合成会话。](docs/screenshots/03-agent.png)
-2. [工作区、可达桌面和返回格。](docs/screenshots/05-workspace.png)
-3. [魔法键的两个应用与六个常用语。](docs/screenshots/06-magic.png)
-4. [全幅触控板与五个重新分配的侧键](docs/screenshots/07-input.png)
-5. [听写触控板与四角操作](docs/screenshots/09-dictate.png)
-6. [设置概览和试音入口。](docs/screenshots/10-settings.png)
-
 ## 测试与限制
 
 [R6.4 · Mi 8](docs/R6.4.md) · [Agent](docs/screenshots/r64-agent.png) · [Restore](docs/screenshots/r64-restore.png) · [R4 · Mac M4][r4]
@@ -156,11 +141,11 @@ npx --no-install playwright-core install chromium webkit
 npm test
 npm run test:server
 node --test --test-concurrency=1 --test-skip-pattern='no clipping or scrolling in any view' test/ui/client.test.mjs test/ui/i18n.test.mjs
-node docs/capture-screenshots.mjs
+node docs/capture-r65.mjs
 node docs/verify-readmes.mjs
 ```
 
-[截图脚本](docs/capture-screenshots.mjs)使用仓库内的手机页面与测试替身，[文档检查](docs/verify-readmes.mjs)离线运行。前面的快速开始命令供真实 Mac 安装使用。`npm run test:host` 和 `npm run test:live` 可能影响前台桌面，仅在明确要做 Mac 实测时运行。[历史中文工程指南][history]
+[截图脚本](docs/capture-r65.mjs)使用仓库内的手机页面与测试替身，[文档检查](docs/verify-readmes.mjs)离线运行。前面的快速开始命令供真实 Mac 安装使用。`npm run test:host` 和 `npm run test:live` 可能影响前台桌面，仅在明确要做 Mac 实测时运行。[历史中文工程指南][history]
 
 ## 致谢与许可证
 

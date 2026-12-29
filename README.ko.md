@@ -8,6 +8,7 @@ Updated 2026-12-28 (UTC+8) · ad2cc6e · 입력 / 사용자 지정 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
+Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 -->
 
 쓰지 않는 휴대폰을 Mac용 다섯 키 컨트롤러로 바꿉니다. 가로 화면의 웹 키패드로 에이전트 세션과 데스크톱으로 돌아가고, 앱을 열고, 포인터와 받아쓰기를 조작할 수 있습니다. 작업은 Mac에서 실행되는 로컬 Host가 처리합니다.
@@ -18,15 +19,10 @@ Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 
 [Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
-[**▶ Mi 8 Demo · Agent**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [Screenshots · 8 PNG](#r65)
-
-<pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="모의 Mac에 연결해 예시 세션을 표시한 실제 영문 에이전트 화면."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="이동 가능한 데스크톱과 뒤로 칸."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="앱 두 개와 문구 여섯 개가 있는 매직 키."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="전체 트랙패드와 측면 키"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="모서리 버튼 네 개가 있는 받아쓰기 패드"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="설정 개요와 마이크 테스트 입구."></pre>
-
-[↔ 좌우로 밀기 · 갤러리 다운로드](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
-
-R4 · [스크린샷](#screenshots)은 Playwright Chromium에서 루프백으로 연결해 844×390 CSS 픽셀로 캡처했습니다. USB-C는 이 연결에 표시되는 이름이며, 모의 환경에서 Wi-Fi는 비활성 상태입니다. 실제 휴대폰, 시스템 입력, 마이크는 사용하지 않았습니다.
+[**▶ Mi 8 데모 재생**](https://lannyyuan.github.io/NT9/)
 
 <a id="r65"></a>
+<a id="screenshots"></a>
 
 **R6.5 · Screenshots** · 1688 × 780 · Chromium · Demo Mac
 
@@ -128,17 +124,6 @@ Mac 마이크를 쓰려면 Host 설정의 `dictate`를 편집합니다. Doubao�
 
 선택 기능인 **휴대폰 마이크**를 쓰려면 마이크 캡처와 WebCodecs Opus를 지원해야 합니다. Mac에서 실제 받아쓰기를 하려면 libopus, BlackHole 2ch, `dual` 모드의 Doubao가 필요합니다. Doubao에서만 BlackHole 2ch 입력을 선택하고 시스템 기본 입력·출력은 유지합니다. **설정 → 테스트**에서 마이크 접근을 허용하고 5초간 입력 레벨을 테스트한 뒤 소리 설정에서 **휴대폰**을 선택합니다. 받아쓰기 키를 눌러 시작·정지하거나, 길게 눌렀다가 떼어 종료합니다. 페이지를 전면에 둡니다. 한 번에 약 149초까지 사용할 수 있습니다. 돌아갈 때는 **Mac**을 고르고 Doubao 입력을 자동 감지로 복원합니다. [오디오 설정과 검증][mic]
 
-<a id="screenshots"></a>
-
-## 스크린샷
-
-1. [모의 Mac에 연결해 예시 세션을 표시한 실제 영문 에이전트 화면.](docs/screenshots/03-agent.png)
-2. [이동 가능한 데스크톱과 뒤로 칸.](docs/screenshots/05-workspace.png)
-3. [앱 두 개와 문구 여섯 개가 있는 매직 키.](docs/screenshots/06-magic.png)
-4. [전체 트랙패드와 측면 키](docs/screenshots/07-input.png)
-5. [모서리 버튼 네 개가 있는 받아쓰기 패드](docs/screenshots/09-dictate.png)
-6. [설정 개요와 마이크 테스트 입구.](docs/screenshots/10-settings.png)
-
 ## 테스트와 한계
 
 [R6.4 · Mi 8](docs/R6.4.md) · [Agent](docs/screenshots/r64-agent.png) · [Restore](docs/screenshots/r64-restore.png) · [R4 · Mac M4][r4]
@@ -149,11 +134,11 @@ npx --no-install playwright-core install chromium webkit
 npm test
 npm run test:server
 node --test --test-concurrency=1 --test-skip-pattern='no clipping or scrolling in any view' test/ui/client.test.mjs test/ui/i18n.test.mjs
-node docs/capture-screenshots.mjs
+node docs/capture-r65.mjs
 node docs/verify-readmes.mjs
 ```
 
-[스크린샷 스크립트](docs/capture-screenshots.mjs)는 저장소의 클라이언트와 테스트 대역을 씁니다. [문서 검사](docs/verify-readmes.mjs)는 오프라인으로 실행됩니다. 앞의 빠른 시작 명령은 실제 Mac용입니다. `npm run test:host`와 `npm run test:live`는 전면 데스크톱에 영향을 줄 수 있어 Mac을 직접 시험할 때만 실행합니다. [이전 기술 가이드(중국어 간체)][history]
+[스크린샷 스크립트](docs/capture-r65.mjs)는 저장소의 클라이언트와 테스트 대역을 씁니다. [문서 검사](docs/verify-readmes.mjs)는 오프라인으로 실행됩니다. 앞의 빠른 시작 명령은 실제 Mac용입니다. `npm run test:host`와 `npm run test:live`는 전면 데스크톱에 영향을 줄 수 있어 Mac을 직접 시험할 때만 실행합니다. [이전 기술 가이드(중국어 간체)][history]
 
 ## 감사 및 라이선스
 

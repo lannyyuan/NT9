@@ -8,6 +8,7 @@ Updated 2026-12-28 (UTC+8) · ad2cc6e · Entrada / Personalizar 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
+Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 -->
 
 Convierte un teléfono que ya no usas en un mando de cinco teclas para Mac. Desde la página web en horizontal puedes volver a sesiones de agentes y escritorios, abrir aplicaciones, mover el puntero y controlar el dictado. El Host local del Mac ejecuta las acciones.
@@ -18,15 +19,10 @@ Convierte un teléfono que ya no usas en un mando de cinco teclas para Mac. Desd
 
 [Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
-[**▶ Mi 8 Demo · Agent**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [Screenshots · 8 PNG](#r65)
-
-<pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="Vista real de agentes en inglés, conectada a un Mac simulado con sesiones de ejemplo."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Escritorios accesibles y celda Volver."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Tecla mágica con dos apps y seis frases."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Panel táctil con teclas laterales"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Dictado con cuatro controles en las esquinas"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Vista general de ajustes y acceso a la prueba del micrófono."></pre>
-
-[↔ Desliza horizontalmente · Descargar galería](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
-
-R4 · Las [capturas](#screenshots) se tomaron con Playwright Chromium a 844×390 píxeles CSS en bucle local. USB-C es el nombre que muestra la página para esa conexión. La simulación tiene Wi-Fi deshabilitado y no usa un teléfono físico, entradas del sistema ni un micrófono real.
+[**▶ Ver la demo en Mi 8**](https://lannyyuan.github.io/NT9/)
 
 <a id="r65"></a>
+<a id="screenshots"></a>
 
 **R6.5 · Screenshots** · 1688 × 780 · Chromium · Demo Mac
 
@@ -128,17 +124,6 @@ Para el micrófono del Mac, edita `dictate` en la configuración del Host. El mo
 
 El **micrófono del teléfono** es opcional y requiere captura desde el navegador y WebCodecs Opus. Para dictar en directo, el Mac necesita libopus, BlackHole 2ch y Doubao en modo `dual`. Elige BlackHole 2ch en Doubao y conserva la entrada y la salida predeterminadas del sistema. En **Ajustes → Probar**, permite el acceso al micrófono, prueba el nivel durante 5 segundos y elige **Teléfono** en Sonido. Toca Dictado para iniciar o detener, o mantén y suelta para finalizar. Mantén la página visible. Cada sesión dura como máximo unos 149 segundos. Para volver, elige **Mac** y restaura la detección automática en Doubao. [Configuración y pruebas de audio][mic]
 
-<a id="screenshots"></a>
-
-## Capturas de pantalla
-
-1. [Vista real de agentes en inglés, conectada a un Mac simulado con sesiones de ejemplo.](docs/screenshots/03-agent.png)
-2. [Escritorios accesibles y celda Volver.](docs/screenshots/05-workspace.png)
-3. [Tecla mágica con dos apps y seis frases.](docs/screenshots/06-magic.png)
-4. [Panel táctil con teclas laterales](docs/screenshots/07-input.png)
-5. [Dictado con cuatro controles en las esquinas](docs/screenshots/09-dictate.png)
-6. [Vista general de ajustes y acceso a la prueba del micrófono.](docs/screenshots/10-settings.png)
-
 ## Pruebas y límites
 
 [R6.4 · Mi 8](docs/R6.4.md) · [Agent](docs/screenshots/r64-agent.png) · [Restore](docs/screenshots/r64-restore.png) · [R4 · Mac M4][r4]
@@ -149,11 +134,11 @@ npx --no-install playwright-core install chromium webkit
 npm test
 npm run test:server
 node --test --test-concurrency=1 --test-skip-pattern='no clipping or scrolling in any view' test/ui/client.test.mjs test/ui/i18n.test.mjs
-node docs/capture-screenshots.mjs
+node docs/capture-r65.mjs
 node docs/verify-readmes.mjs
 ```
 
-El [script de capturas](docs/capture-screenshots.mjs) usa el cliente y los dobles de prueba del repositorio. La [verificación de documentación](docs/verify-readmes.mjs) se ejecuta sin conexión. Los comandos de inicio rápido son para un Mac real. `npm run test:host` y `npm run test:live` pueden afectar al escritorio activo y se reservan para pruebas deliberadas en el Mac. [Guía técnica histórica en chino][history]
+El [script de capturas](docs/capture-r65.mjs) usa el cliente y los dobles de prueba del repositorio. La [verificación de documentación](docs/verify-readmes.mjs) se ejecuta sin conexión. Los comandos de inicio rápido son para un Mac real. `npm run test:host` y `npm run test:live` pueden afectar al escritorio activo y se reservan para pruebas deliberadas en el Mac. [Guía técnica histórica en chino][history]
 
 ## Agradecimientos y licencias
 

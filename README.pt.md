@@ -8,6 +8,7 @@ Updated 2026-12-28 (UTC+8) · ad2cc6e · Entrada / Personalizar 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
+Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 -->
 
 Transforme um celular que está parado em um controle de cinco teclas para Mac. Na página em modo paisagem, você pode voltar a sessões de agentes ou a áreas de trabalho, abrir apps, mover o ponteiro e controlar o ditado. O Host local no Mac executa as ações.
@@ -18,15 +19,10 @@ Transforme um celular que está parado em um controle de cinco teclas para Mac. 
 
 [Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
-[**▶ Mi 8 Demo · Agent**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [Screenshots · 8 PNG](#r65)
-
-<pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="Tela real de agentes em inglês, conectada a um Mac simulado com sessões de exemplo."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Áreas de trabalho acessíveis e a célula Voltar."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Tecla mágica com dois apps e seis frases."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Trackpad com teclas laterais"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Ditado com quatro controles nos cantos"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Visão geral dos ajustes e acesso ao teste do microfone."></pre>
-
-[↔ Deslize para os lados · Baixar galeria](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
-
-R4 · As [capturas](#screenshots) foram feitas no Playwright Chromium em loopback, com 844×390 pixels CSS. USB-C é o nome exibido pela página para essa conexão. O Wi-Fi está desabilitado na simulação. A captura não usou celular físico, entrada do sistema nem microfone real.
+[**▶ Ver demonstração no Mi 8**](https://lannyyuan.github.io/NT9/)
 
 <a id="r65"></a>
+<a id="screenshots"></a>
 
 **R6.5 · Screenshots** · 1688 × 780 · Chromium · Demo Mac
 
@@ -128,17 +124,6 @@ Para o microfone do Mac, configure `dictate` no Host. O modo `dual` do Doubao us
 
 O **microfone do telefone**, opcional, requer captura de microfone e WebCodecs Opus no navegador. No Mac, o ditado ao vivo requer libopus, BlackHole 2ch e Doubao em `dual`. Selecione BlackHole 2ch no Doubao e mantenha a entrada e a saída padrão do sistema. Em **Ajustes → Testar**, permita o microfone, faça o teste de nível de 5 segundos e selecione **Telefone** em Som. Toque em Ditado para iniciar e parar, ou segure e solte. Mantenha a página visível. Cada sessão dura até cerca de 149 segundos. Para voltar, selecione **Mac** e restaure a detecção automática no Doubao. [Configuração e verificação de áudio][mic]
 
-<a id="screenshots"></a>
-
-## Capturas de tela
-
-1. [Tela real de agentes em inglês, conectada a um Mac simulado com sessões de exemplo.](docs/screenshots/03-agent.png)
-2. [Áreas de trabalho acessíveis e a célula Voltar.](docs/screenshots/05-workspace.png)
-3. [Tecla mágica com dois apps e seis frases.](docs/screenshots/06-magic.png)
-4. [Trackpad com teclas laterais](docs/screenshots/07-input.png)
-5. [Ditado com quatro controles nos cantos](docs/screenshots/09-dictate.png)
-6. [Visão geral dos ajustes e acesso ao teste do microfone.](docs/screenshots/10-settings.png)
-
 ## Testes e limites
 
 [R6.4 · Mi 8](docs/R6.4.md) · [Agent](docs/screenshots/r64-agent.png) · [Restore](docs/screenshots/r64-restore.png) · [R4 · Mac M4][r4]
@@ -149,11 +134,11 @@ npx --no-install playwright-core install chromium webkit
 npm test
 npm run test:server
 node --test --test-concurrency=1 --test-skip-pattern='no clipping or scrolling in any view' test/ui/client.test.mjs test/ui/i18n.test.mjs
-node docs/capture-screenshots.mjs
+node docs/capture-r65.mjs
 node docs/verify-readmes.mjs
 ```
 
-O [script de captura](docs/capture-screenshots.mjs) usa a página e os simuladores de teste do repositório. A [verificação da documentação](docs/verify-readmes.mjs) roda offline. Os comandos de início rápido valem para um Mac real. `npm run test:host` e `npm run test:live` podem afetar a área em primeiro plano. Execute-os quando for testar de propósito no Mac. [Guia técnico histórico em chinês][history]
+O [script de captura](docs/capture-r65.mjs) usa a página e os simuladores de teste do repositório. A [verificação da documentação](docs/verify-readmes.mjs) roda offline. Os comandos de início rápido valem para um Mac real. `npm run test:host` e `npm run test:live` podem afetar a área em primeiro plano. Execute-os quando for testar de propósito no Mac. [Guia técnico histórico em chinês][history]
 
 ## Créditos e licenças
 

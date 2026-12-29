@@ -11,6 +11,7 @@ Updated 2026-12-29 (UTC+8) · v6.4.0 · Release & USB setup
 Updated 2026-12-29 (UTC+8) · Simplified setup and verification notes
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
+Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 -->
 
 Turn a spare phone into a five-key controller. Use the landscape keypad to restore agent sessions, switch workspaces, open apps, move the pointer and control dictation.
@@ -21,15 +22,10 @@ Turn a spare phone into a five-key controller. Use the landscape keypad to resto
 
 [Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
-[**▶ Mi 8 Demo · Agent**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [Screenshots · 8 PNG](#r65)
-
-<pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="The Agent panel on the real English phone page, connected to a simulated Mac with sample sessions."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Workspace with reachable Spaces and the Back cell."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Magic Key with two apps and six phrases."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Full trackpad with remapped side keys"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Dictation trackpad with four corner actions"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Settings overview and microphone test entry."></pre>
-
-[↔ Swipe sideways · Download interactive gallery](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
-
-R4 · The [screenshots](#screenshots) use Playwright Chromium at 844×390 CSS pixels on loopback. USB-C is the page’s label for this connection. Wi-Fi is disabled in the fixture. No physical phone, system input or live microphone was used.
+[**▶ Play demo · Mi 8**](https://lannyyuan.github.io/NT9/)
 
 <a id="r65"></a>
+<a id="screenshots"></a>
 
 **R6.5 · Screenshots** · 1688 × 780 · Chromium · Demo Mac
 
@@ -135,17 +131,6 @@ For the Mac mic, configure `dictate` in the Host config. Doubao `dual` uses `rig
 
 For the optional **phone mic**, use a browser with microphone capture and WebCodecs Opus. The Mac needs libopus, BlackHole 2ch and Doubao in `dual` mode for live routing. Select BlackHole 2ch inside Doubao, leaving the system default input and output alone. In **Settings → Test mic**, allow browser microphone access and run the 5-second meter test, then select **Phone** in Sound. Tap Dictate to start/stop, or hold and release. Keep the page visible. A session lasts up to about 149 seconds. To go back, choose **Mac** and restore Auto in Doubao. [Audio setup and evidence][mic]
 
-<a id="screenshots"></a>
-
-## Screenshots
-
-1. [The Agent panel on the real English phone page, connected to a simulated Mac with sample sessions.](docs/screenshots/03-agent.png)
-2. [Workspace with reachable Spaces and the Back cell.](docs/screenshots/05-workspace.png)
-3. [Magic Key with two apps and six phrases.](docs/screenshots/06-magic.png)
-4. [Full trackpad with remapped side keys](docs/screenshots/07-input.png)
-5. [Dictation trackpad with four corner actions](docs/screenshots/09-dictate.png)
-6. [Settings overview and microphone test entry.](docs/screenshots/10-settings.png)
-
 ## Tests and limits
 
 [R6.4 · Mi 8](docs/R6.4.md) · [Agent](docs/screenshots/r64-agent.png) · [Restore](docs/screenshots/r64-restore.png) · [R4 · Mac M4][r4]
@@ -156,11 +141,11 @@ npx --no-install playwright-core install chromium webkit
 npm test
 npm run test:server
 node --test --test-concurrency=1 --test-skip-pattern='no clipping or scrolling in any view' test/ui/client.test.mjs test/ui/i18n.test.mjs
-node docs/capture-screenshots.mjs
+node docs/capture-r65.mjs
 node docs/verify-readmes.mjs
 ```
 
-The [capture script](docs/capture-screenshots.mjs) runs the checked-in client with test fixtures. The [documentation check](docs/verify-readmes.mjs) runs offline. Quick-start commands above are for an actual Mac setup. `npm run test:host` and `npm run test:live` can affect the foreground desktop and are for deliberate Mac testing. [Historical engineering guide (Chinese)][history]
+The [capture script](docs/capture-r65.mjs) runs the checked-in client with test fixtures. The [documentation check](docs/verify-readmes.mjs) runs offline. Quick-start commands above are for an actual Mac setup. `npm run test:host` and `npm run test:live` can affect the foreground desktop and are for deliberate Mac testing. [Historical engineering guide (Chinese)][history]
 
 ## Credits and licenses
 

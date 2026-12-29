@@ -8,6 +8,7 @@ Updated 2026-12-28 (UTC+8) · ad2cc6e · Input / Personalizza 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
+Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 -->
 
 Trasforma uno smartphone inutilizzato in un comando a cinque tasti per Mac. Dalla pagina web in orizzontale puoi ritrovare le sessioni degli agenti, cambiare scrivania, aprire app, muovere il puntatore e controllare la dettatura. L’Host locale sul Mac esegue le azioni.
@@ -18,15 +19,10 @@ Trasforma uno smartphone inutilizzato in un comando a cinque tasti per Mac. Dall
 
 [Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
-[**▶ Mi 8 Demo · Agent**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [Screenshots · 8 PNG](#r65)
-
-<pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Scrivanie raggiungibili e casella Indietro."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Tasto magico con due app e sei frasi."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Trackpad e tasti laterali"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Dettatura con quattro comandi agli angoli"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Panoramica delle impostazioni e accesso alla prova del microfono."></pre>
-
-[↔ Scorri in orizzontale · Scarica la galleria](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
-
-R4 · Le [schermate](#screenshots) sono state acquisite con Playwright Chromium a 844×390 pixel CSS in loopback. USB-C è l’etichetta mostrata per questa connessione. Il Wi-Fi è disattivato nella simulazione. Non sono serviti un telefono fisico, input di sistema o un microfono reale.
+[**▶ Guarda la demo su Mi 8**](https://lannyyuan.github.io/NT9/)
 
 <a id="r65"></a>
+<a id="screenshots"></a>
 
 **R6.5 · Screenshots** · 1688 × 780 · Chromium · Demo Mac
 
@@ -128,17 +124,6 @@ Per il microfono del Mac, imposta `dictate` nella configurazione dell’Host. La
 
 Il **microfono del telefono** è facoltativo e richiede acquisizione da microfono e WebCodecs Opus nel browser. Per la dettatura in diretta occorrono libopus, BlackHole 2ch e Doubao in modalità `dual` sul Mac. Seleziona BlackHole 2ch in Doubao e lascia invariati ingresso e uscita predefiniti del sistema. In **Impostazioni → Prova**, autorizza il microfono, esegui la prova di livello di 5 secondi e seleziona **Telefono** in Suono. Tocca Dettatura per avviare o fermare, oppure tieni premuto e rilascia per finire. Tieni visibile la pagina. Una sessione dura al massimo circa 149 secondi. Per tornare indietro scegli **Mac** e ripristina il rilevamento automatico in Doubao. [Impostazione e verifiche audio][mic]
 
-<a id="screenshots"></a>
-
-## Schermate
-
-1. [La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio.](docs/screenshots/03-agent.png)
-2. [Scrivanie raggiungibili e casella Indietro.](docs/screenshots/05-workspace.png)
-3. [Tasto magico con due app e sei frasi.](docs/screenshots/06-magic.png)
-4. [Trackpad e tasti laterali](docs/screenshots/07-input.png)
-5. [Dettatura con quattro comandi agli angoli](docs/screenshots/09-dictate.png)
-6. [Panoramica delle impostazioni e accesso alla prova del microfono.](docs/screenshots/10-settings.png)
-
 ## Test e limiti
 
 [R6.4 · Mi 8](docs/R6.4.md) · [Agent](docs/screenshots/r64-agent.png) · [Restore](docs/screenshots/r64-restore.png) · [R4 · Mac M4][r4]
@@ -149,11 +134,11 @@ npx --no-install playwright-core install chromium webkit
 npm test
 npm run test:server
 node --test --test-concurrency=1 --test-skip-pattern='no clipping or scrolling in any view' test/ui/client.test.mjs test/ui/i18n.test.mjs
-node docs/capture-screenshots.mjs
+node docs/capture-r65.mjs
 node docs/verify-readmes.mjs
 ```
 
-Lo [script di acquisizione](docs/capture-screenshots.mjs) usa il client e i sostituti di test del repository. Il [controllo della documentazione](docs/verify-readmes.mjs) si svolge offline. I comandi di avvio rapido sono per un Mac reale. `npm run test:host` e `npm run test:live` possono cambiare il desktop in primo piano e sono riservati alle prove intenzionali sul Mac. [Vecchia guida tecnica in cinese][history]
+Lo [script di acquisizione](docs/capture-r65.mjs) usa il client e i sostituti di test del repository. Il [controllo della documentazione](docs/verify-readmes.mjs) si svolge offline. I comandi di avvio rapido sono per un Mac reale. `npm run test:host` e `npm run test:live` possono cambiare il desktop in primo piano e sono riservati alle prove intenzionali sul Mac. [Vecchia guida tecnica in cinese][history]
 
 ## Ringraziamenti e licenze
 

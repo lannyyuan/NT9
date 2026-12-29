@@ -8,6 +8,7 @@ Updated 2026-12-28 (UTC+8) · ad2cc6e · ⌨ / ✦ 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
+Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 -->
 
 Превратите запасной смартфон в пятикнопочный пульт для Mac. Веб-страница в альбомной ориентации позволяет возвращаться к сеансам агентов и рабочим столам, открывать приложения, двигать указатель и управлять диктовкой. Действия выполняет локальный хост на Mac.
@@ -18,15 +19,10 @@ Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 
 [Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
-[**▶ Mi 8 Demo · Agent**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [Screenshots · 8 PNG](#r65)
-
-<pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="Панель агентов на настоящей странице с английским интерфейсом, имитацией Mac и демонстрационными сеансами."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Доступные рабочие столы и ячейка «Назад»."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Панель «Магия» с двумя приложениями и шестью фразами."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="⌨ ⇄ ◉"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="◉ · ⌥⌫ · ↵"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Обзор настроек и вход в проверку микрофона."></pre>
-
-[↔ Листайте по горизонтали · Скачать галерею](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
-
-R4 · [Снимки экрана](#screenshots) сделаны в Playwright Chromium с разрешением 844×390 CSS-пикселей, с локальным подключением через loopback. На странице оно обозначено как USB-C. Wi-Fi в имитации отключён. Съёмка не задействовала реальный телефон, системный ввод или физический микрофон.
+[**▶ Play demo · Mi 8**](https://lannyyuan.github.io/NT9/)
 
 <a id="r65"></a>
+<a id="screenshots"></a>
 
 **R6.5 · Screenshots** · 1688 × 780 · Chromium · Demo Mac
 
@@ -128,17 +124,6 @@ node bin/nt9.mjs stop
 
 Для необязательного **микрофона телефона** нужен браузер с захватом звука и WebCodecs Opus. Для передачи звука в диктовку на Mac нужны libopus, BlackHole 2ch и Doubao в режиме `dual`. Выберите BlackHole 2ch в Doubao, сохранив системные вход и выход по умолчанию. В разделе **Настройки → Тест** разрешите доступ к микрофону, выполните проверку уровня в течение 5 секунд и выберите **Телефон** в настройках звука. Коснитесь кнопки диктовки для запуска или остановки либо удерживайте и отпустите для завершения. Оставьте страницу видимой. Сеанс длится не более примерно 149 секунд. Для возврата выберите **Mac** и восстановите автоопределение в Doubao. [Настройка и проверка звука][mic]
 
-<a id="screenshots"></a>
-
-## Снимки экрана
-
-1. [Панель агентов на настоящей странице с английским интерфейсом, имитацией Mac и демонстрационными сеансами.](docs/screenshots/03-agent.png)
-2. [Доступные рабочие столы и ячейка «Назад».](docs/screenshots/05-workspace.png)
-3. [Панель «Магия» с двумя приложениями и шестью фразами.](docs/screenshots/06-magic.png)
-4. [⌨ ⇄ ◉](docs/screenshots/07-input.png)
-5. [◉ · ⌥⌫ · ↵](docs/screenshots/09-dictate.png)
-6. [Обзор настроек и вход в проверку микрофона.](docs/screenshots/10-settings.png)
-
 ## Тесты и ограничения
 
 [R6.4 · Mi 8](docs/R6.4.md) · [Agent](docs/screenshots/r64-agent.png) · [Restore](docs/screenshots/r64-restore.png) · [R4 · Mac M4][r4]
@@ -149,11 +134,11 @@ npx --no-install playwright-core install chromium webkit
 npm test
 npm run test:server
 node --test --test-concurrency=1 --test-skip-pattern='no clipping or scrolling in any view' test/ui/client.test.mjs test/ui/i18n.test.mjs
-node docs/capture-screenshots.mjs
+node docs/capture-r65.mjs
 node docs/verify-readmes.mjs
 ```
 
-[Скрипт съёмки](docs/capture-screenshots.mjs) использует страницу и тестовые двойники из репозитория. [Проверка документации](docs/verify-readmes.mjs) выполняется без сети. Команды быстрого старта предназначены для реального Mac. `npm run test:host` и `npm run test:live` могут повлиять на рабочий стол и предназначены для целенаправленной проверки на Mac. [Историческое техническое руководство на китайском][history]
+[Скрипт съёмки](docs/capture-r65.mjs) использует страницу и тестовые двойники из репозитория. [Проверка документации](docs/verify-readmes.mjs) выполняется без сети. Команды быстрого старта предназначены для реального Mac. `npm run test:host` и `npm run test:live` могут повлиять на рабочий стол и предназначены для целенаправленной проверки на Mac. [Историческое техническое руководство на китайском][history]
 
 ## Благодарности и лицензии
 

@@ -115,7 +115,8 @@ for (const [index, locale] of LOCALES.entries()) {
   const doc = markdown(file);
   const expectedNav = LOCALES.map(other => other === locale ? `**${NATIVE[other]}**` : `[${NATIVE[other]}](${filename(other)})`).join(' · ');
   for(const png of current) assert(doc.text.includes('src="docs/screenshots/r65/'+png+'"'),file+' '+png);
-  assert(doc.text.includes('docs/demo/NT9-Agent-Mi8.mp4'));
+  assert(doc.text.includes('](https://lannyyuan.github.io/NT9/)'));
+  assert(!/NT9-Agent-Mi8\.mp4|NT9-Gallery\.html|\.gif"/.test(doc.text),file);
   assert.equal(doc.text.split('\n')[2], expectedNav, `${file}: language selector`);
   assert.match(doc.text, /^Created 2026-12-26 \(UTC\+8\) · Updated \d{4}-\d{2}-\d{2} \(UTC\+8\)$/m, `${file}: missing date history`);
   assert.equal(doc.text.split('\n')[4], canonical.text.split('\n')[4], `${file}: date parity`);
@@ -125,7 +126,9 @@ for (const [index, locale] of LOCALES.entries()) {
   assert.deepEqual(blocks(doc.text), blocks(canonical.text), `${file}: commands differ`);
   assert.deepEqual([...doc.definitions], [...canonical.definitions], `${file}: reference definitions`);
   assert.deepEqual(orderedTargets(onlyNonLanguageLinks(doc)), orderedTargets(onlyNonLanguageLinks(canonical)), `${file}: destination parity`);
-  assert.deepEqual(orderedTargets(doc.links.filter(link => link.image)), clips, `${file}: screenshot sequence`);
+  const grid = [...doc.text.matchAll(/<img width="48%" alt="([^"]+)" src="([^"]+)">/g)];
+  assert.deepEqual(grid.map(m=>m[2]),current.map(f=>'docs/screenshots/r65/'+f),file);
+  for(const [,label,target] of grid) verifyTarget(file,{label,target,image:true});
   assert.deepEqual([...doc.text.matchAll(/^\| \*\*([^*\n]+)\*\* \|/gm)].map(match => match[1]),
     ['key.agent', 'key.ws', 'key.magic', 'input.name', 'key.dict'].map(key => ui.get(key)[index]), `${file}: five-key table labels`);
   const custom = ['settings', 'magic.tile', 'tiles.title'].map(k => ui.get(k)[index]).join(' → ');
@@ -140,7 +143,7 @@ for (const [index, locale] of LOCALES.entries()) {
   for (const key of ['start', 'mic.mac', 'phone', 'back', 'm.1', 'm.4']) {
     assert(doc.text.includes(`**${ui.get(key)[index]}**`), `${file}: missing localized UI label ${key}`);
   }
-  for (const expected of ['844×390', '24+', 'ARM64', 'Intel x64', 'localhost:9909/r6/', 'M4', '120', '149', '250 ms', '300 ms', '450 ms', '600 ms', '3×3', '500 ms', '9909', 'BlackHole 2ch', 'WebCodecs Opus', 'rightalt+space', 'rightcmd']) {
+  for (const expected of ['1688 × 780', '24+', 'ARM64', 'Intel x64', 'localhost:9909/r6/', 'M4', '120', '149', '250 ms', '300 ms', '450 ms', '600 ms', '3×3', '500 ms', '9909', 'BlackHole 2ch', 'WebCodecs Opus', 'rightalt+space', 'rightcmd']) {
     assert(doc.text.includes(expected), `${file}: missing shared fact ${expected}`);
   }
   for (const action of ['Desktop', 'Next', 'Restore']) assert(doc.prose.includes(action), file + ': missing ' + action);
@@ -148,10 +151,6 @@ for (const [index, locale] of LOCALES.entries()) {
   assert((intro.match(wordSignals[locale])?.length ?? 0) >= 2, `${file}: intro does not look localized`);
   assert(!translated.has(intro), `${file}: intro duplicates another locale`);
   translated.add(intro);
-  for (const image of doc.links.filter(link => link.image)) {
-    assert(doc.text.includes(`[${image.label}](${image.target.replace('.gif','.png')})`), `${file}: missing visible caption`);
-    if (locale !== 'en') assert.notEqual(image.label, canonical.links.find(link => link.target === image.target).label, `${file}: untranslated caption`);
-  }
   for (const link of doc.links) verifyTarget(file, link);
 }
 
@@ -164,7 +163,7 @@ for (const file of documents) {
   for (const link of markdown(file).links) verifyTarget(file, link);
 }
 
-console.log(`Verified ${LOCALES.length} equivalent README structures, ${gallery.length} animated GIFs with full-size PNGs, ${counts.images} localized image references, and ${counts.local} local links with anchors where present.`);
+console.log(`Verified ${LOCALES.length} README structures, ${current.length} static screenshots and online playback links, ${counts.images} localized image references, and ${counts.local} local links with anchors where present.`);
 console.log(`Checked ${checked.size} Markdown files and ${counts.external} HTTPS reference occurrences offline (URL syntax only).`);
 
 const htmlGallery = read('docs/NT9-Gallery.html');

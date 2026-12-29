@@ -8,6 +8,7 @@ Updated 2026-12-28 (UTC+8) · ad2cc6e · 入力 / カスタム 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
+Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 -->
 
 使っていないスマートフォンを、Mac を操作する 5 キーの入力パネルにします。横画面のウェブページからエージェントのセッションやデスクトップに戻り、アプリを開き、ポインターや音声入力を操作できます。各操作は Mac 上のローカル Host が実行します。
@@ -18,15 +19,10 @@ Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 
 [Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
-[**▶ Mi 8 Demo · Agent**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [Screenshots · 8 PNG](#r65)
-
-<pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="実際の英語版エージェント画面。模擬 Mac に接続し、サンプルのセッションを表示しています。"> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="移動可能なデスクトップと戻るボタン。"> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="2 種類のアプリと 6 つの定型文。"> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="トラックパッドと切り替わる側面キー"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="四隅に操作ボタンがある音声入力パッド"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="設定一覧とマイクのテスト。"></pre>
-
-[↔ 左右にスワイプ · ギャラリーをダウンロード](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
-
-R4 · [画面例](#screenshots)は Playwright Chromium を使い、ループバック接続で 844×390 CSS ピクセルの画面を撮影したものです。USB-C はこの接続に対する画面上の表示で、模擬環境では Wi-Fi が無効です。実機、システムへの入力、実際のマイクは使用していません。
+[**▶ Mi 8 デモを再生**](https://lannyyuan.github.io/NT9/)
 
 <a id="r65"></a>
+<a id="screenshots"></a>
 
 **R6.5 · Screenshots** · 1688 × 780 · Chromium · Demo Mac
 
@@ -128,17 +124,6 @@ Mac のマイクを使うには Host 設定の `dictate` を編集します。Do
 
 オプションの**電話のマイク**には録音と WebCodecs Opus に対応したブラウザーが必要です。リアルタイム入力には Mac に libopus、BlackHole 2ch、`dual` モードの Doubao が必要です。Doubao の入力だけを BlackHole 2ch に変更し、システムの既定入出力は維持します。**設定 → テスト**でマイクを許可し、5 秒のレベルテスト後、音声設定で **電話**を選びます。音声入力キーで開始・停止、長押しなら離したときに停止します。ページは表示したままにします。連続して使えるのは約 149 秒です。戻すときは **Mac** を選び、Doubao を自動検出に戻します。[音声設定と検証][mic]
 
-<a id="screenshots"></a>
-
-## 画面例
-
-1. [実際の英語版エージェント画面。模擬 Mac に接続し、サンプルのセッションを表示しています。](docs/screenshots/03-agent.png)
-2. [移動可能なデスクトップと戻るボタン。](docs/screenshots/05-workspace.png)
-3. [2 種類のアプリと 6 つの定型文。](docs/screenshots/06-magic.png)
-4. [トラックパッドと切り替わる側面キー](docs/screenshots/07-input.png)
-5. [四隅に操作ボタンがある音声入力パッド](docs/screenshots/09-dictate.png)
-6. [設定一覧とマイクのテスト。](docs/screenshots/10-settings.png)
-
 ## テストと制約
 
 [R6.4 · Mi 8](docs/R6.4.md) · [Agent](docs/screenshots/r64-agent.png) · [Restore](docs/screenshots/r64-restore.png) · [R4 · Mac M4][r4]
@@ -149,11 +134,11 @@ npx --no-install playwright-core install chromium webkit
 npm test
 npm run test:server
 node --test --test-concurrency=1 --test-skip-pattern='no clipping or scrolling in any view' test/ui/client.test.mjs test/ui/i18n.test.mjs
-node docs/capture-screenshots.mjs
+node docs/capture-r65.mjs
 node docs/verify-readmes.mjs
 ```
 
-[画面撮影スクリプト](docs/capture-screenshots.mjs)はリポジトリ内のクライアントとテスト用の代替実装を使います。[文書の検査](docs/verify-readmes.mjs)はオフラインで実行できます。上のクイックスタートは実際の Mac 向けです。`npm run test:host` と `npm run test:live` は前面のデスクトップに影響するため、実機検証を行うときだけ実行します。[旧技術ガイド（簡体字中国語）][history]
+[画面撮影スクリプト](docs/capture-r65.mjs)はリポジトリ内のクライアントとテスト用の代替実装を使います。[文書の検査](docs/verify-readmes.mjs)はオフラインで実行できます。上のクイックスタートは実際の Mac 向けです。`npm run test:host` と `npm run test:live` は前面のデスクトップに影響するため、実機検証を行うときだけ実行します。[旧技術ガイド（簡体字中国語）][history]
 
 ## 謝辞とライセンス
 
