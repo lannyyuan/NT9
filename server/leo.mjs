@@ -1,0 +1,87 @@
+import {execFile,spawn} from 'node:child_process';
+import {promisify} from 'node:util';
+import {setTimeout as sleep} from 'node:timers/promises';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const exec=promisify(execFile);
+const ctl=async (...args)=>(await exec('/opt/ana/bin/neodwmctl',args.map(String),{timeout:900})).stdout;
+const reject=reason=>({status:'rejected',reason});
+const mask=n=>1<<(n-1);
+const valid=n=>Number.isInteger(n)&&n>=1&&n<=9;
+const names=[['claude','Claude Code'],['codex','Codex'],['pi','Pi'],['dsh','DSH']];
+const find=id=>[path.join(os.homedir(),'.local/bin',id),'/usr/bin/'+id].find(p=>{
+ try{fs.accessSync(p,fs.constants.X_OK);return true}catch{return false}
+});
+const keyHelper='/opt/ana/bin/neodwm-focus-key';
+export async function focusWindow(win){
+  const row=JSON.parse(await ctl('sda')).entries.find(w=>w.win===win&&/^W[1-9]\.A[1-9]\d*$/.test(w.addr));
+  if(!row)throw Error('No numbered SDA target');
+  await exec('/usr/bin/python3',['/opt/ana/bin/desktop_focus.py',row.addr,'--input-helper',keyHelper,'--neodwmctl','/opt/ana/bin/neodwmctl'],{timeout:5000});
+}
+export class Leo {
+  constructor(dry){
+    this.dry=dry;
+    this.apps=names.map(([id,name],i)=>({slot:i+1,id,name,bin:find(id),instance:'nt9-'+id}));
+  }
+  async read(){
+    const {state:s}=JSON.parse(await ctl('state'));
+    if(!s||!Array.isArray(s.windows)||!Number.isInteger(s.view))throw Error('NeoDWM unavailable');
+    return s;
+  }
+  window(s,a){return s.windows.find(w=>w.instance===a.instance&&w.class==='St')}
+  async snapshot(){
+    const s=await this.read();
+    const agents=this.apps.map(a=>{
+      const w=this.window(s,a);
+      return {slot:a.slot,name:a.name,kind:'cli',icon:'agent',enabled:!!(w||a.bin),
+        reason:w||a.bin?null:'cli_missing',target:w?'WS '+(1+Math.log2(w.tags&-w.tags)):'',
+        do:w?'activate':'launch'};
+    });
+    return {agents,workspace:{count:9,current:s.curtag,direct:Array(9).fill(true),step:true}};
+  }
+  async switchTo(s,n){
+    if(!valid(n))return false;
+    if(s.view===mask(n))return true;
+    const key=JSON.parse(await ctl('config')).keys.find(k=>k.cmd.cmd==='view'&&k.cmd.tags===mask(n));
+    if(!key)return false;
+    await exec(keyHelper,[key.chord],{timeout:1500});
+    await sleep(90);
+    if((await this.read()).view!==mask(n))return false;
+    this.previous=valid(s.curtag)?s.curtag:null;
+    return true;
+  }
+  async run(m,alive){
+    if(this.dry)return reject('dry_run');
+    const s=await this.read();
+    if(!alive())return reject('superseded');
+    if(m.action==='agent.select'){
+      const a=this.apps.find(x=>x.slot===m.slot);
+      if(!a)return reject('unbound');
+      let w=this.window(s,a);
+      if(!w){
+        if(!a.bin)return reject('cli_missing');
+        const child=spawn('/opt/ana/bin/neo-st',['-n',a.instance,'-t',a.name,'-e',a.bin],
+          {cwd:path.join(os.homedir(),'work'),stdio:'ignore',detached:true});
+        let failed=false;
+        child.on('error',()=>{failed=true});
+        child.unref();
+        for(let i=0;i<40&&!w&&!failed&&alive();i++){
+          await sleep(50);
+          w=this.window(await this.read(),a);
+        }
+        if(!w)return reject('window_missing');
+      }
+      if(!w.visible&&!(await this.switchTo(s,1+Math.log2(w.tags&-w.tags))))return reject('no_space');
+      if(!alive()||this.window(await this.read(),a)?.win!==w.win)return reject('target_changed');
+      await focusWindow(w.win);
+      const after=await this.read();
+      if(after.focused!==w.win||!this.window(after,a)?.visible)return reject('window_unverified');
+      return {status:'confirmed',detail:{desktop:after.curtag}};
+    }
+    const n=m.action==='ws.goto'?m.slot:m.action==='ws.back'?this.previous:
+      m.action==='ws.left'?s.curtag-1:m.action==='ws.right'?s.curtag+1:null;
+    return await this.switchTo(s,n)?{status:'confirmed',detail:{desktop:n}}:reject('no_space');
+  }
+}

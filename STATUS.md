@@ -4,6 +4,7 @@ Updated 2026-12-28 10:00 UTC+8
 Updated 2026-12-28 (UTC+8) · [R4 Mac Host and phone client](docs/R4.md)
 Updated 2026-12-28 (UTC+8) · [输入、魔法键与听写](docs/R4.md)
 Updated 2026-12-29 (UTC+8) · R5 portable input preview. Reuse R4 pairing and test Rust adapters on Windows and Linux X11.
+Updated 2026-12-29 09:01 (UTC+8) · Leo / NeoDWM profile
 
 ## R4 · 输入与自定义（当前）
 
@@ -111,3 +112,8 @@ Created 2026-12-29 (UTC+8)
 - Asus-WIN passed 4 native Rust tests, paired protocol dry run and launch/exit in both modes. No foreground injection or desktop switch tested.
 - Leo passed 4 native Rust tests and 2 protocol tests. Xvfb independently observed 7 events including drag release on disconnect. Live startup without DISPLAY refused.
 - Pending Owner acceptance on physical desktops and phone. No release, login item or background listener added.
+
+## Leo · R5 NeoDWM
+Created 2026-12-29 09:01 (UTC+8)
+
+Installed bin/leo on Leo. Paired test client verified workspace 1 → 9, Codex version probe in NeoST, back to 1, recall of same window on 9 and restoration of original view and focus. Four CLI version probes passed. Chromium and WebKit verified Agent and workspace requests with simulated Leo capabilities. Physical phone and interactive Agent sessions pending.

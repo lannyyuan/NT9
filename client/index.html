@@ -743,7 +743,7 @@ function inputRail(){
  const tags=mouse?['back','input.mid','op.right','input.left','key.dict']:['key.agent','key.ws','key.magic',enabled?'input.name':'key.del','key.dict'];
  const icons=mouse?['left','wheel','mouseR','mouseL','mic']:['robot','ws','magic',enabled?'keyboard':'del','mic'];
  document.querySelectorAll('.key').forEach((el,i)=>{
-  const unavailable=!!S?.portable&&(mouse?i===4:i!==3&&!(i===1&&S.workspace?.step));
+  const unavailable=!!S?.portable&&(mouse?i===4:i!==3&&!(i===0&&S.portable.leo)&&!(i===1&&S.workspace?.step));
   el.disabled=unavailable;
   el.style.opacity=unavailable?'.35':'';
   el.setAttribute('aria-disabled',!live||unavailable);
@@ -1657,7 +1657,7 @@ function connect(pair){
   if(m.type==='challenge'){nonce=m.nonce;if(pair){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(pair.pub+'|'+nonce)));pair.check=String(((h[0]<<24|h[1]<<16|h[2]<<8|h[3])>>>0)%1e6).padStart(6,'0');if(w===ws)send0({type:'pair',code:pair.code,key:pair.pub,name:deviceName()})}else auth()}
   else if(m.type==='pair_wait')sheetCheck(pair.check);
   else if(m.type==='paired'){ident={device:m.device,key:pair.key};try{await saveId(ident)}catch{toast(t('pair.noSave'),true)}pair=null;auth()}
-  else if(m.type==='ready'){usbOnly=false;if(medium==='ble'){stopProgress(w);bleRetries=0;store.set('blePeer',btDevice.id);store.set('preferBLE','1')}tries=0;conn=m.conn;seq=0;hostName=m.host;Object.assign(T,m.timing);S=m.state;if(S.portable){mode='keyboard';mods=0;symbols=false;inputOrigin=null}live=true;clearInterval(beat);beat=setInterval(ping,medium==='usb'?2000:10000);render();ping();keepAwake();if(store.get('setup')!=='1')sheetWelcome();else closeSheet()}
+  else if(m.type==='ready'){usbOnly=false;if(medium==='ble'){stopProgress(w);bleRetries=0;store.set('blePeer',btDevice.id);store.set('preferBLE','1')}tries=0;conn=m.conn;seq=0;hostName=m.host;Object.assign(T,m.timing);S=m.state;if(S.portable){mode=S.portable.leo?'agent':'keyboard';mods=0;symbols=false;inputOrigin=null}live=true;clearInterval(beat);beat=setInterval(ping,medium==='usb'?2000:10000);render();ping();keepAwake();if(store.get('setup')!=='1')sheetWelcome();else closeSheet()}
   else if(m.type==='state'||m.type==='recall'){if(m.type==='state')S=m.state;else if(S)S.recall=m.recall;if(!press&&!pad&&!leftButton&&!swipe&&!padQuick&&mode!=='del'){if(mode!=='dict'||!$('#touchRing'))render()}else dirty=true}
   else if(m.type==='ack')onAck(m);
   else if(m.type==='pong'){clearTimeout(pongTimer);pongTimer=0}

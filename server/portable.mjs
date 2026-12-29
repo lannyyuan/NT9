@@ -1,3 +1,4 @@
+import {Leo} from './leo.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
 import { ROOT, DEFAULT_CONFIG, ensureStateDir } from './config.mjs';
@@ -14,11 +15,19 @@ export class PortableActions {
       agents: [], magic: [], inputV1: this.helper.up, voicePad: false,
       workspace: this.caps.step && this.helper.up ? {direct:Array(9).fill(false), step:true, count:null,current:null} : null,
       dictate: {mode:null,on:null,reason:'dictate_unset'}, autoSubmit:false,
+      ...(this.leo ? await this.leo.snapshot().catch(()=>({agents:[],workspace:null})) : {}),
       portable: this.caps
     };
   }
-  async run(m) {
+  async run(m,stage,alive=()=>true) {
     if (!wellFormed(m)) return {status:'rejected',reason:'bad_request'};
+    if(this.leo && (m.action==='agent.select'||m.action.startsWith('ws.'))){
+      try{
+        const r=await this.leo.run(m,alive);
+        if(m.action.startsWith('ws.')&&r.status==='confirmed')this.leo.changed();
+        return r;
+      }catch{return {status:'rejected',reason:'helper_down'}}
+    }
     const { action, id, t, v, type, ...args } = m;
     if (action === 'input.key') return this.helper.call('inputKey', args);
     if (this.caps.step && ['ws.left','ws.right'].includes(action))
@@ -30,7 +39,7 @@ export class PortableActions {
   async linkLost() { await this.helper.call('dragEnd'); }
 }
 
-export async function startPortable({dir, port=9909, live=false}) {
+export async function startPortable({dir, port=9909, live=false, leo=false}) {
   const exe = 'nt9-input' + (process.platform==='win32'?'.exe':'');
   const bin = path.join(ROOT,'native','portable','target','release',exe);
   fs.accessSync(bin,fs.constants.X_OK);
@@ -47,7 +56,15 @@ export async function startPortable({dir, port=9909, live=false}) {
     if (!caps || (live && !caps.available)) throw Error('Live mode requires Windows or Linux X11 with XTEST. Use the existing Mac entry on macOS.');
     config.hostName='NT9 · '+caps.platform+(live?'':' · DRY RUN');
     const actions=new PortableActions(helper,caps);
+    if(leo){
+      actions.leo=new Leo(!live);
+      await actions.leo.read();
+      caps.leo=true;
+      config.hostName='NT9 · Leo'+(live?'':' · DRY RUN');
+      actions.recheck=async()=>true;
+    }
     const gw=await new Gateway({config,devices,actions}).listen(port);
+    if(leo)actions.leo.changed=()=>gw.refresh();
     helper.on('event',()=>gw.refresh());
     return {gw,devices,helper,async close(){try{await gw.close();}finally{helper.stop();}}};
   } catch(e) { helper.stop(); throw e; }

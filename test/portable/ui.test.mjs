@@ -32,5 +32,18 @@ for (const engine of [chromium,webkit]) test(engine.name()+' portable keyboard a
  await page.tap('#mode');
  await page.waitForSelector('#pad');
  assert.ok(requests.some(m=>m.action==='input.key'&&m.mods===4&&m.code===8));
+ // Feed Leo capabilities through the real gateway without changing the Mac desktop.
+ const original=await h.gw.actions.state();
+ h.gw.actions.state=async()=>({...original,portable:{...original.portable,leo:true},
+   workspace:{count:9,current:1,direct:Array(9).fill(true),step:true},
+   agents:[{slot:2,name:'Codex',icon:'agent',enabled:true,do:'launch',target:''}]});
+ await page.reload();
+ await page.waitForSelector('[data-act="agent.select"][data-slot="2"]');
+ await page.tap('[data-act="agent.select"][data-slot="2"]');
+ await page.tap('[data-key="1"]');
+ await page.tap('[data-act="ws.goto"][data-slot="9"]');
+ await page.waitForTimeout(150);
+ assert.ok(requests.some(m=>m.action==='agent.select'&&m.slot===2));
+ assert.ok(requests.some(m=>m.action==='ws.goto'&&m.slot===9));
  assert.deepEqual(errors,[]);
 });

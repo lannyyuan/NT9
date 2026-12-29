@@ -4,9 +4,9 @@ import path from 'node:path';
 import {stateDir} from '../server/config.mjs';
 import {startPortable} from '../server/portable.mjs';
 
-const {values:{live,port}}=parseArgs({options:{live:{type:'boolean',default:false},port:{type:'string',default:'9909'}}});
+const {values:{live,leo,port}}=parseArgs({options:{leo:{type:'boolean'},live:{type:'boolean',default:false},port:{type:'string',default:'9909'}}});
 if(!Number.isInteger(+port)||+port<1||+port>65535) throw Error('Invalid port');
-const host=await startPortable({dir:path.join(stateDir(),live?'portable-live':'portable-dry'),port:+port,live});
+const host=await startPortable({dir:path.join(leo?path.join(stateDir(),'leo'):stateDir(),live?'portable-live':'portable-dry'),port:+port,live,leo});
 const {gw,devices}=host;
 const pair=()=>console.log('Pair at http://localhost:'+gw.port+'/#p='+devices.newCode());
 console.log(gw.config.hostName, '· loopback only · p pair / y approve / n deny / r revoke all / q quit');

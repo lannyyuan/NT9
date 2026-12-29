@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+export PATH="$HOME/.local/bin:/opt/ana/bin:$PATH"
+pid=$(pgrep -u "$(id -u)" -x neodwm)
+[[ "$pid" =~ ^[0-9]+$ ]] || { echo 'Expected one NeoDWM session'; exit 1; }
+while IFS= read -r -d '' entry; do
+  case "$entry" in
+    DISPLAY=*|XAUTHORITY=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*) export "$entry";;
+  esac
+done < "/proc/$pid/environ"
+exec /usr/bin/node bin/portable.mjs --leo "$@"
