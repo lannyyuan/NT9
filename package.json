@@ -1,8 +1,8 @@
 {
   "name": "virtual-nt9",
-  "version": "1.0.0",
+  "version": "6.4.0",
   "private": true,
-  "description": "Virtual NT9 R1: an old phone as a Mac control keypad",
+  "description": "Virtual NT9 phone controller for Mac and Leo",
   "type": "module",
   "engines": {
     "node": ">=22"

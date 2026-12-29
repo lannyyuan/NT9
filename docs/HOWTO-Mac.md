@@ -1,12 +1,13 @@
-# Virtual NT9 R4 · Mac Host Setup and Dictation Hotkeys
+# Virtual NT9 R6.4 · Mac Host Setup and Dictation Hotkeys
 Created 2026-12-29 (UTC+8)
 Updated 2026-12-29 (UTC+8) · English edition
+Updated 2026-12-29 (UTC+8) · v6.4.0
 
 Start with **Android over USB and the Mac microphone**. The phone controls dictation while the Mac or a headset connected to it captures your voice. Test in a blank document before trying phone audio.
 
 ## 1. Prepare the Mac
 
-Use an Apple Silicon Mac with Node.js 22 or later and Xcode Command Line Tools. Android USB also requires Android Platform-Tools. Unzip **Virtual-NT9-R4-Mac.zip** and open Terminal in the folder containing `bin`, `server`, `client` and `native`. The Host compiles its native helper on first use. Basic controls work without installing npm dependencies.
+Use an Apple Silicon Mac with Node.js 24 or later and Xcode Command Line Tools. Android USB also requires Android Platform-Tools. Unzip **Virtual-NT9-6.4.0.zip** and open Terminal in the folder containing `bin`, `server`, `client` and `native`. The Host compiles its native helper on first use. Basic controls work without installing npm dependencies.
 
 ```bash
 node --version
@@ -34,7 +35,7 @@ adb devices
 adb reverse tcp:9909 tcp:9909
 ```
 
-1. Open `http://localhost:9909/` in Chrome on Android. This address works through the USB tunnel. Dry-run mode does not send input to the foreground app.
+1. Open `http://localhost:9909/r6/` in Chrome on Android. This address works through the USB tunnel. Dry-run mode does not send input to the foreground app.
 2. Press **p** in Terminal A. Enter the eight-character code on the phone within 120 seconds. Compare the six digits shown on both devices. Press **y** only if they match. Otherwise press **n**.
 3. Choose **Mac** as the microphone. Keep using the same browser and address to reconnect.
 4. Press **q** in Terminal A to stop the dry run. Start live control in that terminal.
