@@ -52,7 +52,7 @@
  const originalChoose=choose;
  choose=(id,...args)=>{
   const url=id==='wifi'?wifiURL:id==='usb'?usbURL:null;
-  if(url&&url!==location.origin){store.set('preferBLE','0');detach();location.assign(url+'/r6');return}
+  if(url&&url!==location.origin){store.set('preferBLE','0');detach();location.assign(url+location.pathname);return}
   return originalChoose(id,...args);
  };
  // The base page captured choose via a closure. Keep the transport and the R6 route together.
@@ -79,7 +79,7 @@
      '[data-host6]':b=>{
       const i=Number(b.dataset.host6);
       if(!i){leavePrefs();return}
-      store.set('preferBLE','0');detach();location.assign(entries[i][0]+'/r6');
+      store.set('preferBLE','0');detach();location.assign(entries[i][0]+location.pathname);
      }
     });
   };
@@ -284,29 +284,119 @@
   const el=document.querySelector('[data-key="4"]');
   keyDown(4,el,e);if(press?.i===4)release({pointerId:press.id,timeStamp:e.timeStamp,clientX:el.getBoundingClientRect().left,clientY:el.getBoundingClientRect().top});
  },true);
- sheetSettings=()=>{
-  const rows=[
-   [L('主题','Theme'),t('theme.'+theme),()=>appearance(true)],
-   [L('语言','Language'),NATIVE[LANGS.indexOf(lang)],()=>appearance(false)],
-   [t('cat.link'),live?mediumLabel():t('offline'),()=>advanced('link')],
-   ['Host',currentName(),()=>hosts6(sheetSettings)],
-   [t('key.dict'),store.get('phoneMic')==='1'?t('phone'):hostName,()=>advanced('sound')],
-   [L('个性化','Personalize'),t('cat.cursor')+' · '+t('cat.keys'),()=>advanced('cursor')],
-   [t('adv'),t('cat.general'),()=>advanced('general')]
-  ];
-  prefsOpen('<header><strong>'+t('settings')+'</strong><button id="close">'+L('完成','Done')+'</button></header><div class="list6">'+rows.map(([k,v],i)=>'<button data-row="'+i+'"><span>'+esc(k)+'</span><small>'+esc(v)+'</small> ›</button>').join('')+'</div>',{
-   '#close':leavePrefs,'[data-row]':b=>rows[b.dataset.row][2]()});
- };
- function appearance(color){
-  const original={theme,lang};
-  function draw(){
-   prefsOpen('<header><button id="undo6">'+t('cancel')+'</button><strong>'+t('settings')+'</strong><button id="done6">'+L('完成','Done')+'</button></header>'+(color?themes():langRow('lang',lang)),{
-    '#undo6':()=>{theme=original.theme;lang=original.lang;delete langAt.lang;render();sheetSettings()},
-    '#done6':()=>{store.set('lang',lang);store.set('theme',theme);sheetSettings()},
-    '[data-theme]':b=>{theme=b.dataset.theme;render();draw()},...langBind(draw,'lang',v=>{lang=v;render()})});
-  }
-  draw()
+ // M2 reuses the existing controls and their native handlers. The five categories share
+ // a single frame; deep editors keep their original back and confirmation logic.
+ const pathsM2=['link','sound','display','cursor','general'];
+ const symbolsM2=[
+  'M3 4h18v12H3zM12 16v4m-5 0h10',
+  'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 10v2a7 7 0 0 0 14 0v-2m-7 9v3',
+  'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 3v18M15 7v10m3-7v4',
+  'M4 7h4m4 0h8M4 17h9m4 0h3M8 5h4v4H8zM13 15h4v4h-4z',
+  'M12 2l8 4v6q0 6-8 10V4zM12 2L4 6v6q0 6 8 10M9 12l2 2 4-5'
+ ];
+ const buttonM2=(id,title)=>'<button id="'+id+'">'+esc(title)+'</button>';
+ const namesM2=()=>[L('主机与连接','Connection'),t('key.dict'),L('外观','Appearance'),L('个性化','Personalize'),L('系统','System')];
+ const keyTitle=k=>({rightalt:'Right Alt',leftalt:'Left Alt',rightctrl:'Right Ctrl',leftctrl:'Left Ctrl',rightcmd:'Right ⌘',leftcmd:'Left ⌘'}[k]||k);
+ let settingsId='',settingsAt=0;
+ function querySettings(action='settings.read',params={}){
+  const el=$('#resultM2');
+  if(!live||!send(action,params)){if(el)el.textContent=t('offline');return}
+  settingsAt=performance.now();settingsId=conn+'.'+seq;
+  if(el)el.textContent=t('checking');
+  const id=settingsId;
+  setTimeout(()=>{if(id===settingsId&&el?.isConnected){el.textContent=t('noReply');settingsId=''}},5200)
  }
+ function settingsAck(m){
+  if(!m.final||m.id!==settingsId)return;
+  settingsId='';
+  const el=$('#resultM2'),area=$('#presetM2');
+  if(!el)return;
+  if(m.status!=='confirmed'){
+   el.textContent=m.reason==='workspace_conflict'?L('配置已更改，请重新打开听写','Settings changed. Reopen Dictation.'):why(m.reason);
+   return
+  }
+  if(!area){el.textContent=mediumLabel()+' · '+Math.round(performance.now()-settingsAt)+' ms · '+currentName();return}
+  const {key,revision}=m.detail||{};
+  if(!revision){el.textContent=L('快捷键由主机管理','Shortcuts managed by Host');return}
+  const options=['rightalt','leftalt','rightctrl'];
+  area.innerHTML=pick('preset',key,options.map(k=>[k,keyTitle(k)]));
+  const caption=()=>el.textContent='host.yaml · '+keyTitle(key);
+  caption();
+  area.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+   const k=b.dataset.preset;if(k===key){caption();return}
+   el.innerHTML=esc(currentName()+' · '+keyTitle(k))+' '+buttonM2('applyM2',L('写入主机','Apply to Host'))+' '+buttonM2('cancelM2',t('cancel'));
+   $('#cancelM2').onclick=caption;
+   $('#applyM2').onclick=()=>querySettings('settings.hold',{preset:options.indexOf(k),revision})
+  })
+ }
+ const previousAck=onAck;
+ onAck=m=>{if(pending.get(m.id)?.action.startsWith('settings.')){
+   if(m.final){clearTimeout(pending.get(m.id).timer);pending.delete(m.id);settingsAck(m)}
+   return
+  }previousAck(m)};
+ const classicAdvanced=advanced;
+ function m2(cat,sub='',note=''){
+  cancelScan();settingsId='';
+  if(mic?.test)micStop(t('stopped'));
+  const index=cat==='keys'?3:pathsM2.indexOf(cat);
+  if(index<0)return classicAdvanced(cat,sub,note);
+  const labels=namesM2(),deep=cat==='keys'||!!sub;
+  // Construct the original page first to keep the paired transport, mic and app controls.
+  classicAdvanced(cat==='display'?'general':cat,sub,note);
+  const body=sheet.querySelector('article'),box=sheet.firstElementChild;
+  const add=(html)=>body.insertAdjacentHTML('beforeend',html);
+  const title=(label)=>'<p class="captionM2">'+esc(label)+'</p>';
+  const frame=sheet.querySelector('.split');
+  frame.classList.add('m2');
+  const nav=frame.querySelector('nav');
+  nav.innerHTML=labels.map((label,i)=>'<button data-m2="'+pathsM2[i]+'" aria-pressed="'+(i===index)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+symbolsM2[i]+'"/></svg><span>'+esc(label)+'</span></button>').join('');
+  nav.querySelectorAll('button').forEach(b=>b.onclick=()=>m2(b.dataset.m2));
+  const head=box.querySelector('header');
+  head.innerHTML=(deep?buttonM2('prefBack','‹ '+t('back')):'')+'<strong>'+esc(labels[index])+'</strong><small>'+esc(index===2||cat==='cursor'?L('手机偏好','Phone'):currentName()+' · '+(live?mediumLabel():t('offline')))+'</small>'+buttonM2('close',L('完成','Done'));
+  $('#close').onclick=leavePrefs;
+  if(deep)$('#prefBack').onclick=()=>m2(sub?cat:'cursor');
+  const pane=document.createElement('section');frame.append(pane);pane.append(head,body);
+  if(deep)return;
+  if(cat==='link'){
+   const hosts=$('#pickHost6'),choices=body.querySelector('.opts');
+   hosts.textContent=currentName();
+   body.replaceChildren(hosts,choices);
+   body.insertAdjacentHTML('afterbegin',title(L('当前主机','Current host')));
+   choices.insertAdjacentHTML('beforebegin',title(t('cat.link')));
+   add('<div class="pair">'+buttonM2('autoM2',L('自动切换','Auto switch'))+buttonM2('pingM2',L('检测连接','Check link'))+'</div><p id="resultM2" role="status"></p>');
+   const update=()=>{
+    const on=autoSwitchM2();
+    $('#autoM2').classList.toggle('on',on);$('#autoM2').setAttribute('aria-pressed',on);
+    $('#autoM2').textContent=L('自动切换','Auto switch')+' · '+(on?L('开','On'):L('关','Off'));
+    $('#resultM2').textContent=on?L('接入 USB 后优先 USB-C → BLE → Wi-Fi','From USB: USB-C → BLE → Wi-Fi'):L('仅重连当前通道','Retry current transport only')
+   };
+   update();
+   $('#autoM2').onclick=()=>{store.set('autoTransport',autoSwitchM2()?'0':'1');update();watchCable()};
+   $('#pingM2').onclick=()=>querySettings()
+  }else if(cat==='sound'){
+   $('#hostMic').textContent=currentName();
+   $('#hostMic').onclick=()=>{micStop();store.set('phoneMic','0');m2('sound')};
+   body.insertAdjacentHTML('afterbegin',title(L('采音设备','Microphone')));
+   const noteEl=$('#micInfo'),test=$('#micTest');
+   if(S?.dictate?.mode==='dual'||S?.portable?.leo){
+    add(title(S?.portable?.leo?'Typeless':L('按住说话','Hold to talk'))+'<div id="presetM2"></div><p id="resultM2" role="status"></p>');
+    querySettings()
+   }
+   body.append(test,noteEl)
+  }else if(cat==='display'){
+   body.innerHTML=title(L('主题','Theme'))+themes()+title(L('语言','Language'))+langRow('lang',lang);
+   for(const [selector,handler] of Object.entries(lookBind(()=>m2('display'))))body.querySelectorAll(selector).forEach(b=>b.onclick=()=>handler(b))
+  }else if(cat==='cursor'){
+   add(buttonM2('keysM2',t('cat.keys')+'　›')+buttonM2('pinsM2',t('pins.title')+'　›'));
+   $('#keysM2').onclick=()=>m2('keys');$('#pinsM2').onclick=()=>laneSettings()
+  }else{
+   body.querySelector('.langs')?.remove();body.querySelector('.opts')?.remove();
+   add(buttonM2('diagM2',L('连接诊断','Check connection'))+'<p id="resultM2" role="status"></p>');
+   $('#diagM2').onclick=()=>querySettings()
+  }
+ }
+ advanced=m2;
+ sheetSettings=()=>{armed='';m2($('#phoneMic')?'sound':'link')};
 })();
 
 // The existing /r6 route stays unchanged. /r6/ shares its origin, cache and pairing.

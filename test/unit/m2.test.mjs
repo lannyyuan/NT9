@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {settings} from '../../server/settings.mjs';
+for(const leo of [false,true])test('M2 host presets and conflict handling '+(leo?'Leo':'Mac'),t=>{
+ const d=fs.mkdtempSync(path.join(os.tmpdir(),'nt9-m2-'));
+ t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
+ const file=path.join(d,'host.yaml'),a=leo?{leo:true}:{dictationKeys:()=>{},config:{dictate:{mode:'dual'}}};
+ const text='other:\n  hotkey: foo\ndictate:\n'+(leo?'  hotkey: ':'  hotkey: rightalt+space\n  holdHotkey: ')+'"rightalt" # local\n';
+ fs.writeFileSync(file,text);
+ const call=(action,fields={})=>settings(a,{action,v:1,id:'c.1',type:'req',t:1,...fields},file);
+ const read=()=>call('settings.read').detail;
+ const {key,revision}=read();assert.equal(key,'rightalt');
+ const save=preset=>call('settings.hold',{revision,preset});
+ assert.equal(save('cmd').status,'rejected');assert.equal(save(3).status,'rejected');
+ assert.equal(save(1).status,'confirmed');
+ assert.equal(fs.readFileSync(file,'utf8'),text.replace('"rightalt"','"leftalt"'));
+ assert.equal(read().key,'leftalt');assert.equal(save(0).status,'rejected');
+ fs.renameSync(file,file+'.bak');fs.symlinkSync(file+'.bak',file);
+ assert.equal(read().revision,'');assert.equal(save(1).status,'rejected');
+});

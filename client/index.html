@@ -1498,6 +1498,7 @@ async function cachePage(){
 let bleRetries=0, bleAttempt=0;
 // Explicit USB selection suppresses handoff until USB has authenticated again.
 let usbOnly=false;
+const autoSwitchM2=()=>!location.pathname.startsWith('/r6')||store.get('autoTransport','1')!=='0';
 async function savedPeer(){
  const id=store.get('blePeer');
  if(!id||!navigator.bluetooth?.getDevices)return null;
@@ -1661,6 +1662,7 @@ async function again(handoff=true){
  if(parked||document.hidden||!ident||ws)return;
  const attempt=bleAttempt;
  const peer=store.get('blePeer');
+ if(!autoSwitchM2()){retry=setTimeout(connect,Math.min(10000,500*2**tries++));return}
  if(handoff&&medium==='usb'&&!usbOnly&&peer&&navigator.bluetooth){
   // Never invoke the chooser without a tap. Only reuse a peer that reached ready.
   const d=btDevice?.id===peer?btDevice:await Promise.race([savedPeer(),new Promise(r=>setTimeout(()=>r(null),700))]);
@@ -1689,7 +1691,7 @@ let usbCheck=0,usbTag='',routeTimer=0;
 function watchCable(){
  clearTimeout(usbCheck);
  const active=ws,attempt=bleAttempt;
- const valid=()=>network==='usb'&&medium!=='usb'&&active===ws&&attempt===bleAttempt&&
+ const valid=()=>autoSwitchM2()&&network==='usb'&&medium!=='usb'&&active===ws&&attempt===bleAttempt&&
   !document.hidden&&ident&&(!parked||$('#btRetry'))&&
   (medium==='wifi'||live||btDevice?.id===store.get('blePeer'));
  if(!valid())return;
@@ -1710,7 +1712,7 @@ function watchCable(){
  },380);
 }
 function tryLAN(){
- if(!lanReturn||!ident||document.hidden||parked||usbOnly)return false;
+ if(!autoSwitchM2()||!lanReturn||!ident||document.hidden||parked||usbOnly)return false;
  detach();medium='wifi';closeSheet();connect();return true;
 }
 function connect(pair){
@@ -1720,7 +1722,7 @@ function connect(pair){
  const viaLAN=lanReturn&&medium==='wifi';
  const w=ws=medium==='ble'?new BluetoothLink(btDevice):new WebSocket(viaLAN?'wss://'+new URL(wifiURL).host+'/ws/return':(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
  if(medium==='ble')bluetoothProgress(w);
- if(lanReturn&&!pair&&ident&&!usbOnly){
+ if(autoSwitchM2()&&lanReturn&&!pair&&ident&&!usbOnly){
   routeTimer=setTimeout(()=>{
    if(w!==ws||live||document.hidden||parked)return;
    if(medium==='ble'&&w.autoUSB&&navigator.onLine)tryLAN();

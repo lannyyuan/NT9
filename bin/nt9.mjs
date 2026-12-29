@@ -65,7 +65,7 @@ async function start() {
   const keys=hostKeys('mac');
   actions.dictationKeys=()=>actions.config.dictate.mode==='dual'?keys(actions.config.dictate):actions.config.dictate;
   actions.dictationKeys();
-  const gw = new Gateway({ config, devices, actions, micBin:opt['dry-run']?null:buildMic(dir), metrics: new Metrics(dir), tls });
+  const gw = new Gateway({ settingsWrite:!opt['dry-run'], config, devices, actions, micBin:opt['dry-run']?null:buildMic(dir), metrics: new Metrics(dir), tls });
   try { await gw.listen(port, address); } catch (e) { helper.stop(); die(e.code === 'EADDRINUSE' ? `端口 ${port} 已被占用。换一个：--port 9910` : e.message); }
   if(opt.usb) {
     try {await gw.enableUSB(); say('USB-C · http://localhost:'+gw.port+' · adb reverse tcp:'+gw.port+' tcp:'+gw.port)}

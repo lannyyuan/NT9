@@ -132,7 +132,7 @@ export async function startPortable({dir, port=9909, live=false, leo=false, lan,
     }
     if(lan)lanInterface(lan);
     const tls=lan?{cert:fs.readFileSync(path.join(tlsDir,'cert.pem')),key:fs.readFileSync(path.join(tlsDir,'key.pem'))}:undefined;
-    const gw=await new Gateway({config,devices,actions,tls,micBin:voice?path.join(ROOT,'bin','leo-mic'):null}).listen(port,lan);
+    const gw=await new Gateway({settingsWrite:!!(leo&&live),config,devices,actions,tls,micBin:voice?path.join(ROOT,'bin','leo-mic'):null}).listen(port,lan);
     if(lan)await gw.enableUSB();
     let refreshAfterBurst;
     if(leo){

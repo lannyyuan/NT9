@@ -1,6 +1,7 @@
 import {discovery} from './discovery.mjs';
 // One HTTP(S) page, one WebSocket, one active device.
 import {microphone} from './mic.mjs';
+import {settings,settingsRequest} from './settings.mjs';
 import {readNames,saveNames} from './workspaces.mjs';
 import http from 'node:http';
 import https from 'node:https';
@@ -232,9 +233,10 @@ export class Gateway extends EventEmitter {
 
   request(c, m) {
     const [conn, num] = String(m.id).split('.'), n = Number(num);
+    const setting=this.active===c && settingsRequest(m);
     const editing=m.action==='ws.names' && this.active===c && typeof m.revision==='string'
       && Object.keys(m).sort().join()==='action,id,names,revision,t,type,v';
-    if (conn !== c.id || !/^[1-9]\d{0,9}$/.test(num) || (!editing && !wellFormed(m))) return this.bye(c, 'protocol');
+    if (conn !== c.id || !/^[1-9]\d{0,9}$/.test(num) || (!setting && !editing && !wellFormed(m))) return this.bye(c, 'protocol');
     if (n <= c.last) { const old = c.seen.get(m.id); this.send(c, old ? { ...old, duplicate: true } : { type: 'ack', id: m.id, status: 'rejected', reason: 'duplicate', final: true }); return; }
     c.last = n;
     const move = ['pad.move','pad.scroll','pad.nav'].includes(m.action), ending = m.action === 'pad.dragEnd' || (m.action === 'dictate' && ['release','release_held','cancel'].includes(m.phase)), t0 = this.now();
@@ -262,7 +264,8 @@ export class Gateway extends EventEmitter {
       if (!ending && this.actions.prefs?.editing && !m.action.startsWith('prefs.')) return refuse('busy');
       if (!ending && late + this.now() - t0 > this.limits.staleMs) return refuse('expired');
       try {
-        const r = editing ? (this.active===c && !/DRY RUN/.test(this.config.hostName)
+        const r = setting ? (this.active===c && (m.action==='settings.read'||(!/DRY RUN/.test(this.config.hostName)&&!this.actions.helper?.dryRun&&this.settingsWrite))
+          ? settings(this.actions,m) : {status:'rejected',reason:'unavailable'}) : editing ? (this.active===c && !/DRY RUN/.test(this.config.hostName)
           ? saveNames(m,this.workspaceFile) : {status:'rejected',reason:'unavailable'}) : await this.actions.run(m, () => ack('dispatched'),()=>!c.gone&&this.active===c);
         ack(r.status, { final: true, ...(r.reason ? { reason: r.reason } : {}), ...(r.detail ? { detail: r.detail } : {}) });
         if (editing || ['agent.select','desktop.open','prefs.bind','prefs.edit'].includes(m.action) && r.status !== 'rejected') this.refresh();

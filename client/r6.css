@@ -94,3 +94,45 @@ html[data-theme=cool]{--bg:#070d1c;--tile:#111e37;--key:#1b2c4b;--a:#77afff;--su
 .c11 .c11-next{gap:1px}.c11 .c11-next .c11-flap{height:26px;font-size:19px}
 .c11 .c11-card{padding:5px 8px;gap:3px;justify-content:center}.c11 .c11-card b{-webkit-line-clamp:1}
 }
+
+/* M2 keeps the whole landscape viewport for settings, including rotated handsets. */
+#app>.prefs:has(.m2){grid-area:1/1/3/3;z-index:8;background:var(--bg);padding:6px 9px}
+#app:has(.prefs .m2) #keys{visibility:hidden}
+[data-theme=cool] #app>.prefs:has(.m2){--bg:#0d1220;--tile:#1b2236;--line:#2a334a;--a:#bcaaff;--sub:#a4b2cd}
+#app .prefs .m2{height:100%;display:grid;grid-template-columns:25% minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:12px}
+#app .m2 nav,#app .m2 article{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;min-height:0;scrollbar-width:thin;justify-content:flex-start}
+#app .m2 nav{padding-right:9px;border-right:1px solid var(--line);gap:3px}
+#app .m2 button{min-height:44px;font-size:clamp(13px,4.2vmin,16px);touch-action:manipulation}
+#app .m2 nav button{display:flex;align-items:center;text-align:left;gap:10px;padding:0 10px;background:transparent;border-color:transparent;color:var(--sub)}
+#app .m2 nav svg{width:22px;height:22px}
+#app .m2 nav [aria-pressed=true],#app .m2 .on{background:color-mix(in srgb,var(--a) 12%,var(--tile));border-color:color-mix(in srgb,var(--a) 50%,var(--line));color:var(--a)}
+#app .m2 section{display:flex;flex-direction:column;min-height:0;min-width:0;gap:6px;padding-right:5px}
+#app .m2 header{height:50px;flex:none;padding-bottom:5px;border-bottom:1px solid var(--line);gap:9px}
+#app .m2 header strong{font-size:clamp(15px,5vmin,20px);color:var(--text)}
+#app .m2 header small{max-width:45%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#app .m2 #close{color:var(--a);padding:0 14px}
+#app .m2 article{flex:1;gap:8px;padding:2px 0 10px}
+#app .m2 article>*{flex:none}
+#app .m2 article .matrix{grid-auto-rows:minmax(44px,auto)}
+#app .m2 .captionM2{color:var(--sub);font-weight:550}
+#app .m2 article #resultM2{color:var(--a);min-height:18px}
+#app .m2 #pickHost6{text-align:left;padding-left:16px}
+#app .m2 #resultM2 button{margin-left:6px;padding:0 10px}
+#app .m2 .langs button{font-size:clamp(11px,3.5vmin,14px)}
+@media(max-height:365px),(orientation:portrait) and (max-width:365px){
+ #app .m2 article{gap:5px}
+ #app .m2 header{height:46px;padding-bottom:2px}
+ #app .m2 nav button{padding:0 5px;gap:6px}
+ #app .prefs .m2{gap:7px}
+}
+/* The status bar was auto-placed in a third grid row when the sheet spanned the keys. */
+#app:has(>.prefs) #bar{display:none}
+#app:has(>.prefs .m2) #panel,#app:has(>.prefs .m2) #keys{display:none}
+#app .m2 #pickHost6{display:flex;align-items:center;justify-content:space-between;padding-right:15px}
+#app .m2 #pickHost6:after{content:'›';font-size:22px;color:var(--sub)}
+#app .m2 nav button:nth-child(1) svg{color:#76cfff}
+#app .m2 nav button:nth-child(2) svg{color:#ff9a75}
+#app .m2 nav button:nth-child(3) svg{color:#bcaaff}
+#app .m2 nav button:nth-child(4) svg{color:#76e1bc}
+#app .m2 nav button:nth-child(5) svg{color:#edbf68}
+#app .m2 article .pair,#app .m2 article .opts{min-height:44px}
