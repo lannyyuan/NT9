@@ -7,7 +7,7 @@ const code=src.slice(src.indexOf('class BluetoothLink'),src.indexOf('function de
 function fixture(){
  let now=0;
  const frames=[],errors=[];
- const Link=vm.runInNewContext(code+';BluetoothLink',{te:new TextEncoder(),TextDecoder,queueMicrotask,Date:{now:()=>now}});
+ const Link=vm.runInNewContext(code+';BluetoothLink',{EventTarget,MessageEvent,te:new TextEncoder(),TextDecoder,queueMicrotask,Date:{now:()=>now}});
  const link=Object.assign(Object.create(Link.prototype),{depth:0,queue:Promise.resolve(),readyState:1,payload:244,
   onmessage:e=>errors.push(JSON.parse(e.data)),rx:{writeValueWithResponse:async d=>frames.push(d)}});
  const send=(id,action='ws.goto')=>link.send(JSON.stringify({v:1,type:'req',action,id:'connection.'+id,slot:1,t:now}));

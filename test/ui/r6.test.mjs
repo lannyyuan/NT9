@@ -107,6 +107,13 @@ for(const engine of [chromium,webkit])test('R6 '+engine.name(),async t=>{
  try{await p.waitForFunction(()=>press?.talk===true)}finally{await p.mouse.up()}
  await p.waitForFunction(()=>pending.size===0);
  assert.deepEqual(calls.slice(-2),['press','release_held']);
+ // A host selection loads its identity without starting a transport.
+ await p.goto(root+'r6/#select');
+ await p.waitForSelector('[data-path=usb].suggest');
+ assert.deepEqual(await p.evaluate(()=>[!!ident,live,!!ws,location.hash]),[true,false,false,'']);
+ await tap('[data-path=usb]');
+ await p.waitForSelector('#app.live');
+ assert.equal(await p.evaluate(()=>medium),'usb');
  await p.goto(root);await p.waitForSelector('#app.live');
  await tap('[data-key="1"]');assert.equal(await p.locator('#names6').count(),0);
  assert.deepEqual(errors,[]);

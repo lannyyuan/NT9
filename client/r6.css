@@ -136,3 +136,5 @@ html[data-theme=cool]{--bg:#070d1c;--tile:#111e37;--key:#1b2c4b;--a:#77afff;--su
 #app .m2 nav button:nth-child(4) svg{color:#76e1bc}
 #app .m2 nav button:nth-child(5) svg{color:#edbf68}
 #app .m2 article .pair,#app .m2 article .opts{min-height:44px}
+
+#app .m2 button.suggest{border-color:var(--a);color:var(--a)}

@@ -46,16 +46,78 @@
    $('#micInfo').textContent=$('#setupPhone').classList.contains('on')?t('mic.usePhone'):L('使用主机麦克风','Use host microphone');
   }
  };
- const currentName=()=>hostName||location.host;
+ const ownName=decodeURIComponent(document.querySelector('meta[name="nt9-host"]')?.content||'');
+ const currentName=()=>hostName||ownName||location.host;
  const usbPort=Number(document.querySelector('meta[name=nt9-usb]')?.content);
- const usbURL=usbPort?'http://localhost:'+usbPort:null;
+ const usbURL=localHost?location.origin:usbPort?'http://localhost:'+usbPort:null;
+ if(!localHost&&usbURL)routeCable=async()=>await cable()?usbURL:null;
+ const manualWifi=()=>{try{return sessionStorage.getItem('nt9.manualWifi')==='yes'}catch{return false}};
+ const rememberWifi=on=>{try{sessionStorage.setItem('nt9.manualWifi',on?'yes':'no')}catch{}};
+ async function cable(){
+  if(!usbURL)return false;
+  const timer=new AbortController(),id=setTimeout(()=>timer.abort(),650);
+  try{
+   const r=await fetch(usbURL+'/nt9-link',{method:'HEAD',cache:'no-store',credentials:'omit',redirect:'error',signal:timer.signal});
+   return r.status===204&&!!r.headers.get('x-nt9-link')
+  }catch{return false}finally{clearTimeout(id)}
+ }
+ function go(origin,via){
+  clearTimeout(retry);clearTimeout(usbCheck);++bleAttempt;
+  detach();location.assign(origin+location.pathname+'#'+via)
+ }
  const originalChoose=choose;
- choose=(id,...args)=>{
-  const url=id==='wifi'?wifiURL:id==='usb'?usbURL:null;
-  if(url&&url!==location.origin){store.set('preferBLE','0');detach();location.assign(url+location.pathname);return}
+ choose=async(id,...args)=>{
+  if(id==='wifi'){
+   if(!wifiURL)return;
+   rememberWifi(true);
+   if(wifiURL!==location.origin)return go(wifiURL,'wifi');
+  }else rememberWifi(false);
+  if(id==='usb'&&usbURL&&usbURL!==location.origin){
+   if(await cable())go(usbURL,'usb');
+   else if($('#resultM2'))$('#resultM2').textContent=L('未检测到此主机的 USB','No USB link to this host');
+   return
+  }
+  if(id==='ble')usbOnly=false;
+  if(id==='ble'&&!ident){sheetPair(t('bt.first'));return}
+  if(id==='ble'&&live&&medium==='ble'){closeSheet();return}
   return originalChoose(id,...args);
  };
- // The base page captured choose via a closure. Keep the transport and the R6 route together.
+ function refreshRoute(){
+  const root=sheet.querySelector('.m2 [data-path=usb]')?.parentNode;
+  if(!root)return;
+  const usb=root.querySelector('[data-path=usb]'),ble=root.querySelector('[data-path=ble]');
+  const target=root.nextElementSibling?.parentElement.querySelector('#resultM2');
+  if(expectedBT)ble.textContent='BLE · '+expectedBT;
+  if(!live)for(const b of root.children)b.classList.remove('on');
+  usb.disabled=!localHost;usb.setAttribute('aria-busy','true');
+  const check=target?.textContent;
+  cable().then(ok=>{
+   if(!root.isConnected)return;
+   usb.removeAttribute('aria-busy');usb.disabled=!ok;
+   const first=ok?usb:ble;
+   if(!live)first.classList.add('suggest');
+   if(target&&target.textContent===check&&autoSwitchM2()){
+    target.textContent=(ok?L('已检测到 USB-C','USB-C detected'):L('未检测到 USB · 优先 BLE','No USB · BLE preferred'))+'　·　'+L('Wi-Fi 仅手动','Wi-Fi manual only')
+   }
+  })
+ }
+ // Navigate first so this Host's own IndexedDB identity is used. No credentials in the URL.
+ routeStart=async mode=>{
+  if(mode==='wifi'&&!localHost){rememberWifi(true);medium='wifi';connect();return}
+  if(mode==='select'){
+   rememberWifi(false);hostName=ownName;parked=true;sheetSettings();return
+  }
+  if(localHost&&(mode==='usb'||await cable())){rememberWifi(false);medium='usb';connect();return}
+  if(!localHost&&autoSwitchM2()&&await cable()){go(usbURL,'usb');return}
+  if(btDevice&&(!manualWifi()||localHost)){startBluetooth(btDevice);return}
+  if(!localHost&&manualWifi()){medium='wifi';connect();return}
+  hostName=ownName;parked=true;sheetSettings();
+  if(localHost&&autoSwitchM2()){parked=false;medium='usb';again(false)}
+ };
+ routeLost=()=>{
+  if(!ident||!sheet.hidden)return;
+  sheetSettings()
+ };
  function validPeer(h){
   try{
    const u=new URL(h.origin);
@@ -70,7 +132,7 @@
   try{hosts=JSON.parse(store.get('hosts6','[]')).filter(validPeer).slice(0,16)}catch{}
   const draw=(note,stale)=>{
    const entries=[[location.origin,currentName(),live?'✓ '+mediumLabel():t('offline')]];
-   if(localHost&&wifiURL)entries.push([wifiURL,currentName(),'Wi-Fi · '+new URL(wifiURL).host]);
+
    for(const h of hosts)entries.push([h.origin,h.name,(stale?L('上次发现','Recent'):'Wi-Fi')+' · '+new URL(h.origin).host]);
    prefsOpen(prefTitle('Host',true)+'<div class="list6" id="hosts6">'+entries.map(([origin,label,detail],i)=>
     '<button data-host6="'+i+'"'+(i?'':' aria-current="true"')+'><span>'+esc(label)+'</span><small>'+esc(detail)+'</small>'+(i?' ›':'')+'</button>').join('')+
@@ -78,20 +140,22 @@
      '#prefBack':back,'#close':leavePrefs,'#refresh6':()=>hosts6(back),
      '[data-host6]':b=>{
       const i=Number(b.dataset.host6);
-      if(!i){leavePrefs();return}
-      store.set('preferBLE','0');detach();location.assign(entries[i][0]+location.pathname);
+      if(!i){if(ident)m2('link');else back();return}
+      go(entries[i][0],'select');
      }
     });
   };
-  const can=live&&medium!=='ble'&&ws?.readyState===1;
-  draw(can?L('搜索局域网…','Searching LAN…'):t('offline'),true);
+  const can=live&&ws?.readyState===1;
+  draw(can?L('搜索局域网…','Searching LAN…'):L('上次发现','Recent'),true);
   if(!can)return;
   const list=$('#hosts6'),socket=ws;
   const done=e=>{
    let m;try{m=JSON.parse(e.data)}catch{return}
    if(m.type!=='hosts'||!Array.isArray(m.hosts))return;
    cancelScan();
-   hosts=m.hosts.filter(validPeer);store.set('hosts6',JSON.stringify(hosts));
+   const fresh=m.hosts.filter(validPeer);
+   if(fresh.length){hosts=fresh;store.set('hosts6',JSON.stringify(hosts))}
+   if(!fresh.length&&list.isConnected){draw(L('上次发现','Recent'),true);return}
    if(list.isConnected)draw(hosts.length?L('局域网','Local network'):L('未发现其他主机','No other hosts found'),false);
   };
   const timer=setTimeout(()=>{cancelScan();if(list.isConnected)draw(t('offline'),true)},3000);
@@ -368,9 +432,15 @@
     const on=autoSwitchM2();
     $('#autoM2').classList.toggle('on',on);$('#autoM2').setAttribute('aria-pressed',on);
     $('#autoM2').textContent=L('自动切换','Auto switch')+' · '+(on?L('开','On'):L('关','Off'));
-    $('#resultM2').textContent=on?L('接入 USB 后优先 USB-C → BLE → Wi-Fi','From USB: USB-C → BLE → Wi-Fi'):L('仅重连当前通道','Retry current transport only')
+    $('#resultM2').textContent=on?L('USB-C 优先，断开切 BLE · Wi-Fi 仅手动','USB-C → BLE · Wi-Fi manual only'):L('仅重连当前通道','Retry current transport only')
    };
-   update();
+   update();refreshRoute();
+   if(!live){
+    $('#pingM2').disabled=true;
+    $('#close').onclick=()=>hosts6(()=>m2('link'));
+    $('#close').textContent=t('back');
+    nav.querySelectorAll('button').forEach(b=>b.disabled=b.dataset.m2!=='link')
+   }
    $('#autoM2').onclick=()=>{store.set('autoTransport',autoSwitchM2()?'0':'1');update();watchCable()};
    $('#pingM2').onclick=()=>querySettings()
   }else if(cat==='sound'){

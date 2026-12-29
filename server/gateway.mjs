@@ -73,7 +73,7 @@ export class Gateway extends EventEmitter {
     const html=this.html.replace('<head>', '<head><meta name="nt9-lan" content="'+this.origins[0]+'">');
     this.usbOrigin='http://localhost:'+(forward||this.port);
     const gateway=this;
-    const local={hosts,origins,html,lanWS:'wss://'+this.hosts[0],get usbTag(){return gateway.usbTag},usbPort:forward||this.port,headers:pageHeaders(html,hosts,false)};
+    const local={hosts,origins,html,lanOrigin:this.origins[0],config:this.config,actions:this.actions,lanWS:'wss://'+this.hosts[0],get usbTag(){return gateway.usbTag},usbPort:forward||this.port,headers:pageHeaders(html,hosts,false)};
     const usb=http.createServer((q,r)=>this.page.call(local,q,r));
     usb.on('upgrade',(q,s,h)=>this.upgrade(q,s,h,local));
     await new Promise((ok,no)=>usb.once('error',no).listen(this.port,'127.0.0.1',ok));
@@ -84,7 +84,8 @@ export class Gateway extends EventEmitter {
     if (!this.hosts.includes(q.headers.host)) { r.writeHead(421).end(); return; }
     if (!this.tls && q.url==='/nt9-link' && q.method==='HEAD') {
       // An established ADB stream may outlive its reverse mapping.
-      r.writeHead(204,{'connection':'close','cache-control':'no-store','x-nt9-link':this.usbTag}).end(); return;
+      const cors=this.lanOrigin&&q.headers.origin===this.lanOrigin?{'access-control-allow-origin':this.lanOrigin,'access-control-expose-headers':'x-nt9-link','vary':'Origin'}:{};
+      r.writeHead(204,{...cors,'connection':'close','cache-control':'no-store','x-nt9-link':this.usbTag}).end(); return;
     }
     if (q.url === '/nt9-sw.js' && q.method==='GET') {
       const digest=crypto.createHash('sha256').update(this.html);
@@ -98,9 +99,11 @@ export class Gateway extends EventEmitter {
       if (!['GET','HEAD'].includes(q.method)) return r.writeHead(405).end();
       const asset=name=>fs.readFileSync(path.join(ROOT,'client',name),'utf8');
       const usb=this.usbPort||(this.usb?Number(process.env.NT9_USB_FORWARD_PORT)||this.port:0);
-      const html=this.html.replace('<head>',()=>'<head>'+(usb?'<meta name="nt9-usb" content="'+usb+'">':'')).replace('</style>',()=>asset('r6.css')+'\n</style>')
+      const label=this.actions?.leo?'NT9 Leo':process.platform==='darwin'?'NT9':'';
+      const info='<meta name="nt9-host" content="'+encodeURIComponent(this.config.hostName)+'"><meta name="nt9-ble" content="'+label+'">';
+      const html=this.html.replace('<head>',()=>'<head>'+info+(usb?'<meta name="nt9-usb" content="'+usb+'">':'')).replace('</style>',()=>asset('r6.css')+'\n</style>')
         .replace('/* ---------- start ---------- */',()=>asset('r6.js')+'\n');
-      return r.writeHead(200,pageHeaders(html,this.hosts,this.tls,this.lanWS)).end(q.method==='GET'?html:undefined);
+      return r.writeHead(200,pageHeaders(html,this.hosts,this.tls,this.lanWS||(this.tls&&usb?'http://localhost:'+usb:''))).end(q.method==='GET'?html:undefined);
     }
     if (q.url !== '/') { r.writeHead(404, { 'content-type': 'text/plain' }).end('Not found'); return; }
     if (q.method !== 'GET' && q.method !== 'HEAD') { r.writeHead(405).end(); return; }
@@ -154,7 +157,7 @@ export class Gateway extends EventEmitter {
         if(!this.audio)return this.send(c,{type:'mic',event:'unavailable'});
         return this.audio.message(c,m);
       }
-      if(m.type==='hosts'&&this.active===c&&m.conn===c.id&&c.origin!=='nt9:ble:v1'){
+      if(m.type==='hosts'&&this.active===c&&m.conn===c.id){
         if(c.listing)return;
         c.listing=true;
         Promise.resolve(this.directory?.scan()||[]).then(hosts=>{

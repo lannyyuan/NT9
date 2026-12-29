@@ -1484,6 +1484,8 @@ const loadId=()=>idb('readonly',s=>s.get('id')).catch(()=>null),saveId=v=>idb('r
 const btID=n=>'7a2b110'+n+'-85fe-43a9-bbc4-1e1917499431';
 const localHost=location.protocol==='http:'&&['localhost','127.0.0.1'].includes(location.hostname);
 const network=localHost?'usb':'wifi', wifiURL=localHost?document.querySelector('meta[name=nt9-lan]')?.content:location.origin;
+let routeStart,routeLost,routeCable;
+const expectedBT=document.querySelector('meta[name=nt9-ble]')?.content||'';
 let medium=network, btDevice=null, offlineUI=false;
 const mediumLabel=()=>medium==='ble'?'BLE':medium==='usb'?'USB-C':'Wi-Fi';
 async function cachePage(){
@@ -1502,7 +1504,7 @@ const autoSwitchM2=()=>!location.pathname.startsWith('/r6')||store.get('autoTran
 async function savedPeer(){
  const id=store.get('blePeer');
  if(!id||!navigator.bluetooth?.getDevices)return null;
- try{return (await navigator.bluetooth.getDevices()).find(d=>d.id===id)}catch{return null}
+ try{return (await navigator.bluetooth.getDevices()).find(d=>d.id===id&&(!expectedBT||d.name===expectedBT))}catch{return null}
 }
 function bluetoothProgress(w){
  const deadline=Date.now()+30000;
@@ -1535,8 +1537,9 @@ function bleLost(w){
  const msg=w.stage==='pair'?t('bt.pairFail'):w.stage==='auth'?t('bt.authFail'):t('bt.lost');
  openSheet('<h1 role="alert">'+(w.timedOut?t('bt.timeout'):t('bt.off'))+'</h1><p>'+msg+'</p><button class="go" id="btRetry">'+t('bt.retry')+'</button><button id="btOther">'+t('bt.other')+'</button>'+choices(),{...paths,'#btRetry':()=>startBluetooth(btDevice),'#btOther':()=>choose('ble',true)});
 }
-class BluetoothLink {
+class BluetoothLink extends EventTarget {
  constructor(device){
+  super();
   this.stage='connect';this.readyState=0;this.device=device;this.queue=Promise.resolve();this.depth=0;
   this.lost=()=>this.close('radio');
   device.addEventListener('gattserverdisconnected',this.lost);
@@ -1553,7 +1556,7 @@ class BluetoothLink {
    text+=decoder.decode(e.target.value,{stream:true});
    if(text.length>65536)return this.close();
    let n;while((n=text.indexOf('\n'))>=0){
-    const data=text.slice(0,n);text=text.slice(n+1);this.onmessage?.({data});
+    const data=text.slice(0,n);text=text.slice(n+1);this.onmessage?.({data});if(data.includes('"hosts"'))this.dispatchEvent(new MessageEvent("message",{data}));
    }
   };
   this.tx.addEventListener('characteristicvaluechanged',this.receive);
@@ -1624,7 +1627,7 @@ async function choose(id,force=false){
   try{
    const known=force?null:btDevice;
    clearTimeout(retry);
-   const d=known||await navigator.bluetooth.requestDevice({filters:[{services:[btID(0)]}]});
+   const d=known||await navigator.bluetooth.requestDevice({filters:[{services:[btID(0)],...(expectedBT?{name:expectedBT}:{})}]});
    if(attempt===bleAttempt)startBluetooth(d);
   }catch{if(attempt!==bleAttempt)return;if(!live&&!ws)again(false);connections(t('bt.noPick'))}
   return;
@@ -1670,17 +1673,9 @@ async function again(handoff=true){
   if(d&&d.id===peer&&peer===store.get('blePeer')){
    startBluetooth(d);ws.autoUSB=true;return;
   }
-  if(!lanReturn&&!tries&&sheet.hidden)connections(t('usb.lost'));
+  if(!routeLost&&!tries&&sheet.hidden)connections(t('usb.lost'));
  }
- if(handoff&&medium==='usb'&&tryLAN())return;
- if(lanReturn&&medium==='wifi'){
-  watchCable();
-  retry=setTimeout(()=>{
-   if(parked||document.hidden||ws||!ident)return;
-   if(btDevice&&btDevice.id===store.get('blePeer')){startBluetooth(btDevice);ws.autoUSB=true}
-   else connect();
-  },Math.min(3000,450*2**tries++));return;
- }
+ if(handoff&&medium==='usb'&&!tries)routeLost?.();
  retry=setTimeout(connect,Math.min(10000,500*2**tries++)*(.8+Math.random()*.4));
 }
 // Use HTTP to detect cable return. Repeated failed WebSocket handshakes
@@ -1691,12 +1686,18 @@ let usbCheck=0,usbTag='',routeTimer=0;
 function watchCable(){
  clearTimeout(usbCheck);
  const active=ws,attempt=bleAttempt;
- const valid=()=>autoSwitchM2()&&network==='usb'&&medium!=='usb'&&active===ws&&attempt===bleAttempt&&
+ const valid=()=>autoSwitchM2()&&(network==='usb'||(routeCable&&medium==='ble'&&live))&&medium!=='usb'&&active===ws&&attempt===bleAttempt&&
   !document.hidden&&ident&&(!parked||$('#btRetry'))&&
   (medium==='wifi'||live||btDevice?.id===store.get('blePeer'));
  if(!valid())return;
  usbCheck=setTimeout(async()=>{
   if(!valid())return;
+  if(!localHost&&routeCable){
+   const target=await routeCable();
+   if(!valid())return;
+   if(target&&!press&&!pending.size&&!leftButton&&!pad&&!swipe&&$('#voiceSign').hidden){detach();location.assign(target+location.pathname+'#usb');return}
+   watchCable();return
+  }
   const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),500);
   let tag;
   try{
@@ -1711,10 +1712,6 @@ function watchCable(){
   watchCable();
  },380);
 }
-function tryLAN(){
- if(!autoSwitchM2()||!lanReturn||!ident||document.hidden||parked||usbOnly)return false;
- detach();medium='wifi';closeSheet();connect();return true;
-}
 function connect(pair){
  clearTimeout(retry);if(ws){ws.onclose=null;try{ws.close()}catch{}}
  parked=false;let nonce='';
@@ -1725,8 +1722,7 @@ function connect(pair){
  if(autoSwitchM2()&&lanReturn&&!pair&&ident&&!usbOnly){
   routeTimer=setTimeout(()=>{
    if(w!==ws||live||document.hidden||parked)return;
-   if(medium==='ble'&&w.autoUSB&&navigator.onLine)tryLAN();
-   else if(medium==='usb'||viaLAN)drop();
+   if(medium==='usb'||viaLAN)drop();
   },medium==='ble'?3900:viaLAN?3000:850);
  }
  watchCable();
@@ -1750,7 +1746,7 @@ function connect(pair){
    else if(m.reason==='shutdown'){parked=false;goOffline(t('stopped.service'));tries=3;again(false)}
    else{goOffline();sheetPair(t(TEXT[`bye.${m.reason}`]?`bye.${m.reason}`:'pair.failed'))}
   }};
- w.onclose=()=>{if(w!==ws)return;ws=null;if(medium==='ble'){if((live||w.autoUSB)&&lanReturn&&navigator.onLine&&tryLAN())return;bleLost(w);watchCable();return}if(pair){goOffline();sheetPair(t('pair.lost'));return}goOffline(t('reconnecting'));again()};
+ w.onclose=()=>{if(w!==ws)return;ws=null;if(medium==='ble'){bleLost(w);watchCable();return}if(pair){goOffline();sheetPair(t('pair.lost'));return}goOffline(t('reconnecting'));again()};
 }
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){cancelAll();clearTimeout(retry);if(medium==='ble'&&ws&&!live)return;if(ws&&!parked){const w=ws;ws=null;w.onclose=w.onmessage=null;w.close();goOffline(t('paused'))}}
@@ -2060,13 +2056,14 @@ $('#gear').onclick=()=>{armed='';sheetSettings()};
 cachePage();
 (async()=>{
  render();
- const code=new URLSearchParams(location.hash.slice(1)).get('p');
+ const via=location.hash.slice(1),code=new URLSearchParams(via).get('p');
  if(location.hash)history.replaceState(null,'',location.pathname);
  ident=await loadId();
  if(code)startPair(code);else if(ident){
   const attempt=bleAttempt;
   btDevice=await Promise.race([savedPeer(),new Promise(r=>setTimeout(()=>r(null),900))]);
   if(attempt!==bleAttempt||ws||document.hidden)return;
+  if(routeStart)return routeStart(via);
   if(network!=='usb'&&btDevice&&store.get('preferBLE')==='1')startBluetooth(btDevice);else connect()
  }else sheetPair();
 })();
