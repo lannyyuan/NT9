@@ -1,6 +1,6 @@
 {
   "name": "virtual-nt9",
-  "version": "6.5.0",
+  "version": "6.5.1",
   "private": true,
   "description": "Virtual NT9 phone controller for Mac and Leo",
   "type": "module",

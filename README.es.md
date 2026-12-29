@@ -1,4 +1,4 @@
-# Virtual NT9 R6.5
+# Virtual NT9 R6.5.1
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **Español** · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 <!--
@@ -9,6 +9,7 @@ Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
+Updated 2026-12-30 00:23 (UTC+8) · v6.5.1 · USB / BLE / Wi-Fi
 -->
 
 Convierte un teléfono que ya no usas en un mando de cinco teclas para Mac. Desde la página web en horizontal puedes volver a sesiones de agentes y escritorios, abrir aplicaciones, mover el puntero y controlar el dictado. El Host local del Mac ejecuta las acciones.
@@ -17,7 +18,7 @@ Convierte un teléfono que ya no usas en un mando de cinco teclas para Mac. Desd
 
 [Inicio rápido](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.1 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.1/Virtual-NT9-6.5.1.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
 [**▶ Ver la demo en Mi 8**](https://lannyyuan.github.io/NT9/)
 

@@ -1,4 +1,4 @@
-# Virtual NT9 R6.5
+# Virtual NT9 R6.5.1
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · **한국어** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 <!--
@@ -9,6 +9,7 @@ Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
+Updated 2026-12-30 00:23 (UTC+8) · v6.5.1 · USB / BLE / Wi-Fi
 -->
 
 쓰지 않는 휴대폰을 Mac용 다섯 키 컨트롤러로 바꿉니다. 가로 화면의 웹 키패드로 에이전트 세션과 데스크톱으로 돌아가고, 앱을 열고, 포인터와 받아쓰기를 조작할 수 있습니다. 작업은 Mac에서 실행되는 로컬 Host가 처리합니다.
@@ -17,7 +18,7 @@ Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 
 [빠른 시작](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.1 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.1/Virtual-NT9-6.5.1.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
 [**▶ Mi 8 데모 재생**](https://lannyyuan.github.io/NT9/)
 

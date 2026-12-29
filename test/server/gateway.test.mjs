@@ -41,17 +41,22 @@ test('desktop loss at login leaves the gateway and original pairing reusable', a
   const {gw,devices} = await rig(t);
   const p = new Phone(gw), id = await p.pair(gw,devices.newCode());
   const state = gw.actions.state;
+  gw.actions.leo = true;
   gw.actions.state = async () => { throw Error('NeoDWM unavailable'); };
   const seen = [];
   gw.on('fault', e => seen.push(e.message));
   const receive = p.type.bind(p);
   p.type = kind => receive(kind === 'ready' ? 'bye' : kind);
-  assert.equal((await p.auth(id)).reason,'shutdown');
+  assert.equal((await p.auth(id)).reason,'desktop_unavailable');
   assert.deepEqual(seen,['NeoDWM unavailable']);
   assert.equal(gw.active,null);
   gw.actions.state = state;
   const next = new Phone(gw);
   assert.equal((await next.auth(id)).type,'ready');
+  gw.actions.state = async () => { throw Error('neodwmctl state unavailable'); };
+  gw.refresh();
+  assert.equal((await next.type('bye')).reason,'desktop_unavailable');
+  assert.equal(gw.active,null);
 });
 
 test('refuses wrong origin, wrong host and plain HTTP off loopback', async t => {

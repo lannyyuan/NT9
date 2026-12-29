@@ -51,8 +51,8 @@
  const usbPort=Number(document.querySelector('meta[name=nt9-usb]')?.content);
  const usbURL=localHost?location.origin:usbPort?'http://localhost:'+usbPort:null;
  if(!localHost&&usbURL)routeCable=async()=>await cable()?usbURL:null;
- const manualWifi=()=>{try{return sessionStorage.getItem('nt9.manualWifi')==='yes'}catch{return false}};
- const rememberWifi=on=>{try{sessionStorage.setItem('nt9.manualWifi',on?'yes':'no')}catch{}};
+ // A remembered setting or URL fragment never grants Wi-Fi control.
+ try{sessionStorage.removeItem('nt9.manualWifi')}catch{}
  async function cable(){
   if(!usbURL)return false;
   const timer=new AbortController(),id=setTimeout(()=>timer.abort(),650);
@@ -69,9 +69,13 @@
  choose=async(id,...args)=>{
   if(id==='wifi'){
    if(!wifiURL)return;
-   rememberWifi(true);
-   if(wifiURL!==location.origin)return go(wifiURL,'wifi');
-  }else rememberWifi(false);
+   if(!ident||localHost&&!lanReturn){
+    if(localHost)return go(wifiURL,'select');
+    sheetPair();return
+   }
+   if(live&&medium==='wifi'){closeSheet();return}
+   ++bleAttempt;detach();medium='wifi';closeSheet();connect(null,true);return
+  }
   if(id==='usb'&&usbURL&&usbURL!==location.origin){
    if(await cable())go(usbURL,'usb');
    else if($('#resultM2'))$('#resultM2').textContent=L('未检测到此主机的 USB','No USB link to this host');
@@ -103,16 +107,26 @@
  }
  // Navigate first so this Host's own IndexedDB identity is used. No credentials in the URL.
  routeStart=async mode=>{
-  if(mode==='wifi'&&!localHost){rememberWifi(true);medium='wifi';connect();return}
-  if(mode==='select'){
-   rememberWifi(false);hostName=ownName;parked=true;sheetSettings();return
+  if(!ident||ws||document.hidden)return;
+  const ticket=++bleAttempt;
+  clearTimeout(retry);clearTimeout(usbCheck);
+  const valid=()=>ticket===bleAttempt&&!document.hidden&&ident&&!ws;
+  const showRoutes=()=>{hostName=ownName;parked=true;sheetSettings()};
+  if(mode==='select'){showRoutes();return}
+  const auto=autoSwitchM2();
+  const usb=(localHost||auto)&&await cable();
+  if(!valid())return;
+  if(usb){
+   if(!localHost)return go(usbURL,'usb');
+   medium='usb';connect();return
   }
-  if(localHost&&(mode==='usb'||await cable())){rememberWifi(false);medium='usb';connect();return}
-  if(!localHost&&autoSwitchM2()&&await cable()){go(usbURL,'usb');return}
-  if(btDevice&&(!manualWifi()||localHost)){startBluetooth(btDevice);return}
-  if(!localHost&&manualWifi()){medium='wifi';connect();return}
-  hostName=ownName;parked=true;sheetSettings();
-  if(localHost&&autoSwitchM2()){parked=false;medium='usb';again(false)}
+  if(auto||medium==='ble'){
+   const device=btDevice||await Promise.race([savedPeer(),new Promise(r=>setTimeout(()=>r(null),700))]);
+   if(!valid())return;
+   if(device){startBluetooth(device);return}
+  }
+  showRoutes();
+  if(localHost&&auto){parked=false;medium='usb';again(false)}
  };
  routeLost=()=>{
   if(!ident||!sheet.hidden)return;

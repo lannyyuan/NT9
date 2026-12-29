@@ -1,4 +1,4 @@
-# Virtual NT9 R6.5
+# Virtual NT9 R6.5.1
 
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 <!--
@@ -12,6 +12,7 @@ Updated 2026-12-29 (UTC+8) · Simplified setup and verification notes
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
+Updated 2026-12-30 00:23 (UTC+8) · v6.5.1 · USB / BLE / Wi-Fi
 -->
 
 Turn a spare phone into a five-key controller. Use the landscape keypad to restore agent sessions, switch workspaces, open apps, move the pointer and control dictation.
@@ -20,7 +21,7 @@ Turn a spare phone into a five-key controller. Use the landscape keypad to resto
 
 [Quick start](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.1 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.1/Virtual-NT9-6.5.1.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
 [**▶ Play demo · Mi 8**](https://lannyyuan.github.io/NT9/)
 
@@ -84,7 +85,7 @@ node bin/nt9.mjs start --lan "$MAC_IP" --usb --dry-run
 
 Add `--ble` to the Host start command and allow Bluetooth on the Mac if prompted. First load and pair the actual page over USB or HTTPS. On a Web Bluetooth-capable browser such as Android Chrome, open **Settings → Connection → Bluetooth**, select NT9 and approve any pairing prompts. Check `bluetooth` in `status` if discovery fails. BLE carries controls and optional audio. The page itself loads from USB or HTTPS, and a cached USB page can reopen offline. USB loss can hand off to a previously granted BLE peer when available. iPhone Safari uses HTTPS. [Connection details][connections]
 
-To switch hosts, select a host in Connection, then choose a transport. USB takes priority when detected, followed by BLE. Select Wi-Fi manually. Pair each host separately. You can leave the USB cable connected to the first host.
+To switch hosts, select a host in Connection, then choose a transport. USB takes priority when detected, followed by BLE. Select Wi-Fi manually. Reloading or resuming the page does not restore a previous Wi-Fi choice. If the desktop is unavailable, sign in on the host and retry with the existing pairing. Pair each host separately. You can leave the USB cable connected to the first host.
 
 ## Pair and start
 

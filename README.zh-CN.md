@@ -1,4 +1,4 @@
-# Virtual NT9 R6.5
+# Virtual NT9 R6.5.1
 
 [English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 <!--
@@ -12,6 +12,7 @@ Updated 2026-12-29 (UTC+8) · 简化使用与验证说明
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
+Updated 2026-12-30 00:23 (UTC+8) · v6.5.1 · USB / BLE / Wi-Fi
 -->
 
 把闲置手机变成五键遥控器。横屏操作即可找回智能体会话、切换工作区、打开应用、移动指针和控制听写。
@@ -20,7 +21,7 @@ Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 
 [快速开始](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.1 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.1/Virtual-NT9-6.5.1.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
 [**▶ 在线播放 · 小米 8 实机演示**](https://lannyyuan.github.io/NT9/)
 
@@ -84,7 +85,7 @@ node bin/nt9.mjs start --lan "$MAC_IP" --usb --dry-run
 
 在 Host 启动命令后加 `--ble`，若 Mac 弹出权限提示则允许蓝牙。先通过 USB 或 HTTPS 加载实际页面并完成配对。在支持 Web Bluetooth 的浏览器（如 Android Chrome）内打开**设置 → 连接 → 蓝牙**，选择 NT9 并确认可能出现的系统提示。找不到设备时用 `status` 查看 `bluetooth`。BLE 承载控制和可选音频。网页由 USB 或 HTTPS 加载，已缓存的 USB 页面可离线打开。USB 断开后可在条件允许时切到已授权的蓝牙设备。iPhone Safari 使用 HTTPS。[连接细节][connections]
 
-切换主机时，在「连接」中先选主机，再选 USB-C、BLE 或 Wi-Fi。优先使用目标主机的 USB，未接线时优先 BLE，Wi-Fi 由你手动选择。每台主机分别配对。无需把 USB 线换到另一台主机。
+切换主机时，在「连接」中先选主机，再选 USB-C、BLE 或 Wi-Fi。优先使用目标主机的 USB，未接线时优先 BLE，Wi-Fi 由你手动选择。刷新或回到前台时不会沿用上次的 Wi-Fi 选择。桌面不可用时，请先登录主机，再用原配对重试。每台主机分别配对。无需把 USB 线换到另一台主机。
 
 ## 配对并开始
 

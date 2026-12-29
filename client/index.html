@@ -557,6 +557,8 @@ mic.useMac|Controls dictation only. Use Auto in Doubao.|仅控制听写开关，
 mic.mac|Mac mic|Mac 麦克风|Mac 麥克風|Mac のマイク|Mac 마이크|Micro du Mac|Mac-Mikrofon|Micrófono del Mac|Microfone do Mac|Microfono del Mac|Микрофон Mac
 mic.phone|Phone mic|手机麦克风|手機麥克風|電話のマイク|휴대폰 마이크|Micro du téléphone|Telefonmikrofon|Micrófono del teléfono|Microfone do telefone|Microfono del telefono|Микрофон телефона
 mic.checkMac|Checking Mac…|正在检查 Mac…|正在檢查 Mac…|Mac を確認中…|Mac 확인 중…|Vérification du Mac…|Mac wird geprüft…|Comprobando el Mac…|Verificando o Mac…|Controllo del Mac…|Проверка Mac…
+route.desktop|Desktop unavailable. Sign in on the host and retry.|桌面暂不可用，请登录主机后重试。|桌面暫不可用，請登入主機後重試。|デスクトップにログインして再試行してください。|데스크톱에 로그인한 후 다시 시도하세요.|Bureau indisponible. Ouvrez une session et réessayez.|Desktop nicht verfügbar. Anmelden und erneut versuchen.|Escritorio no disponible. Inicia sesión e inténtalo de nuevo.|Entre no computador e tente de novo.|Accedi al desktop e riprova.|Нет ответа. Повторите.
+route.interrupted|Connection interrupted. Pairing retained.|连接已中断，配对已保留。|連線中斷，配對已保留。|接続が切れました。ペアリングは保持されています。|연결이 끊어졌습니다. 페어링은 유지됩니다.|Connexion interrompue. Appairage conservé.|Verbindung unterbrochen. Kopplung bleibt erhalten.|Conexión interrumpida. Se mantiene el emparejamiento.|Ligação interrompida. Emparelhamento mantido.|Connessione interrotta. Abbinamento conservato.|Нет ответа. Повторите.
 noReply|No response. Try again.|未收到回复，请重试。|未收到回覆，請重試。|応答がありません。もう一度お試しください。|응답이 없습니다. 다시 시도하세요.|Pas de réponse. Réessayez.|Keine Antwort. Erneut versuchen.|Sin respuesta. Inténtalo de nuevo.|Sem resposta. Tente de novo.|Nessuna risposta. Riprova.|Нет ответа. Повторите.
 taken.title|Another device took over|已由另一台设备接管|已由另一台裝置接管|別のデバイスが操作しています|다른 기기가 제어 중입니다|Un autre appareil a pris le relais|Ein anderes Gerät hat übernommen|Otro dispositivo tomó el control|Outro aparelho assumiu o controle|Un altro dispositivo ha preso il controllo|Управление перешло к другому устройству
 taken.about|Only one device can control the Mac at a time.|同一时间只允许一台设备控制。|同一時間只允許一台裝置控制。|Mac を操作できるのは一度に 1 台だけです。|한 번에 한 기기만 Mac을 제어할 수 있습니다.|Un seul appareil à la fois peut contrôler le Mac.|Nur ein Gerät kann den Mac gleichzeitig steuern.|Solo un dispositivo puede controlar el Mac a la vez.|Só um aparelho pode controlar o Mac por vez.|Un solo dispositivo alla volta può controllare il Mac.|Управлять Mac может только одно устройство.
@@ -1506,15 +1508,17 @@ async function savedPeer(){
  if(!id||!navigator.bluetooth?.getDevices)return null;
  try{return (await navigator.bluetooth.getDevices()).find(d=>d.id===id&&(!expectedBT||d.name===expectedBT))}catch{return null}
 }
+// Starting GATT notifications is not proof that a previously paired device lost its bond.
+function knownPeer(w){return !!w.device?.id&&w.device.id===store.get('blePeer')}
 function bluetoothProgress(w){
  const deadline=Date.now()+30000;
- openSheet('<h1 role="alert" id="btTitle"></h1><p id="btHint"></p><strong id="btWait" role="status"></strong><button id="btCancel">'+t('bt.cancel',{x:localHost?'USB-C':'Wi-Fi'})+'</button>',{'#btCancel':()=>choose(network)});
+ openSheet('<h1 role="alert" id="btTitle"></h1><p id="btHint"></p><strong id="btWait" role="status"></strong><button id="btCancel">'+t('bt.cancel',{x:localHost?'USB-C':t('cat.link')})+'</button>',{'#btCancel':()=>{if(localHost)return choose('usb');++bleAttempt;detach();sheetSettings()}});
  const tick=()=>{
   if(ws!==w||!$('#btWait'))return;
   const sec=Math.max(0,Math.ceil((deadline-Date.now())/1000));
-  $('#btTitle').textContent=w.stage==='pair'?t('bt.pair'):w.stage==='auth'?t('bt.auth'):t('bt.connecting');
+  $('#btTitle').textContent=w.stage==='pair'&&!knownPeer(w)?t('bt.pair'):w.stage==='auth'?t('bt.auth'):t('bt.connecting');
   $('#btHint').textContent=t('bt.about');
-  $('#btWait').textContent=w.stage==='pair'?t('bt.sec',{n:sec}):bleRetries?t('bt.again'):'';
+  $('#btWait').textContent=w.stage==='pair'&&!knownPeer(w)?t('bt.sec',{n:sec}):bleRetries?t('bt.again'):'';
  };
  tick();w.tick=setInterval(tick,300);
  w.timeout=setTimeout(()=>{if(ws===w&&!live){w.timedOut=true;w.close()}},40000);
@@ -1527,14 +1531,16 @@ function startBluetooth(d){
 function bleLost(w){
  const connected=live;
  goOffline();
- if((connected||w.autoUSB||bleRetries>0)&&!document.hidden&&bleRetries<3&&btDevice){
+ if((connected||w.autoUSB||bleRetries>0||(knownPeer(w)&&w.stage==='pair'&&!w.timedOut))&&!document.hidden&&bleRetries<3&&btDevice){
   const attempt=bleAttempt,peer=btDevice;
   retry=setTimeout(()=>{
    if(!parked&&!document.hidden&&!ws&&medium==='ble'&&attempt===bleAttempt&&btDevice===peer)connect();
-  },[700,1700,3500][bleRetries++]);return;
+  },[700,1700,3500][bleRetries++]);
+  if(!sheet.hidden&&$('#btHint'))$('#btHint').textContent=t('bt.again');
+  return;
  }
  parked=true;
- const msg=w.stage==='pair'?t('bt.pairFail'):w.stage==='auth'?t('bt.authFail'):t('bt.lost');
+ const msg=knownPeer(w)?t('route.interrupted'):w.stage==='pair'?t('bt.pairFail'):w.stage==='auth'?t('bt.authFail'):t('bt.lost');
  openSheet('<h1 role="alert">'+(w.timedOut?t('bt.timeout'):t('bt.off'))+'</h1><p>'+msg+'</p><button class="go" id="btRetry">'+t('bt.retry')+'</button><button id="btOther">'+t('bt.other')+'</button>'+choices(),{...paths,'#btRetry':()=>startBluetooth(btDevice),'#btOther':()=>choose('ble',true)});
 }
 class BluetoothLink extends EventTarget {
@@ -1634,7 +1640,7 @@ async function choose(id,force=false){
  }
  store.set('preferBLE','0');
  if(id===network){
-  if(medium!==network||!live){detach();medium=network;if(ident){closeSheet();connect()}else sheetPair()}
+  if(medium!==network||!live){detach();medium=network;if(ident){closeSheet();connect(null,id==='wifi')}else sheetPair()}
   else{usbOnly=false;closeSheet()}
   return;
  }
@@ -1665,6 +1671,7 @@ async function again(handoff=true){
  if(parked||document.hidden||!ident||ws)return;
  const attempt=bleAttempt;
  const peer=store.get('blePeer');
+ if(medium==='wifi')return connect();
  if(!autoSwitchM2()){retry=setTimeout(connect,Math.min(10000,500*2**tries++));return}
  if(handoff&&medium==='usb'&&!usbOnly&&peer&&navigator.bluetooth){
   // Never invoke the chooser without a tap. Only reuse a peer that reached ready.
@@ -1686,7 +1693,7 @@ let usbCheck=0,usbTag='',routeTimer=0;
 function watchCable(){
  clearTimeout(usbCheck);
  const active=ws,attempt=bleAttempt;
- const valid=()=>autoSwitchM2()&&(network==='usb'||(routeCable&&medium==='ble'&&live))&&medium!=='usb'&&active===ws&&attempt===bleAttempt&&
+ const valid=()=>autoSwitchM2()&&(network==='usb'||(routeCable&&medium==='ble'))&&medium==='ble'&&active===ws&&attempt===bleAttempt&&
   !document.hidden&&ident&&(!parked||$('#btRetry'))&&
   (medium==='wifi'||live||btDevice?.id===store.get('blePeer'));
  if(!valid())return;
@@ -1712,7 +1719,12 @@ function watchCable(){
   watchCable();
  },380);
 }
-function connect(pair){
+function connect(pair,manualWifi=false){
+ // Only a direct Wi-Fi selection or explicit first pairing may open a LAN socket.
+ if(medium==='wifi'&&!pair&&manualWifi!==true){
+  if(routeStart)return routeStart();
+  parked=true;connections();return
+ }
  clearTimeout(retry);if(ws){ws.onclose=null;try{ws.close()}catch{}}
  parked=false;let nonce='';
  clearTimeout(routeTimer);
@@ -1743,6 +1755,12 @@ function connect(pair){
    parked=true;ws=null;w.onclose=null;w.close();
    if(m.reason==='revoked'){ident=null;dropId();goOffline();sheetPair(t('pair.revoked'))}
    else if(m.reason==='superseded'){goOffline(t('taken'));sheetTaken()}
+   else if(ident&&!pair&&['desktop_unavailable','host_unavailable','protocol','idle'].includes(m.reason)){
+    goOffline();
+    const msg=m.reason==='desktop_unavailable'?t('route.desktop'):
+     m.reason==='host_unavailable'?t('noReply'):t('route.interrupted');
+    openSheet('<h1>'+esc(hostName||expectedBT||location.host)+'</h1><p id="routeStatus" role="alert">'+msg+'</p>'+choices(),paths)
+   }
    else if(m.reason==='shutdown'){parked=false;goOffline(t('stopped.service'));tries=3;again(false)}
    else{goOffline();sheetPair(t(TEXT[`bye.${m.reason}`]?`bye.${m.reason}`:'pair.failed'))}
   }};
@@ -1750,9 +1768,15 @@ function connect(pair){
 }
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){cancelAll();clearTimeout(retry);if(medium==='ble'&&ws&&!live)return;if(ws&&!parked){const w=ws;ws=null;w.onclose=w.onmessage=null;w.close();goOffline(t('paused'))}}
- else if(ident&&!ws&&!parked){tries=0;connect()}});
+ else resumeRoute()});
 addEventListener('pagehide',cancelAll);
-addEventListener('online',()=>{if(ident&&!ws&&!parked&&!document.hidden){tries=0;connect()}});
+function resumeRoute(){
+ if(!ident||ws||parked||document.hidden)return;
+ tries=0;
+ if(routeStart)return routeStart();
+ connect()
+}
+addEventListener('online',resumeRoute);
 addEventListener('offline',()=>{if(lanReturn&&medium==='wifi'&&ws)drop();else if(medium!=='ble'&&ws&&!/^(localhost|127\.)/.test(location.hostname))drop()});
 
 /* ---------- optional device features ---------- */
@@ -2060,10 +2084,10 @@ cachePage();
  if(location.hash)history.replaceState(null,'',location.pathname);
  ident=await loadId();
  if(code)startPair(code);else if(ident){
+  if(routeStart)return routeStart(via);
   const attempt=bleAttempt;
   btDevice=await Promise.race([savedPeer(),new Promise(r=>setTimeout(()=>r(null),900))]);
   if(attempt!==bleAttempt||ws||document.hidden)return;
-  if(routeStart)return routeStart(via);
   if(network!=='usb'&&btDevice&&store.get('preferBLE')==='1')startBluetooth(btDevice);else connect()
  }else sheetPair();
 })();

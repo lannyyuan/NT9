@@ -213,7 +213,7 @@ export class Gateway extends EventEmitter {
     } catch (error) {
       // A desktop can exit while the phone is connecting. Keep the listener and pairing.
       this.emit('fault', error);
-      if (!c.gone) this.bye(c, 'shutdown');
+      if (!c.gone) this.bye(c, this.stateFailure(error));
       return;
     }
     if (c.gone) return;
@@ -290,12 +290,24 @@ export class Gateway extends EventEmitter {
     else { this.actions.recall?.interrupt(); c.solid = c.chain = c.chain.then(act); }
   }
 
+  stateFailure(error) {
+    return this.actions.leo && /neodwmctl|NeoDWM unavailable|neodwm\/ctl\.sock/i.test(String(error?.message))
+      ? 'desktop_unavailable' : 'host_unavailable';
+  }
+
   /** Coalesced push of the real host state. */
   refresh() {
     if (this.refreshing) { this.again = true; return; }
     this.refreshing = true;
     setTimeout(async () => {
-      try { const state = {...await this.actions.state(), layout:readNames(this.workspaceFile)}; if (this.active?.id) this.send(this.active, { type: 'state', state }); } catch (e) { this.emit('fault', e); }
+      const c = this.active;
+      try {
+        const state = {...await this.actions.state(), layout:readNames(this.workspaceFile)};
+        if (c?.id && this.active === c) this.send(c, { type: 'state', state });
+      } catch (e) {
+        this.emit('fault', e);
+        if (c?.id && this.active === c && this.stateFailure(e)==='desktop_unavailable') this.bye(c,'desktop_unavailable');
+      }
       this.refreshing = false; if (this.again) { this.again = false; this.refresh(); }
     }, 60);
   }
