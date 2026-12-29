@@ -57,7 +57,7 @@ export class Leo {
         reason:w||a.bin?null:'cli_missing',target:w?'WS '+(1+Math.log2(w.tags&-w.tags)):a.cwd?path.basename(a.cwd):'',
         do:w?'activate':a.session?'resume':'launch',session:a.session?.slice(-8)};
     });
-    return {agents,workspace:{count:9,current:s.curtag,direct:Array(9).fill(true),step:true}};
+    return {agents,workspace:{counts:Array.from({length:9},(_,i)=>s.windows.filter(w=>w.tags & (1<<i)).length),count:9,current:s.curtag,direct:Array(9).fill(true),step:true}};
   }
   async switchTo(s,n){
     if(!valid(n))return false;

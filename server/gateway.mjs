@@ -1,5 +1,6 @@
 // One HTTP(S) page, one WebSocket, one active device.
 import {microphone} from './mic.mjs';
+import {readNames,saveNames} from './workspaces.mjs';
 import http from 'node:http';
 import https from 'node:https';
 import crypto from 'node:crypto';
@@ -73,6 +74,13 @@ export class Gateway extends EventEmitter {
       const worker=fs.readFileSync(path.join(ROOT,'client','nt9-sw.js'),'utf8').replace('__VERSION__',version);
       r.writeHead(200,{'content-type':'text/javascript','cache-control':'no-cache','x-content-type-options':'nosniff'}).end(worker);
       return;
+    }
+    if (q.url === '/r6' || q.url === '/r6/') {
+      if (!['GET','HEAD'].includes(q.method)) return r.writeHead(405).end();
+      const asset=name=>fs.readFileSync(path.join(ROOT,'client',name),'utf8');
+      const html=this.html.replace('</style>',()=>asset('r6.css')+'\n</style>')
+        .replace('/* ---------- start ---------- */',()=>asset('r6.js')+'\n');
+      return r.writeHead(200,pageHeaders(html,this.hosts,this.tls)).end(q.method==='GET'?html:undefined);
     }
     if (q.url !== '/') { r.writeHead(404, { 'content-type': 'text/plain' }).end('Not found'); return; }
     if (q.method !== 'GET' && q.method !== 'HEAD') { r.writeHead(405).end(); return; }
@@ -158,7 +166,7 @@ export class Gateway extends EventEmitter {
     c.rate = new Bucket(this.limits.burst, this.limits.perSecond, this.now); c.moves = new Bucket(this.limits.moveBurst, this.limits.movePerSecond, this.now);
     c.skew = [Infinity, Infinity]; c.skewAt = this.now();
     this.deadline(c, this.limits.idleMs, 'idle');
-    const state = await this.actions.state();
+    const state = {...await this.actions.state(), layout:readNames(this.workspaceFile)};
     if (c.gone) return;
     this.send(c, { type: 'ready', conn: c.id, host: this.config.hostName, timing: this.config.timing, state });
     this.emit('online', d);
@@ -187,7 +195,9 @@ export class Gateway extends EventEmitter {
 
   request(c, m) {
     const [conn, num] = String(m.id).split('.'), n = Number(num);
-    if (conn !== c.id || !/^[1-9]\d{0,9}$/.test(num) || !wellFormed(m)) return this.bye(c, 'protocol');
+    const editing=m.action==='ws.names' && this.active===c && typeof m.revision==='string'
+      && Object.keys(m).sort().join()==='action,id,names,revision,t,type,v';
+    if (conn !== c.id || !/^[1-9]\d{0,9}$/.test(num) || (!editing && !wellFormed(m))) return this.bye(c, 'protocol');
     if (n <= c.last) { const old = c.seen.get(m.id); this.send(c, old ? { ...old, duplicate: true } : { type: 'ack', id: m.id, status: 'rejected', reason: 'duplicate', final: true }); return; }
     c.last = n;
     const move = ['pad.move','pad.scroll','pad.nav'].includes(m.action), ending = m.action === 'pad.dragEnd' || (m.action === 'dictate' && ['release','release_held','cancel'].includes(m.phase)), t0 = this.now();
@@ -215,9 +225,10 @@ export class Gateway extends EventEmitter {
       if (!ending && this.actions.prefs?.editing && !m.action.startsWith('prefs.')) return refuse('busy');
       if (!ending && late + this.now() - t0 > this.limits.staleMs) return refuse('expired');
       try {
-        const r = await this.actions.run(m, () => ack('dispatched'),()=>!c.gone&&this.active===c);
+        const r = editing ? (this.active===c && !/DRY RUN/.test(this.config.hostName)
+          ? saveNames(m,this.workspaceFile) : {status:'rejected',reason:'unavailable'}) : await this.actions.run(m, () => ack('dispatched'),()=>!c.gone&&this.active===c);
         ack(r.status, { final: true, ...(r.reason ? { reason: r.reason } : {}), ...(r.detail ? { detail: r.detail } : {}) });
-        if (['agent.select','desktop.open','prefs.bind','prefs.edit'].includes(m.action) && r.status !== 'rejected') this.refresh();
+        if (editing || ['agent.select','desktop.open','prefs.bind','prefs.edit'].includes(m.action) && r.status !== 'rejected') this.refresh();
         if (c.gone && ['dictate','pad.dragStart'].includes(m.action)) await this.actions.linkLost();
       } catch (e) { this.emit('fault', e); refuse('internal'); }
     };
@@ -233,7 +244,7 @@ export class Gateway extends EventEmitter {
     if (this.refreshing) { this.again = true; return; }
     this.refreshing = true;
     setTimeout(async () => {
-      try { const state = await this.actions.state(); if (this.active?.id) this.send(this.active, { type: 'state', state }); } catch (e) { this.emit('fault', e); }
+      try { const state = {...await this.actions.state(), layout:readNames(this.workspaceFile)}; if (this.active?.id) this.send(this.active, { type: 'state', state }); } catch (e) { this.emit('fault', e); }
       this.refreshing = false; if (this.again) { this.again = false; this.refresh(); }
     }, 60);
   }

@@ -1,0 +1,43 @@
+html[data-theme=cool]{--bg:#070d1c;--tile:#111e37;--key:#1b2c4b;--a:#77afff;--sub:#9bafd1;--line:#91baff29;--text:#eef4ff}
+#app{background:radial-gradient(ellipse at 30% 0,#6394ff0d,transparent 80%)}
+#app.four #keys .key{background:linear-gradient(160deg,var(--key),var(--tile));box-shadow:0 3px 0 #0007,inset 0 1px #ffffff18;color:var(--sub);text-shadow:none}
+#app.four #keys .key:before,#app.four #keys .key:after,#app.four #keys .key .halo{display:none}
+#app.four #keys .key.on,#app.four #keys .key.down{color:var(--text);border:1px solid var(--a);box-shadow:inset 0 0 22px #72a7ff24}
+#app.four.voicing #keys .key[data-key="4"]{color:#ffac93;border-color:currentColor}
+#panel .space6{position:relative;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:1.6vw;padding:0 1.6vw;text-align:left;border:1px solid var(--line);background:linear-gradient(165deg,var(--tile),var(--bg));border-radius:13px;box-shadow:0 3px 0 #0006,inset 0 1px #ffffff0c}
+#panel .space6.cur{border-color:var(--a);background:linear-gradient(165deg,var(--key),var(--tile));box-shadow:inset 0 0 20px #73a7ff22}
+#panel .space6 b{font-size:clamp(20px,8vmin,39px);font-weight:300;color:var(--sub)}
+#panel .space6.cur b{color:var(--a)}
+.space6 div{min-width:0}
+.space6 strong,.space6 small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(12px,3.9vmin,19px)}
+#panel .space6 small{margin-top:4px;font-size:clamp(10px,3vmin,14px);color:var(--sub)}
+.space6 i{position:absolute;top:9px;right:9px;width:6px;height:6px;background:#50e3ce;border-radius:50%;box-shadow:0 0 7px #50e3ceaa}
+#app .list6{flex:1;display:grid;grid-template-rows:repeat(7,minmax(30px,1fr));overflow:auto;touch-action:pan-y}
+#app .list6 button{display:flex;align-items:center;gap:14px;background:none;color:var(--sub);border:0;border-top:1px solid var(--line);border-radius:0;padding:0 3%;min-height:0;touch-action:pan-y}
+.list6 span{color:var(--text)}
+.list6 small{margin-left:auto;max-width:58%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list6 button:active{background:var(--key)!important}
+#app .edit6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:1;gap:6px;overflow:auto;touch-action:pan-y}
+.edit6 label{display:flex;align-items:center;gap:7px;color:var(--a);background:var(--tile);border-radius:10px;padding:6px}
+#app .edit6 input{width:100%;min-width:0;padding:6px;font-size:16px;color:var(--text);user-select:text;-webkit-user-select:text;background:var(--bg);border:1px solid var(--line);border-radius:6px;touch-action:auto}
+#app #save6,#app #done6{color:var(--a)}
+#surface #pad.voicePad{background:radial-gradient(ellipse at 50% 38%,var(--tile),var(--bg) 76%);cursor:default}
+.voicePad .corner{align-content:center;gap:4px;font-size:clamp(11px,3.4vmin,15px)}
+.voicePad #touchRing:not(.on){display:none}
+.sound6{display:grid;justify-items:center;align-content:center;gap:2vmin;pointer-events:none;width:56%}
+#mic6{z-index:1;width:24vmin;height:24vmin;border-radius:50%;background:linear-gradient(150deg,#488aff,#7255d9);box-shadow:0 0 32px #5980ff44,inset 0 1px #fff6;pointer-events:auto;color:white}
+#mic6 svg{width:48%;height:48%}
+#app:not(.voicing) #mic6 svg{display:none}
+#app:not(.voicing) #mic6{background:var(--key);box-shadow:none;width:13vmin;height:13vmin}
+#app:not(.voicing) #mic6:before{content:"";display:inline-block;border-radius:50%;background:var(--a);width:4vmin;height:4vmin}
+#time6{color:var(--text);font-size:5.5vmin;font-variant-numeric:tabular-nums}
+.wave6{position:absolute;display:flex;align-items:center;gap:.5vw;top:36%;height:10%;width:53%;justify-content:center;opacity:0}
+.voicing .wave6{opacity:.8}
+.wave6 i{width:.42vw;height:80%;background:var(--a);border-radius:1vw}
+@media(prefers-reduced-motion:no-preference){
+ .voicing .wave6 i{animation:sound6 .78s ease-in-out infinite alternate}
+ .wave6 i:nth-child(2n){animation-delay:-.5s!important}
+ .wave6 i:nth-child(3n){animation-duration:.51s!important}
+ .wave6 i:nth-child(5n){animation-delay:-.18s!important}
+}
+@keyframes sound6{from{transform:scaleY(.13)}to{transform:scaleY(1.45)}}

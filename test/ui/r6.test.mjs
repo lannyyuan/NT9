@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {chromium,webkit} from 'playwright-core';
+import {Gateway} from '../../server/gateway.mjs';
+import {Devices} from '../../server/devices.mjs';
+import {DEFAULT_CONFIG} from '../../server/config.mjs';
+import {readNames} from '../../server/workspaces.mjs';
+
+for(const engine of [chromium,webkit])test('R6 '+engine.name(),async t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'r6-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const devices=new Devices(dir),workspaceFile=path.join(dir,'workspaces.yaml');
+ const calls=[];
+ const config=JSON.parse(fs.readFileSync(DEFAULT_CONFIG));config.hostName='Leo';
+ const actions={
+  state:async()=>({agents:[],magic:[],inputV1:true,portable:{leo:true},workspace:{current:2,counts:[0,2],direct:Array(9).fill(true),count:9,step:true},dictate:{mode:'hold'}}),
+  linkLost:async()=>{},run:async m=>{calls.push(m.phase);return {status:'dispatched',detail:{sent:m.phase==='press'?'start':'stop'}}}
+ };
+ const gw=await new Gateway({devices,actions,config,workspaceFile}).listen(0);
+ const b=await engine.launch();
+ t.after(async()=>{await b.close();await gw.close()});
+ const p=await b.newPage({viewport:{width:844,height:390},hasTouch:true});
+ const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.log(e.stack)});
+ p.setDefaultTimeout(3200);
+ const root='http://localhost:'+gw.port+'/';
+ const tap=sel=>p.locator(sel).tap();
+ await p.goto(root+'r6#p='+devices.newCode());
+ await p.waitForSelector('#check');gw.confirm(true);
+ await tap('[data-lang="zh-CN"]');await tap('#done');
+ await tap('[data-key="1"]');await tap('#names6');
+ await p.locator('.edit6 input').nth(1).fill('开发 <A>');await tap('#save6');
+ await p.waitForSelector('#save6',{state:'hidden'});
+ assert.equal(readNames(workspaceFile).names[1],'开发 <A>');
+ await p.reload();await p.waitForSelector('#app.live');await tap('[data-key="1"]');
+ assert.equal(await p.locator('.space6.cur strong').textContent(),'开发 <A>');
+ await tap('#gear');await tap('[data-row="0"]');await tap('[data-theme="warm"]:is(button)');await tap('#done6');await tap('#close');
+ assert.equal(await p.locator('html').getAttribute('data-theme'),'warm');
+ await tap('[data-key="4"]');await p.waitForSelector('#mic6 svg');
+ await tap('#mic6');await p.waitForSelector('#mic6 svg',{state:'hidden'});
+ await p.locator('[data-key="4"]').click({delay:670});
+ await p.waitForTimeout(2200);
+ assert.deepEqual(calls,['press','release_held']);
+ await p.locator('[data-key="4"]').click({delay:670});
+ await p.waitForSelector('#voiceSign',{state:'hidden'});
+ assert.deepEqual(calls,['press','release_held','press','release_held']);
+ await p.goto(root);await p.waitForSelector('#app.live');
+ await tap('[data-key="1"]');assert.equal(await p.locator('#names6').count(),0);
+ assert.deepEqual(errors,[]);
+});

@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {readNames,saveNames} from '../../server/workspaces.mjs';
+test('shared workspace YAML, stale revisions, unknown schemas and unsafe labels',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'nt9-layout-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'ana/workspaces.yaml');
+ const m=readNames(file);
+ m.names[0]='A: #1 "开发"';
+ assert.equal(saveNames(m,file).status,'confirmed');
+ assert.deepEqual(readNames(file).names,m.names);
+ assert.equal(saveNames(m,file).reason,'workspace_conflict');
+ for(const v of ['a\nfoo','x'.repeat(33),1])assert.equal(saveNames({...m,names:[v,...m.names.slice(1)]},file).reason,'bad_request');
+ fs.writeFileSync(file,'version: 2');
+ assert.equal(saveNames(m,file).status,'rejected');
+ assert.equal(fs.readFileSync(file,'utf8'),'version: 2');
+});
