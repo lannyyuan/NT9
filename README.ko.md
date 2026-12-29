@@ -1,28 +1,33 @@
-# Virtual NT9 R4
+# Virtual NT9 R6.4
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · **한국어** · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
+<!--
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · 입력 / 사용자 지정 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
+Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
+-->
 
 쓰지 않는 휴대폰을 Mac용 다섯 키 컨트롤러로 바꿉니다. 가로 화면의 웹 키패드로 에이전트 세션과 데스크톱으로 돌아가고, 앱을 열고, 포인터와 받아쓰기를 조작할 수 있습니다. 작업은 Mac에서 실행되는 로컬 Host가 처리합니다.
 
-[빠른 시작](#quick-start) · [R4 소스와 검증][r4]
+**테스트 완료** · ARM64 (macOS) · Intel x64 (Linux)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+[빠른 시작](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
+
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.4.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.4.0/Virtual-NT9-6.4.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="모의 Mac에 연결해 예시 세션을 표시한 실제 영문 에이전트 화면."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="이동 가능한 데스크톱과 뒤로 칸."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="앱 두 개와 문구 여섯 개가 있는 매직 키."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="전체 트랙패드와 측면 키"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="모서리 버튼 네 개가 있는 받아쓰기 패드"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="설정 개요와 마이크 테스트 입구."></pre>
 
 [↔ 좌우로 밀기 · 갤러리 다운로드](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
-[스크린샷](#screenshots)은 Playwright Chromium에서 루프백으로 연결해 844×390 CSS 픽셀로 캡처했습니다. USB-C는 이 연결에 표시되는 이름이며, 모의 환경에서 Wi-Fi는 비활성 상태입니다. 실제 휴대폰, 시스템 입력, 마이크는 사용하지 않았습니다.
+R4 · [스크린샷](#screenshots)은 Playwright Chromium에서 루프백으로 연결해 844×390 CSS 픽셀로 캡처했습니다. USB-C는 이 연결에 표시되는 이름이며, 모의 환경에서 Wi-Fi는 비활성 상태입니다. 실제 휴대폰, 시스템 입력, 마이크는 사용하지 않았습니다.
 
 <a id="quick-start"></a>
 
 ## Mac Host 설치
 
-Apple Silicon Mac, Node.js 22+, Xcode 명령줄 도구가 필요합니다. R4 기록에는 Mac M4 검증이 포함됩니다. Windows, Linux, Intel Mac Host는 검증되지 않았습니다. 비공개 저장소에서 소스를 받습니다. 기존 체크아웃이 있으면 해당 폴더를 터미널에서 엽니다. 처음 실행하면 네이티브 도우미를 컴파일합니다. 기본 키패드 실행에 npm 패키지는 필요하지 않습니다.
+macOS · Node.js 24+ · Xcode Command Line Tools · Android Platform-Tools (USB)
 
 명령줄 도구가 없으면 먼저 `xcode-select --install`을 실행합니다.
 
@@ -40,7 +45,7 @@ macOS **시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용
 
 ### Android USB-C
 
-Mac에 Android Platform-Tools를 설치합니다. Android에서 USB 디버깅을 켜고 데이터 케이블을 연결한 뒤 휴대폰에서 이 Mac을 승인합니다. 한 터미널에서 NT9를 시작하고 다른 터미널에서 `adb reverse`를 실행합니다. Android Chrome에서 `http://localhost:9909/`을 엽니다. 케이블을 다시 연결한 뒤 필요하면 포워딩을 다시 설정합니다.
+Mac에 Android Platform-Tools를 설치합니다. Android에서 USB 디버깅을 켜고 데이터 케이블을 연결한 뒤 휴대폰에서 이 Mac을 승인합니다. 한 터미널에서 NT9를 시작하고 다른 터미널에서 `adb reverse`를 실행합니다. Android Chrome에서 `http://localhost:9909/r6/`을 엽니다. 케이블을 다시 연결한 뒤 필요하면 포워딩을 다시 설정합니다.
 
 ```sh
 node bin/nt9.mjs start --usb --dry-run
@@ -81,7 +86,7 @@ node bin/nt9.mjs stop
 
 | 키 | 제스처와 동작 |
 | --- | --- |
-| **에이전트** | 누르면 열이 표시됩니다. 맨 위 칸을 누르면 다음 최근 터미널로 이동하고, 1.6초 안에 반복하면 기록을 거슬러 갑니다. 프로젝트를 누르면 바로 이동합니다. 위 칸을 500 ms 누른 뒤 떼거나 **전체**를 열면 모든 위치와 새 세션·복원 선택지가 보입니다. 별도의 GUI 칸은 설정된 데스크톱 앱을 엽니다. |
+| **에이전트** | 행을 좌우로 밀어 터미널을 찾습니다. Desktop으로 앱을 열고 Next로 터미널을 전환하며 행 끝의 Restore로 세션을 복원합니다. |
 | **작업 공간** | 누른 뒤 이동 가능한 데스크톱을 고릅니다. 이 키를 250 ms 이내에 두 번 누르면 돌아갑니다. 데스크톱 9가 없으면 9번 칸은 **뒤로**입니다. 직접 이동 단축키가 없을 때는 가능한 경우 좌우 이동을 사용합니다. **키보드 → 키보드 단축키 → Mission Control**에서 직접 이동을 켭니다. |
 | **매직 키** | 누르면 **브라우저**, **편집기**, 문구 여섯 개를 표시합니다. 앱 전환이 확인되면 트랙패드와 도구 여섯 개가 나타납니다. 브라우저 버튼을 짧게 누르면 뒤로, 앞으로, 새로고침, 주소창, 새 탭, 탭 닫기가 실행됩니다. 대응하는 길게 누르기는 탭 전환, 강력 새로고침, URL 복사, 새 창, 닫은 탭 복원입니다. 편집기에서는 실행 취소, 전체 선택, 복사, 붙여넣기, 줄바꿈, 저장이 가능합니다. |
 | **입력** | 한 번 누르면 트랙패드, 300 ms 안에 두 번 누르면 키보드가 열립니다. ⇄ 로 전환합니다. 패드에서 뒤로 키를 누르면 종료하고 600 ms 누르면 Esc를 보냅니다. |
@@ -121,7 +126,7 @@ Mac 마이크를 쓰려면 Host 설정의 `dictate`를 편집합니다. Doubao�
 
 ## 테스트와 한계
 
-[R4 검증 기록][r4]에는 격리된 Chromium과 WebKit, Xiaomi 8 USB 페이지 및 합성 오디오 테스트가 들어 있습니다. 기존 CLI 검사가 매직 키를 8칸 대신 9칸으로 기대하는 문제도 기록되어 있습니다. iPhone 전체 인수 테스트, 번역 초안 9종, 실제 음성, 연결 복구는 추가 검토가 필요합니다. 화면 켜짐 유지는 브라우저와 OS에 따라 달라집니다. 다섯 키에는 화면 잠금 동작이 없습니다. 휴대폰은 제한된 동작을 보내며 활성화한 오디오는 별도 경로로 전송합니다. 페어링 개인 키는 브라우저에 두고 Host는 공개 키를 저장합니다.
+[R6.4 · Mi 8](docs/R6.4.md) · [Agent](docs/screenshots/r64-agent.png) · [Restore](docs/screenshots/r64-restore.png) · [R4 · Mac M4][r4]
 
 ```sh
 npm ci

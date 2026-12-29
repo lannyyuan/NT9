@@ -1,28 +1,33 @@
-# Virtual NT9 R4
+# Virtual NT9 R6.4
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **Português** · [Italiano](README.it.md) · [Русский](README.ru.md)
+<!--
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · Entrada / Personalizar 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
+Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
+-->
 
 Transforme um celular que está parado em um controle de cinco teclas para Mac. Na página em modo paisagem, você pode voltar a sessões de agentes ou a áreas de trabalho, abrir apps, mover o ponteiro e controlar o ditado. O Host local no Mac executa as ações.
 
-[Início rápido](#quick-start) · [Código e verificação do R4][r4]
+**Testado em** · ARM64 (macOS) · Intel x64 (Linux)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+[Início rápido](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
+
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.4.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.4.0/Virtual-NT9-6.4.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="Tela real de agentes em inglês, conectada a um Mac simulado com sessões de exemplo."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Áreas de trabalho acessíveis e a célula Voltar."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Tecla mágica com dois apps e seis frases."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Trackpad com teclas laterais"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Ditado com quatro controles nos cantos"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Visão geral dos ajustes e acesso ao teste do microfone."></pre>
 
 [↔ Deslize para os lados · Baixar galeria](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
-As [capturas](#screenshots) foram feitas no Playwright Chromium em loopback, com 844×390 pixels CSS. USB-C é o nome exibido pela página para essa conexão. O Wi-Fi está desabilitado na simulação. A captura não usou celular físico, entrada do sistema nem microfone real.
+R4 · As [capturas](#screenshots) foram feitas no Playwright Chromium em loopback, com 844×390 pixels CSS. USB-C é o nome exibido pela página para essa conexão. O Wi-Fi está desabilitado na simulação. A captura não usou celular físico, entrada do sistema nem microfone real.
 
 <a id="quick-start"></a>
 
 ## Instalar o Host no Mac
 
-Use um Mac com Apple Silicon, Node.js 22+ e as ferramentas de linha de comando do Xcode. A verificação do R4 inclui um Mac M4. Hosts Windows, Linux e Mac Intel ainda não foram verificados. Use o código do repositório privado. Se já tiver uma cópia de trabalho, abra-a no Terminal. Na primeira inicialização, o utilitário nativo é compilado. O teclado básico roda sem pacotes npm.
+macOS · Node.js 24+ · Xcode Command Line Tools · Android Platform-Tools (USB)
 
 Se faltarem as ferramentas de linha de comando, execute primeiro `xcode-select --install`.
 
@@ -40,7 +45,7 @@ No macOS, abra **Ajustes do Sistema → Privacidade e Segurança → Acessibilid
 
 ### Android por USB-C
 
-Instale o Android Platform-Tools no Mac. Ative a depuração USB no Android, conecte um cabo de dados e autorize o Mac no celular. Inicie o NT9 em um terminal e execute `adb reverse` em outro. No Chrome para Android, abra `http://localhost:9909/`. Ao reconectar o cabo, restaure o encaminhamento se necessário.
+Instale o Android Platform-Tools no Mac. Ative a depuração USB no Android, conecte um cabo de dados e autorize o Mac no celular. Inicie o NT9 em um terminal e execute `adb reverse` em outro. No Chrome para Android, abra `http://localhost:9909/r6/`. Ao reconectar o cabo, restaure o encaminhamento se necessário.
 
 ```sh
 node bin/nt9.mjs start --usb --dry-run
@@ -81,7 +86,7 @@ node bin/nt9.mjs stop
 
 | Tecla | Gesto e efeito |
 | --- | --- |
-| **Agente** | Toque para exibir as colunas. A primeira célula recupera o próximo terminal recente. Repita em até 1,6 s para percorrer o histórico ou toque no projeto para ir direto. Segure a primeira célula por 500 ms e solte, ou abra **Tudo**, para ver locais e criar ou restaurar sessões. As células GUI abrem os apps de desktop configurados. |
+| **Agente** | Deslize a linha na horizontal. Desktop ativa o aplicativo, Next alterna os terminais e Restore no fim da linha restaura uma sessão. |
 | **Espaço** | Toque e escolha uma área de trabalho acessível. Toque duas vezes em até 250 ms para voltar. A célula 9 é **Voltar** se não houver área 9. Sem atalhos diretos, use os controles de esquerda e direita quando disponíveis. Ative o acesso direto em **Teclado → Atalhos de Teclado → Mission Control**. |
 | **Tecla mágica** | Exibe **Navegador**, **Editor** e seis frases. Quando o app é ativado, aparece seu trackpad com seis controles. No navegador, toque para voltar, avançar, recarregar, focar a barra de endereços, abrir ou fechar aba. Segure os controles correspondentes para trocar de aba, recarregar à força, copiar a URL, abrir uma janela ou reabrir uma aba. No editor, há desfazer, selecionar tudo, copiar, colar, quebra de linha e salvar. |
 | **Entrada** | Um toque abre o trackpad e dois em 300 ms abrem o teclado. ⇄ alterna as telas. No trackpad, Voltar sai e segurar por 600 ms envia Esc. |
@@ -121,7 +126,7 @@ O **microfone do telefone**, opcional, requer captura de microfone e WebCodecs O
 
 ## Testes e limites
 
-[O registro do R4][r4] inclui testes isolados em Chromium e WebKit, abertura da página via USB em um Xiaomi 8 e testes com áudio sintético. Também registra a asserção antiga da CLI que espera nove células mágicas em vez das oito atuais. A aceitação completa no iPhone, nove traduções preliminares, fala real e a recuperação de conexões ainda precisam ser conferidas. Manter a tela ativa depende do navegador e do sistema. As cinco teclas não bloqueiam a tela. O celular envia ações delimitadas e, quando ativado, áudio por uma rota separada. A chave privada fica no navegador e o Host armazena as chaves públicas.
+[R6.4 · Mi 8](docs/R6.4.md) · [Agent](docs/screenshots/r64-agent.png) · [Restore](docs/screenshots/r64-restore.png) · [R4 · Mac M4][r4]
 
 ```sh
 npm ci

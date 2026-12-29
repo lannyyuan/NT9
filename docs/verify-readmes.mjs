@@ -82,7 +82,7 @@ for (const file of gallery) {
   seenPngs.add(digest);
 }
 assert.deepEqual(fs.readdirSync(path.join(ROOT, 'docs/screenshots')).filter(file => file.endsWith('.png')).sort(),
-  gallery.map(file => path.basename(file)).sort(), 'unexpected or missing PNG in docs/screenshots');
+  [...gallery.map(file => path.basename(file)), 'r64-agent.png', 'r64-restore.png'].sort(), 'unexpected or missing PNG in docs/screenshots');
 
 const ui = new Map(catalog().map(({ key, cells }) => [key, cells]));
 const canonical = markdown('README.md');
@@ -108,7 +108,7 @@ for (const [index, locale] of LOCALES.entries()) {
   const expectedNav = LOCALES.map(other => other === locale ? `**${NATIVE[other]}**` : `[${NATIVE[other]}](${filename(other)})`).join(' · ');
   assert.equal(doc.text.split('\n')[2], expectedNav, `${file}: language selector`);
   assert.match(doc.text, /^Created 2026-12-26 \(UTC\+8\) · Updated \d{4}-\d{2}-\d{2} \(UTC\+8\)$/m, `${file}: missing date history`);
-  assert.equal(doc.text.split('\n')[3], canonical.text.split('\n')[3], `${file}: date parity`);
+  assert.equal(doc.text.split('\n')[4], canonical.text.split('\n')[4], `${file}: date parity`);
   assert(!/^@(NAV|DATES|HERO|GALLERY|SHOT|INSTALL|USB|WIFI|MANAGE|TESTS)\b/m.test(doc.text), `${file}: unexpanded placeholder`);
   assert.deepEqual(structure(doc.prose), structure(canonical.prose), `${file}: section structure`);
   assert.equal(blocks(doc.text).length, 5, `${file}: expected five command blocks`);
@@ -127,13 +127,13 @@ for (const [index, locale] of LOCALES.entries()) {
     const labels = route.map(key => ui.get(key)[index]).join(' → ');
     assert(doc.text.includes(`**${labels}**`), `${file}: missing exact UI path ${labels}`);
   }
-  for (const key of ['start', 'mic.mac', 'phone', 'back', 'all', 'm.1', 'm.4']) {
+  for (const key of ['start', 'mic.mac', 'phone', 'back', 'm.1', 'm.4']) {
     assert(doc.text.includes(`**${ui.get(key)[index]}**`), `${file}: missing localized UI label ${key}`);
   }
-  for (const expected of ['844×390', '22+', 'M4', '120', '149', '250 ms', '300 ms', '450 ms', '600 ms', '3×3', '500 ms', '9909', 'BlackHole 2ch', 'WebCodecs Opus', 'rightalt+space', 'rightcmd']) {
+  for (const expected of ['844×390', '24+', 'ARM64', 'Intel x64', 'localhost:9909/r6/', 'M4', '120', '149', '250 ms', '300 ms', '450 ms', '600 ms', '3×3', '500 ms', '9909', 'BlackHole 2ch', 'WebCodecs Opus', 'rightalt+space', 'rightcmd']) {
     assert(doc.text.includes(expected), `${file}: missing shared fact ${expected}`);
   }
-  assert.match(doc.prose, /1[.,]6/, `${file}: missing agent recall interval`);
+  for (const action of ['Desktop', 'Next', 'Restore']) assert(doc.prose.includes(action), file + ': missing ' + action);
   const intro = doc.prose.split('\n\n')[2];
   assert((intro.match(wordSignals[locale])?.length ?? 0) >= 2, `${file}: intro does not look localized`);
   assert(!translated.has(intro), `${file}: intro duplicates another locale`);

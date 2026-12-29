@@ -1,28 +1,33 @@
-# Virtual NT9 R4
+# Virtual NT9 R6.4
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **日本語** · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
+<!--
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · 入力 / カスタム 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
+Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
+-->
 
 使っていないスマートフォンを、Mac を操作する 5 キーの入力パネルにします。横画面のウェブページからエージェントのセッションやデスクトップに戻り、アプリを開き、ポインターや音声入力を操作できます。各操作は Mac 上のローカル Host が実行します。
 
-[クイックスタート](#quick-start) · [R4 のソースと検証][r4]
+**動作確認済み** · ARM64 (macOS) · Intel x64 (Linux)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+[クイックスタート](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
+
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.4.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.4.0/Virtual-NT9-6.4.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="実際の英語版エージェント画面。模擬 Mac に接続し、サンプルのセッションを表示しています。"> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="移動可能なデスクトップと戻るボタン。"> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="2 種類のアプリと 6 つの定型文。"> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="トラックパッドと切り替わる側面キー"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="四隅に操作ボタンがある音声入力パッド"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="設定一覧とマイクのテスト。"></pre>
 
 [↔ 左右にスワイプ · ギャラリーをダウンロード](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
-[画面例](#screenshots)は Playwright Chromium を使い、ループバック接続で 844×390 CSS ピクセルの画面を撮影したものです。USB-C はこの接続に対する画面上の表示で、模擬環境では Wi-Fi が無効です。実機、システムへの入力、実際のマイクは使用していません。
+R4 · [画面例](#screenshots)は Playwright Chromium を使い、ループバック接続で 844×390 CSS ピクセルの画面を撮影したものです。USB-C はこの接続に対する画面上の表示で、模擬環境では Wi-Fi が無効です。実機、システムへの入力、実際のマイクは使用していません。
 
 <a id="quick-start"></a>
 
 ## Mac Host のインストール
 
-Apple Silicon 搭載の Mac、Node.js 22+、Xcode コマンドラインツールが必要です。R4 の検証記録は Mac M4 が対象で、Windows、Linux、Intel Mac の Host は未検証です。非公開リポジトリからソースを取得します。すでに作業コピーがあれば、ターミナルでそのディレクトリを開いてください。初回起動でネイティブヘルパーをコンパイルします。基本のキーパッドの実行に npm パッケージは不要です。
+macOS · Node.js 24+ · Xcode Command Line Tools · Android Platform-Tools (USB)
 
 コマンドラインツールがなければ先に `xcode-select --install` を実行します。
 
@@ -40,7 +45,7 @@ macOS の **システム設定 → プライバシーとセキュリティ → �
 
 ### Android の USB-C
 
-Mac に Android Platform-Tools を入れます。Android の USB デバッグを有効にし、データ通信対応のケーブルをつないで、端末でこの Mac を許可します。一方のターミナルで NT9 を起動し、もう一方で `adb reverse` を実行します。Android の Chrome で `http://localhost:9909/` を開きます。ケーブルをつなぎ直したときは、必要に応じて転送を設定し直します。
+Mac に Android Platform-Tools を入れます。Android の USB デバッグを有効にし、データ通信対応のケーブルをつないで、端末でこの Mac を許可します。一方のターミナルで NT9 を起動し、もう一方で `adb reverse` を実行します。Android の Chrome で `http://localhost:9909/r6/` を開きます。ケーブルをつなぎ直したときは、必要に応じて転送を設定し直します。
 
 ```sh
 node bin/nt9.mjs start --usb --dry-run
@@ -81,7 +86,7 @@ node bin/nt9.mjs stop
 
 | キー | 操作と効果 |
 | --- | --- |
-| **エージェント** | タップで各列を表示。列の上段をタップすると次の最近使った端末に戻り、1.6 秒以内に続けてタップすると履歴をたどります。プロジェクト名で直接移動できます。上段を 500 ms 押して離すか **すべて**を開くと、場所の一覧と新規・復元の操作が表示されます。別枠の GUI ボタンで対応するデスクトップアプリを開きます。 |
+| **エージェント** | 行を横にスワイプして端末を表示します。Desktop でアプリに移動し、Next で端末を切り替え、行末の Restore でセッションを復元します。 |
 | **ワークスペース** | タップして移動先のデスクトップを選びます。キーを 250 ms 以内に 2 回タップすると直前の場所に戻ります。デスクトップ 9 がなければ 9 番は**戻る**です。直接移動のショートカットがない場合は、利用できれば左右移動を使います。設定は **キーボード → キーボードショートカット → Mission Control** にあります。 |
 | **マジックキー** | タップで**ブラウザ**、**エディタ**、6 つの定型文を表示します。アプリの切り替えが確認されると、トラックパッドと 6 個の操作が開きます。ブラウザでは戻る、進む、再読み込み、アドレス欄、新規タブ、タブを閉じる操作ができ、対応する長押しはタブ切り替え、強制再読み込み、URL コピー、新規ウインドウ、タブの再表示です。エディタでは取り消し、全選択、コピー、ペースト、改行、保存ができます。 |
 | **入力** | タップでトラックパッド、300 ms 以内のダブルタップでキーボード。⇄ で切り替えます。パッドでは戻るキーで終了し、600 ms 長押しで Esc を送ります。 |
@@ -121,7 +126,7 @@ Mac のマイクを使うには Host 設定の `dictate` を編集します。Do
 
 ## テストと制約
 
-[R4 の記録][r4]には隔離した Chromium と WebKit のテスト、Xiaomi 8 での USB ページ表示、合成音声の検証と、旧 CLI テストが現行の 8 枠を 9 枠と想定している問題が記載されています。iPhone の受け入れ確認、9 言語の翻訳案、実際の音声、接続復旧は引き続き検証が必要です。スリープ抑止はブラウザーと OS に依存します。5 キーにロック操作はありません。端末は限定された操作を送り、音声を有効にした場合は別経路で送ります。ペア設定の秘密鍵はブラウザーに残り、Host は公開鍵を保存します。
+[R6.4 · Mi 8](docs/R6.4.md) · [Agent](docs/screenshots/r64-agent.png) · [Restore](docs/screenshots/r64-restore.png) · [R4 · Mac M4][r4]
 
 ```sh
 npm ci

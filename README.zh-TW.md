@@ -1,28 +1,33 @@
-# Virtual NT9 R4
+# Virtual NT9 R6.4
 
 [English](README.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
+<!--
 Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · 輸入 / 自訂 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
+Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
+-->
 
 把閒置手機變成 Mac 的五鍵遙控鍵盤。橫向網頁可以叫回代理工作階段、切換桌面、開啟應用程式、移動指標及控制聽寫。操作由 Mac 上的本機 Host 執行。
 
-[快速開始](#quick-start) · [R4 原始碼與驗證][r4]
+**測試通過** · ARM64 (macOS) · Intel x64 (Linux)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [v4.0.0-rc.1](https://github.com/lannyyuan/NT9/releases/tag/v4.0.0-rc.1) · [PNG](docs/screenshots/05-workspace.png)
+[快速開始](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
+
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.4.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.4.0/Virtual-NT9-6.4.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="真實英文手機介面的代理面板，連上模擬 Mac 並顯示範例工作階段。"> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="工作區、可直達的桌面和返回格。"> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="魔法鍵的兩個應用程式和六個常用語。"> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="全幅觸控板與五個側鍵"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="聽寫觸控板與四角操作"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="設定總覽與試音入口。"></pre>
 
 [↔ 左右滑動 · 下載互動畫廊](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
-[螢幕截圖](#screenshots)由 Playwright Chromium 在暫時的回送環境以 844×390 CSS 像素擷取。USB-C 是介面對此連線的標記，模擬環境未開啟 Wi-Fi。擷取過程未使用實體手機、系統輸入或真實麥克風。
+R4 · [螢幕截圖](#screenshots)由 Playwright Chromium 在暫時的回送環境以 844×390 CSS 像素擷取。USB-C 是介面對此連線的標記，模擬環境未開啟 Wi-Fi。擷取過程未使用實體手機、系統輸入或真實麥克風。
 
 <a id="quick-start"></a>
 
 ## 安裝 Mac Host
 
-需有 Apple Silicon Mac、Node.js 22+ 與 Xcode 命令列工具。R4 的紀錄涵蓋 Mac M4。Windows、Linux 和 Intel Mac 上的 Host 尚未驗證。從私有儲存庫取得原始碼，已有工作副本時直接在終端機開啟原目錄。首次啟動會編譯原生輔助程式。基本鍵盤執行時無須 npm 套件。
+macOS · Node.js 24+ · Xcode Command Line Tools · Android Platform-Tools (USB)
 
 還沒安裝命令列工具時，請先執行 `xcode-select --install`。
 
@@ -40,7 +45,7 @@ node bin/nt9.mjs doctor
 
 ### Android USB-C
 
-在 Mac 安裝 Android Platform-Tools。在 Android 啟用 USB 偵錯，接上傳輸線，在手機上允許這部 Mac。用一個終端機啟動 NT9，再用另一個執行 `adb reverse`。在 Android Chrome 開啟 `http://localhost:9909/`。重新接線後視需要重設轉送。
+在 Mac 安裝 Android Platform-Tools。在 Android 啟用 USB 偵錯，接上傳輸線，在手機上允許這部 Mac。用一個終端機啟動 NT9，再用另一個執行 `adb reverse`。在 Android Chrome 開啟 `http://localhost:9909/r6/`。重新接線後視需要重設轉送。
 
 ```sh
 node bin/nt9.mjs start --usb --dry-run
@@ -81,7 +86,7 @@ node bin/nt9.mjs stop
 
 | 按鍵 | 手勢與效果 |
 | --- | --- |
-| **代理** | 點一下顯示各欄。點頂格叫回下一個近期終端機，1.6 秒內連點可沿歷史往回找，點專案名稱可直達。按住頂格 500 ms 再放開，或點**全部**，即可查看位置、新開或恢復工作階段。獨立 GUI 格會開啟已設定的桌面應用程式。 |
+| **代理** | 橫滑每列瀏覽終端機。點 Desktop 切換至已開啟的應用程式，點 Next 輪換終端機，到列尾點 Restore 還原工作階段。 |
 | **工作區** | 點一下再選可直達的桌面。在 250 ms 內連點工作區鍵兩次可返回。沒有第 9 個桌面時，第 9 格為**返回**。未啟用直達快速鍵時，可使用已支援的左右切換。在**鍵盤 → 鍵盤快速鍵 → Mission Control**啟用直達。 |
 | **魔法鍵** | 點一下顯示**瀏覽器**、**編輯器**與六個常用語。確認切到應用程式後會顯示觸控板及六個控制項。瀏覽器可上一頁、下一頁、重新載入、移至網址列、開啟或關閉分頁。長按對應按鈕可切換分頁、強制重載、複製網址、開新視窗或重開分頁。編輯器可復原、全選、拷貝、貼上、換行和儲存。 |
 | **輸入** | 點一下開啟觸控板，300 ms 內點兩下開啟虛擬鍵盤。點標題 ⇄ 切換。觸控板上按返回鍵退出，按住 600 ms 傳送 Esc。 |
@@ -121,7 +126,7 @@ node bin/nt9.mjs stop
 
 ## 測試與限制
 
-[R4 檢查點][r4]記載隔離的 Chromium 與 WebKit 測試、小米 8 經 USB 載入頁面和合成音訊驗證，也記載舊 CLI 斷言要求九格魔法鍵、目前則為八格。iPhone 完整驗收、九種介面翻譯草稿、實際語音及斷線恢復仍需複核。螢幕保持喚醒視瀏覽器與作業系統而定。五鍵沒有鎖定螢幕動作。手機只傳送受限操作，啟用時另有音訊路徑。配對私密金鑰留在瀏覽器，Host 儲存公開金鑰。
+[R6.4 · Mi 8](docs/R6.4.md) · [Agent](docs/screenshots/r64-agent.png) · [Restore](docs/screenshots/r64-restore.png) · [R4 · Mac M4][r4]
 
 ```sh
 npm ci
