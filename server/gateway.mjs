@@ -49,6 +49,11 @@ export class Gateway extends EventEmitter {
       this.port = this.server.address().port;
       const names = loop ? ['127.0.0.1', 'localhost'] : [address];
       this.hosts = names.map(n => `${n}:${this.port}`);
+      // Optional phone-side port forwarded over USB/SSH. Keep the Host/Origin pair exact.
+      const forwarded=process.env.NT9_USB_FORWARD_PORT;
+      if(loop && /^\d{1,5}$/.test(forwarded) && +forwarded>0 && +forwarded<=65535 && +forwarded!==this.port){
+        this.hosts.push('localhost:'+Number(forwarded));
+      }
       this.origins = this.hosts.map(h => `${this.tls ? 'https' : 'http'}://${h}`);
       this.headers = pageHeaders(this.html, this.hosts, this.tls);
       ok(this);
