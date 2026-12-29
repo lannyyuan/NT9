@@ -6,12 +6,11 @@ Updated 2026-12-28 (UTC+8) · ad2cc6e · Input / Custom 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 (UTC+8) · R6.4 · Mac M4 / Leo / Mi 8
 Updated 2026-12-29 (UTC+8) · v6.4.0 · Release & USB setup
+Updated 2026-12-29 (UTC+8) · Simplified setup and verification notes
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [**v6.4.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.4.0/Virtual-NT9-6.4.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest)
 
-Use a spare phone as a five-key controller for macOS or Leo (Linux). Open `/r6/` for the new Agent board. Tap Desktop to focus an available app, swipe a row for more terminals, or tap Restore to reopen a saved session. The previous layout remains at `/r6`.
-
-[**Mi 8 · Agent board and session recovery**](docs/R6.4.md)
+Use a spare phone as a five-key controller for macOS or Leo (Linux). On the Agent board, tap Desktop to focus an available app, swipe a row for more terminals, or tap Restore to reopen a saved session.
 
 ![NT9 C1.1 · Mi 8](docs/screenshots/r64-agent.png)
 
@@ -39,4 +38,6 @@ Open `http://localhost:9909/r6/` in Chrome on Android. Press `p` in the first te
 - [Mac setup and dictation](docs/HOWTO-Mac.md) · [LAN discovery](docs/R6-LAN.md) · [Leo / NeoDWM adapter](native/portable/README.md)
 - Tested all four restores on Mac M4 with a Mi 8. Leo was checked for connectivity and session listing. The Linux adapter requires separate setup and has not been verified on general Linux desktops.
 
-[R4 · Archive](https://github.com/lannyyuan/NT9/blob/82048dbf5c16b5f84c0f1d6109d863d1f7c647e0/README.md)
+## Verification
+
+[Mi 8 · Agent board and session recovery](docs/R6.4.md)

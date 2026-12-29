@@ -6,12 +6,11 @@ Updated 2026-12-28 (UTC+8) · ad2cc6e · 输入 / 自定义 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 (UTC+8) · R6.4 · Mac M4 / Leo / Mi 8
 Updated 2026-12-29 (UTC+8) · v6.4.0 · Release & USB setup
+Updated 2026-12-29 (UTC+8) · 简化使用与验证说明
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [**v6.4.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.4.0/Virtual-NT9-6.4.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest)
 
-把闲置手机变成 Mac 或 Leo（Linux）的五键遥控器。打开 `/r6/` 进入新版 Agent 航显牌。左侧直达已打开的桌面应用，横滑每行可浏览更多终端，点「恢复」可重新进入已保存的会话。旧布局保留在 `/r6`。
-
-[**小米 8 实测 · 航显牌与会话恢复**](docs/R6.4.md)
+把闲置手机变成 Mac 或 Leo（Linux）的五键遥控器。在 Agent 航显牌上，点左侧 Desktop 可直达已打开的桌面应用，横滑每行可浏览更多终端，点「恢复」可重新进入已保存的会话。
 
 ![NT9 C1.1 · Mi 8](docs/screenshots/r64-agent.png)
 
@@ -39,4 +38,6 @@ adb reverse tcp:9909 tcp:9909
 - [Mac 设置与听写](docs/HOWTO-Mac.md) · [局域网发现](docs/R6-LAN.md) · [Leo / NeoDWM 适配](native/portable/README.md)
 - 已验证 Mac M4 与小米 8 的四种会话恢复，以及 Leo 的连接和列表。Linux 适配需要单独配置，未在通用 Linux 桌面验证。
 
-[R4 · Archive](https://github.com/lannyyuan/NT9/blob/82048dbf5c16b5f84c0f1d6109d863d1f7c647e0/README.zh-CN.md)
+## 实机验证
+
+[小米 8 实测 · 航显牌与会话恢复](docs/R6.4.md)
