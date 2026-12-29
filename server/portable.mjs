@@ -1,3 +1,4 @@
+import {lanInterface} from './discovery.mjs';
 import {LeoRecall} from './leo-recall.mjs';
 import {Magic} from './leo-magic.mjs';
 import {LeoVoice} from './leo-voice.mjs';
@@ -79,7 +80,7 @@ export class PortableActions {
   async linkLost() { await this.voice?.set(false);await this.helper.call('dragEnd'); }
 }
 
-export async function startPortable({dir, port=9909, live=false, leo=false}) {
+export async function startPortable({dir, port=9909, live=false, leo=false, lan, tlsDir}) {
   const exe = 'nt9-input' + (process.platform==='win32'?'.exe':'');
   const bin = path.join(ROOT,'native','portable','target','release',exe);
   fs.accessSync(bin,fs.constants.X_OK);
@@ -109,7 +110,10 @@ export async function startPortable({dir, port=9909, live=false, leo=false}) {
       config.hostName='NT9 · Leo'+(live?'':' · DRY RUN');
       actions.recheck=async()=>true;
     }
-    const gw=await new Gateway({config,devices,actions,micBin:voice?path.join(ROOT,'bin','leo-mic'):null}).listen(port);
+    if(lan)lanInterface(lan);
+    const tls=lan?{cert:fs.readFileSync(path.join(tlsDir,'cert.pem')),key:fs.readFileSync(path.join(tlsDir,'key.pem'))}:undefined;
+    const gw=await new Gateway({config,devices,actions,tls,micBin:voice?path.join(ROOT,'bin','leo-mic'):null}).listen(port,lan);
+    if(lan)await gw.enableUSB();
     if(leo){actions.leo.changed=()=>gw.refresh();actions.history.on('change',actions.leo.changed)}
     helper.on('event',()=>gw.refresh());
     return {gw,devices,helper,async close(){try{await gw.close();}finally{actions.history?.stop();voice?.close();helper.stop();}}};

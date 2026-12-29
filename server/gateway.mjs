@@ -1,3 +1,4 @@
+import {discovery} from './discovery.mjs';
 // One HTTP(S) page, one WebSocket, one active device.
 import {microphone} from './mic.mjs';
 import {readNames,saveNames} from './workspaces.mjs';
@@ -56,16 +57,19 @@ export class Gateway extends EventEmitter {
       }
       this.origins = this.hosts.map(h => `${this.tls ? 'https' : 'http'}://${h}`);
       this.headers = pageHeaders(this.html, this.hosts, this.tls);
+      if(!loop&&this.tls&&process.env.NT9_DISCOVERY==='1')this.directory=discovery(address,this.port,this.config.hostName);
       ok(this);
     }));
   }
   async enableUSB() {
     if (!this.tls) return;
     const hosts=['localhost','127.0.0.1'].map(n=>n+':'+this.port);
+    const forward=Number(process.env.NT9_USB_FORWARD_PORT);
+    if(Number.isInteger(forward)&&forward>0&&forward<=65535&&forward!==this.port)hosts.push('localhost:'+forward);
     const origins=hosts.map(h=>'http://'+h);
     // Different browser origins, one pairing registry and one active controller.
     const html=this.html.replace('<head>', '<head><meta name="nt9-lan" content="'+this.origins[0]+'">');
-    const local={hosts,origins,html,headers:pageHeaders(html,hosts,false)};
+    const local={hosts,origins,html,usbPort:forward||this.port,headers:pageHeaders(html,hosts,false)};
     const usb=http.createServer((q,r)=>this.page.call(local,q,r));
     usb.on('upgrade',(q,s,h)=>this.upgrade(q,s,h,local));
     await new Promise((ok,no)=>usb.once('error',no).listen(this.port,'127.0.0.1',ok));
@@ -83,7 +87,8 @@ export class Gateway extends EventEmitter {
     if (q.url === '/r6' || q.url === '/r6/') {
       if (!['GET','HEAD'].includes(q.method)) return r.writeHead(405).end();
       const asset=name=>fs.readFileSync(path.join(ROOT,'client',name),'utf8');
-      const html=this.html.replace('</style>',()=>asset('r6.css')+'\n</style>')
+      const usb=this.usbPort||(this.usb?Number(process.env.NT9_USB_FORWARD_PORT)||this.port:0);
+      const html=this.html.replace('<head>',()=>'<head>'+(usb?'<meta name="nt9-usb" content="'+usb+'">':'')).replace('</style>',()=>asset('r6.css')+'\n</style>')
         .replace('/* ---------- start ---------- */',()=>asset('r6.js')+'\n');
       return r.writeHead(200,pageHeaders(html,this.hosts,this.tls)).end(q.method==='GET'?html:undefined);
     }
@@ -129,6 +134,15 @@ export class Gateway extends EventEmitter {
       if (m.type === 'mic' && this.active===c && m.conn===c.id){
         if(!this.audio)return this.send(c,{type:'mic',event:'unavailable'});
         return this.audio.message(c,m);
+      }
+      if(m.type==='hosts'&&this.active===c&&m.conn===c.id&&c.origin!=='nt9:ble:v1'){
+        if(c.listing)return;
+        c.listing=true;
+        Promise.resolve(this.directory?.scan()||[]).then(hosts=>{
+          c.listing=false;
+          if(this.active===c)this.send(c,{type:'hosts',hosts});
+        });
+        return;
       }
       if (m.type === 'req') return this.request(c, m);
       if (m.type === 'ble_setup' && this.active === c && c.origin !== 'nt9:ble:v1') { this.emit('ble_setup'); return; }
@@ -260,6 +274,7 @@ export class Gateway extends EventEmitter {
   }
   async close() {
     this.actions.recall?.stop();
+    this.directory?.close();
     this.usb?.close(); this.usb?.closeAllConnections();
     for (const ws of this.wss.clients) if (ws !== this.active?.ws) ws.terminate();
     if (this.active) this.bye(this.active, 'shutdown');

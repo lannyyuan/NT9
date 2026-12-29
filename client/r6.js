@@ -46,24 +46,58 @@
    $('#micInfo').textContent=$('#setupPhone').classList.contains('on')?t('mic.usePhone'):L('使用主机麦克风','Use host microphone');
   }
  };
- // USB forwards are separate origins. Never carry credentials or pairing fragments across them.
- const usbHosts=new Map([['9910','Mac M4'],['9911','Leo']]);
- const currentName=()=>hostName||(localHost&&usbHosts.get(location.port))||location.host;
+ const currentName=()=>hostName||location.host;
+ const usbPort=Number(document.querySelector('meta[name=nt9-usb]')?.content);
+ const usbURL=usbPort?'http://localhost:'+usbPort:null;
+ const originalChoose=choose;
+ choose=(id,...args)=>{
+  const url=id==='wifi'?wifiURL:id==='usb'?usbURL:null;
+  if(url&&url!==location.origin){store.set('preferBLE','0');detach();location.assign(url+'/r6');return}
+  return originalChoose(id,...args);
+ };
+ // The base page captured choose via a closure. Keep the transport and the R6 route together.
+ function validPeer(h){
+  try{
+   const u=new URL(h.origin);
+   return u.protocol==='https:'&&u.origin===h.origin&&/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+$/.test(u.hostname)&&
+    typeof h.name==='string'&&h.name.length<=64&&h.origin!==wifiURL;
+  }catch{return false}
+ }
+ let cancelScan=()=>{};
  function hosts6(back){
-  const entries=[[location.origin,currentName()]];
-  if(localHost&&usbHosts.has(location.port))for(const [port,label] of usbHosts){
-   if(port!==location.port)entries.push(['http://'+location.hostname+':'+port,label]);
-  }
-  prefsOpen(prefTitle('Host',true)+'<div class="list6" id="hosts6">'+entries.map(([origin,label],i)=>
-   '<button data-host6="'+i+'"'+(i?'':' aria-current="true"')+'><span>'+esc(label)+'</span><small>'+
-   esc(i?new URL(origin).host:(live?'✓ '+L('已连接','Connected'):t('offline')))+' </small>'+(i?'›':'')+'</button>').join('')+'</div>',{
-    '#prefBack':back,'#close':leavePrefs,
-    '[data-host6]':b=>{
-     const i=Number(b.dataset.host6);
-     if(!i){leavePrefs();return}
-     location.assign(entries[i][0]+'/r6');
-    }
-   });
+  cancelScan();
+  let hosts=[];
+  try{hosts=JSON.parse(store.get('hosts6','[]')).filter(validPeer).slice(0,16)}catch{}
+  const draw=(note,stale)=>{
+   const entries=[[location.origin,currentName(),live?'✓ '+mediumLabel():t('offline')]];
+   if(localHost&&wifiURL)entries.push([wifiURL,currentName(),'Wi-Fi · '+new URL(wifiURL).host]);
+   for(const h of hosts)entries.push([h.origin,h.name,(stale?L('上次发现','Recent'):'Wi-Fi')+' · '+new URL(h.origin).host]);
+   prefsOpen(prefTitle('Host',true)+'<div class="list6" id="hosts6">'+entries.map(([origin,label,detail],i)=>
+    '<button data-host6="'+i+'"'+(i?'':' aria-current="true"')+'><span>'+esc(label)+'</span><small>'+esc(detail)+'</small>'+(i?' ›':'')+'</button>').join('')+
+    '<button id="refresh6"><span>↻ '+L('刷新','Refresh')+'</span><small>'+esc(note)+'</small></button></div>',{
+     '#prefBack':back,'#close':leavePrefs,'#refresh6':()=>hosts6(back),
+     '[data-host6]':b=>{
+      const i=Number(b.dataset.host6);
+      if(!i){leavePrefs();return}
+      store.set('preferBLE','0');detach();location.assign(entries[i][0]+'/r6');
+     }
+    });
+  };
+  const can=live&&medium!=='ble'&&ws?.readyState===1;
+  draw(can?L('搜索局域网…','Searching LAN…'):t('offline'),true);
+  if(!can)return;
+  const list=$('#hosts6'),socket=ws;
+  const done=e=>{
+   let m;try{m=JSON.parse(e.data)}catch{return}
+   if(m.type!=='hosts'||!Array.isArray(m.hosts))return;
+   cancelScan();
+   hosts=m.hosts.filter(validPeer);store.set('hosts6',JSON.stringify(hosts));
+   if(list.isConnected)draw(hosts.length?L('局域网','Local network'):L('未发现其他主机','No other hosts found'),false);
+  };
+  const timer=setTimeout(()=>{cancelScan();if(list.isConnected)draw(t('offline'),true)},3000);
+  cancelScan=()=>{clearTimeout(timer);socket.removeEventListener('message',done)};
+  socket.addEventListener('message',done);
+  send0({type:'hosts',conn});
  }
  function hostButton(parent,back){
   if(!parent)return;
