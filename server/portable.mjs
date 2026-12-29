@@ -1,0 +1,54 @@
+import path from 'node:path';
+import fs from 'node:fs';
+import { ROOT, DEFAULT_CONFIG, ensureStateDir } from './config.mjs';
+import { Devices } from './devices.mjs';
+import { Helper } from './helper.mjs';
+import { Gateway } from './gateway.mjs';
+import { wellFormed } from './actions.mjs';
+
+const pad = new Set(['tap','rightClick','middle','copy','paste','enter','lineBreak','goBack','undo','dragStart','dragEnd','cursorHide','move','scroll','nav']);
+export class PortableActions {
+  constructor(helper, caps) { Object.assign(this, { helper, caps }); }
+  async state() {
+    return {
+      agents: [], magic: [], inputV1: this.helper.up, voicePad: false,
+      workspace: this.caps.step && this.helper.up ? {direct:Array(9).fill(false), step:true, count:null,current:null} : null,
+      dictate: {mode:null,on:null,reason:'dictate_unset'}, autoSubmit:false,
+      portable: this.caps
+    };
+  }
+  async run(m) {
+    if (!wellFormed(m)) return {status:'rejected',reason:'bad_request'};
+    const { action, id, t, v, type, ...args } = m;
+    if (action === 'input.key') return this.helper.call('inputKey', args);
+    if (this.caps.step && ['ws.left','ws.right'].includes(action))
+      return this.helper.call('step',{dir:action==='ws.left'?-1:1});
+    const [group, cmd] = action.split('.');
+    if (group === 'pad' && pad.has(cmd)) return this.helper.call(cmd,args);
+    return {status:'rejected',reason:'unbound'};
+  }
+  async linkLost() { await this.helper.call('dragEnd'); }
+}
+
+export async function startPortable({dir, port=9909, live=false}) {
+  const exe = 'nt9-input' + (process.platform==='win32'?'.exe':'');
+  const bin = path.join(ROOT,'native','portable','target','release',exe);
+  fs.accessSync(bin,fs.constants.X_OK);
+  const helper = new Helper(bin,live?['--live']:['--dry-run']);
+  const config = JSON.parse(fs.readFileSync(DEFAULT_CONFIG,'utf8'));
+  const devices = new Devices(ensureStateDir(dir));
+  try {
+    await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error('Input helper timeout')),5000);
+      helper.once('event',e=>{clearTimeout(timer); if(e==='up')resolve();else reject(Error('Input helper failed'));});
+      helper.start();
+    });
+    const caps=(await helper.call('caps')).detail;
+    if (!caps || (live && !caps.available)) throw Error('Live mode requires Windows or Linux X11 with XTEST. Use the existing Mac entry on macOS.');
+    config.hostName='NT9 · '+caps.platform+(live?'':' · DRY RUN');
+    const actions=new PortableActions(helper,caps);
+    const gw=await new Gateway({config,devices,actions}).listen(port);
+    helper.on('event',()=>gw.refresh());
+    return {gw,devices,helper,async close(){try{await gw.close();}finally{helper.stop();}}};
+  } catch(e) { helper.stop(); throw e; }
+}

@@ -743,6 +743,10 @@ function inputRail(){
  const tags=mouse?['back','input.mid','op.right','input.left','key.dict']:['key.agent','key.ws','key.magic',enabled?'input.name':'key.del','key.dict'];
  const icons=mouse?['left','wheel','mouseR','mouseL','mic']:['robot','ws','magic',enabled?'keyboard':'del','mic'];
  document.querySelectorAll('.key').forEach((el,i)=>{
+  const unavailable=!!S?.portable&&(mouse?i===4:i!==3&&!(i===1&&S.workspace?.step));
+  el.disabled=unavailable;
+  el.style.opacity=unavailable?'.35':'';
+  el.setAttribute('aria-disabled',!live||unavailable);
   el.querySelector('span').textContent=t(tags[i]);
   if(el.dataset.icon!==icons[i]){el.querySelector('svg').outerHTML=ico(icons[i]);el.dataset.icon=icons[i]}
  });
@@ -771,10 +775,11 @@ vkMap.set('`',50);
 function keyboardView(){
  const rows=symbols?['1 2 3 4 5 6 7 8 9 0','! @ # $ % ^ & * ( )','⇧ - = [ ] ; \' ` \\ ⌫','ABC ⌘ ⌃ ⌥ ␣ , . / ↵']:
  ['q w e r t y u i o p','⇥ a s d f g h j k l','⇧ z x c v b n m ⌫','123 ⌘ ⌃ ⌥ ␣ . / ↵'];
+ if(S?.portable)rows[3]=rows[3].replace('⌘ ','');
  rows.push('⎋ ← ↑ ↓ →');
  return '<div class="vk">'+rows.map(row=>'<div>'+row.split(' ').map(k=>{
   const index=unshifted.indexOf(k),label=mods&1?(index>=0?shifted[index]:k.toUpperCase()):k;
-  return '<button class="'+(modKeys[k]&mods?'selected ':'')+(k==='␣'?'space':k==='↵'?'ret':'')+'" data-vk="'+esc(k)+'">'+esc(label)+'</button>'
+  return '<button class="'+(modKeys[k]&mods?'selected ':'')+(k==='␣'?'space':k==='↵'?'ret':'')+'" data-vk="'+esc(k)+'">'+esc(S?.portable?({'⌃':'Ctrl','⌥':'Alt'}[k]||label):label)+'</button>'
  }).join('')+'</div>').join('')+'</div>'
 }
 function keyStroke(k){
@@ -1374,7 +1379,7 @@ const halo='<svg class="halo" aria-hidden="true" focusable="false">'+
  ['','beam','beam core'].map(c=>'<rect class="'+c+'" width="100%" height="100%" pathLength="1000"/>').join('')+'</svg>';
 $('#keys').innerHTML=KEYS.map(([,k],i)=>'<button class="key" data-key="'+i+'">'+ico(i===0?'robot':k)+'<span></span>'+halo+'</button>').join('');
 document.addEventListener('pointerdown',e=>{
- if(e.button!==0||!$('#sheet').hidden)return;
+ if(e.button!==0||!$('#sheet').hidden||e.target.closest('.key:disabled'))return;
  focusAction++;
  const coasting=!!glide;stopGlide();
  if(coasting&&e.target.closest('#pad'))return;
@@ -1652,7 +1657,7 @@ function connect(pair){
   if(m.type==='challenge'){nonce=m.nonce;if(pair){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(pair.pub+'|'+nonce)));pair.check=String(((h[0]<<24|h[1]<<16|h[2]<<8|h[3])>>>0)%1e6).padStart(6,'0');if(w===ws)send0({type:'pair',code:pair.code,key:pair.pub,name:deviceName()})}else auth()}
   else if(m.type==='pair_wait')sheetCheck(pair.check);
   else if(m.type==='paired'){ident={device:m.device,key:pair.key};try{await saveId(ident)}catch{toast(t('pair.noSave'),true)}pair=null;auth()}
-  else if(m.type==='ready'){usbOnly=false;if(medium==='ble'){stopProgress(w);bleRetries=0;store.set('blePeer',btDevice.id);store.set('preferBLE','1')}tries=0;conn=m.conn;seq=0;hostName=m.host;Object.assign(T,m.timing);S=m.state;live=true;clearInterval(beat);beat=setInterval(ping,medium==='usb'?2000:10000);render();ping();keepAwake();if(store.get('setup')!=='1')sheetWelcome();else closeSheet()}
+  else if(m.type==='ready'){usbOnly=false;if(medium==='ble'){stopProgress(w);bleRetries=0;store.set('blePeer',btDevice.id);store.set('preferBLE','1')}tries=0;conn=m.conn;seq=0;hostName=m.host;Object.assign(T,m.timing);S=m.state;if(S.portable){mode='keyboard';mods=0;symbols=false;inputOrigin=null}live=true;clearInterval(beat);beat=setInterval(ping,medium==='usb'?2000:10000);render();ping();keepAwake();if(store.get('setup')!=='1')sheetWelcome();else closeSheet()}
   else if(m.type==='state'||m.type==='recall'){if(m.type==='state')S=m.state;else if(S)S.recall=m.recall;if(!press&&!pad&&!leftButton&&!swipe&&!padQuick&&mode!=='del'){if(mode!=='dict'||!$('#touchRing'))render()}else dirty=true}
   else if(m.type==='ack')onAck(m);
   else if(m.type==='pong'){clearTimeout(pongTimer);pongTimer=0}

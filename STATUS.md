@@ -3,6 +3,7 @@ Created 2026-12-26 (UTC+8)
 Updated 2026-12-28 10:00 UTC+8
 Updated 2026-12-28 (UTC+8) · [R4 Mac Host and phone client](docs/R4.md)
 Updated 2026-12-28 (UTC+8) · [输入、魔法键与听写](docs/R4.md)
+Updated 2026-12-29 (UTC+8) · R5 portable input preview. Reuse R4 pairing and test Rust adapters on Windows and Linux X11.
 
 ## R4 · 输入与自定义（当前）
 
@@ -101,3 +102,12 @@ R2 见 `reports/R2-CONNECTIONS.md`。以下为 R1 记录。
 ## 2026-12-27 · 手机麦克风
 复用经认证的 USB、Wi-Fi、BLE 连接传送 Opus。先以合成信号验证，保留 Mac 麦克风。
 - USB、WSS、加密 GATT 已用小米 8 发送合成音并在 Mac 解码。试音及设备要求见 reports/PHONE-MIC.md。真实麦克风和豆包识别待验，默认保留原有 Mac 采音。
+
+## R5 · Portable input preview
+Created 2026-12-29 (UTC+8)
+
+- Base 82048db. [Build, run and limits](native/portable/README.md). Mac production entry unchanged. Node gateway and Rust input helper coexist.
+- Mac M4 passed 81 existing unit/server tests, 23 locale/keycap checks, 2 portable browser checks, 3 Rust tests and the portable protocol dry run. MI 8 fetched the identical 208177-byte HTML through temporary USB reverse port 19879. Removed that mapping and preserved 9909.
+- Asus-WIN passed 4 native Rust tests, paired protocol dry run and launch/exit in both modes. No foreground injection or desktop switch tested.
+- Leo passed 4 native Rust tests and 2 protocol tests. Xvfb independently observed 7 events including drag release on disconnect. Live startup without DISPLAY refused.
+- Pending Owner acceptance on physical desktops and phone. No release, login item or background listener added.

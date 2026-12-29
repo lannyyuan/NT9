@@ -1,0 +1,36 @@
+# Virtual NT9 R5 portable input preview
+Created 2026-12-29 (UTC+8)
+
+The existing Mac entry remains unchanged. This opt-in preview keeps the R4 Node gateway, phone UI, device authentication, rate limits and stale-request checks. A Rust child receives bounded input commands over stdio. No shell commands or user-supplied paths are accepted from the phone. Successful dispatch means the OS accepted an input request. It does not prove which app handled it.
+
+## Run from the repository root
+
+Use Node 22+ and Rust stable. Linux needs X11 with XTEST and the X11 and Xtst development libraries for linking. On Windows use the MSVC toolchain. The prepared runtime copies already contain the release executable.
+
+~~~sh
+cargo build --release --locked --manifest-path native/portable/Cargo.toml
+node bin/portable.mjs
+~~~
+
+The default is a dry run. For real input, start in an interactive Windows or X11 session with `node bin/portable.mjs --live`. macOS supports dry runs here and retains its original Swift helper for normal use. Wayland sessions are declined. Run only while supervising the foreground window. The preview lacks Mac secure-field checks, locked-session detection and foreground identity checks. Close sensitive applications before a live test.
+
+The server binds to 127.0.0.1 only. For Android USB, use `adb reverse tcp:9909 tcp:9909` with a trusted device and open the printed localhost link on the phone. Compare the six digits and enter y only when they match. Enter p for another code, n to deny, r to revoke all devices, q to stop. Dry and live pairings are separate. Remove the test mapping with `adb reverse --remove tcp:9909` if created for this test.
+
+## Scope
+
+The portable client opens the keyboard. Tap the title to switch to the pad. Ctrl and Alt replace Mac modifier labels. Existing Command and Control bits both map to Ctrl. Punctuation assumes US layout. Pointer motion, buttons, dragging, scroll, navigation and common editing shortcuts are supported. Windows adds relative desktop switching. Agent, Magic, dictation, microphone, BLE, LAN and absolute workspace selection remain outside this preview. Some inherited setup and error messages still mention Mac.
+
+## Verify
+
+~~~sh
+cargo test --locked --manifest-path native/portable/Cargo.toml
+node --test test/portable/host.test.mjs
+node --test test/portable/ui.test.mjs
+sh test/portable/test-x11.sh
+~~~
+
+The browser test needs the existing Playwright dependency and Chromium/WebKit. Run the last command only on Linux with cc, Xvfb and xauth. It starts an isolated display. The observer checks key down/up, relative motion, click and drag release on disconnect. Never set NT9_TEST_XVFB manually on a working display.
+
+## Remaining acceptance
+
+Verify Android USB pairing, Windows input in an empty editor, actual desktop switching and Linux desktop behavior with the Owner. Retain the Mac release until R4 real-device acceptance and Rust gateway parity are complete.
