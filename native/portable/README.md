@@ -1,6 +1,7 @@
 # Virtual NT9 R5 portable input preview
 Created 2026-12-29 (UTC+8)
 Updated 2026-12-29 09:01 (UTC+8) · Leo / NeoDWM profile
+Updated 2026-12-29 09:42 (UTC+8) · Leo dictation, Magic and session recovery
 
 The existing Mac entry remains unchanged. This opt-in preview keeps the R4 Node gateway, phone UI, device authentication, rate limits and stale-request checks. A Rust child receives bounded input commands over stdio. No shell commands or user-supplied paths are accepted from the phone. Successful dispatch means the OS accepted an input request. It does not prove which app handled it.
 
@@ -38,6 +39,14 @@ Verify Android USB pairing, Windows input in an empty editor, actual desktop swi
 
 ## Leo / ANA NeoDWM
 
-Use bin/leo for a dry run or bin/leo --live in the installed runtime. The launcher discovers one local NeoDWM session. The profile uses separate pairing storage. Pair through USB reverse as above. Single-tap a workspace number to switch, double-tap the Workspace key to return. The Agent panel owns one NeoST window per slot (Claude Code, Codex, Pi, DSH). An empty slot with an installed CLI starts a new interactive CLI in ~/work. Selecting it again focuses that window. Existing unrelated terminals and historical sessions are outside this scope.
+Use bin/leo for a dry run or bin/leo --live in the installed runtime. The launcher discovers one local NeoDWM session. The profile uses separate pairing storage. Pair through USB reverse as above. Single-tap a workspace number to switch, double-tap the Workspace key to return. The Agent panel owns one NeoST window per slot (Claude Code, Codex, Pi, DSH). An empty slot with an installed CLI starts a new interactive CLI in ~/work. Selecting it again focuses that window. Existing unrelated terminals stay outside this scope.
 
-NeoDWM control IPC is read-only. The profile reads the configured bindings and uses the installed neodwm-focus-key and desktop_focus.py tools. A confirmed Agent response verifies the window and desktop only. For an explicit foreground integration test run node test/portable/leo.mjs from the checkout in an idle NeoDWM session with the release helper built and /opt/ana/bin on PATH. It temporarily switches to a free workspace and runs a Codex version probe.
+NeoDWM control IPC is read-only. The profile reads the configured bindings and uses the installed neodwm-focus-key and xprop tools. A confirmed Agent response verifies the window and desktop only. For an explicit foreground integration test run node test/portable/leo.mjs from the checkout in an idle NeoDWM session with the release helper built and /opt/ana/bin on PATH. It temporarily switches to a free workspace and runs a Codex version probe.
+
+## Leo R5.2
+
+Run NT9_PROJECT="$HOME/work/test" bin/leo --live to use the verified test project. Without a project, slots 5–8 resolve the newest readable saved session per CLI below ~/work at startup. They use isolated tmux socket nt9-leo. Codex uses the existing cx -s bridge. DSH uses dsh-tui. A focused window alone cannot guarantee the model is available. The session test opens real applications and leaves the four test sessions open for inspection.
+
+Compile the fixed Right Alt helper on Leo with cc native/portable/typeless.c -I/usr/include/libevdev-1.0 -levdev -o bin/nt9-voice. The Leo-only udev rule grants lanny read access to the named virtual switch. Typeless must be running with RightAlt enabled. Each hold edge sends one short pulse. PipeWire confirms the Typeless capture stream. A transcript depends on Typeless. Do not mix physical and phone dictation during a hold. The foreground test requires a synthetic English WAV in .transfer/voice.wav and a free virtual audio source name nt9mic. It temporarily switches the default input.
+
+Magic supports Firefox, Scratch, built-in phrases, explicit submit and custom text/shortcut tiles. Only text clipboard contents are restored. Avoid using Magic over rich clipboard data or sensitive windows. Some Mac-specific settings and actions remain unavailable.

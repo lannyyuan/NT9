@@ -1,3 +1,4 @@
+import {discover} from './leo-sessions.mjs';
 import {execFile,spawn} from 'node:child_process';
 import {promisify} from 'node:util';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -10,7 +11,7 @@ const ctl=async (...args)=>(await exec('/opt/ana/bin/neodwmctl',args.map(String)
 const reject=reason=>({status:'rejected',reason});
 const mask=n=>1<<(n-1);
 const valid=n=>Number.isInteger(n)&&n>=1&&n<=9;
-const names=[['claude','Claude Code'],['codex','Codex'],['pi','Pi'],['dsh','DSH']];
+const names=[['claude','Claude Code'],['codex','Codex'],['pi','Pi'],['dsh-tui','DSH']];
 const find=id=>[path.join(os.homedir(),'.local/bin',id),'/usr/bin/'+id].find(p=>{
  try{fs.accessSync(p,fs.constants.X_OK);return true}catch{return false}
 });
@@ -18,12 +19,29 @@ const keyHelper='/opt/ana/bin/neodwm-focus-key';
 export async function focusWindow(win){
   const row=JSON.parse(await ctl('sda')).entries.find(w=>w.win===win&&/^W[1-9]\.A[1-9]\d*$/.test(w.addr));
   if(!row)throw Error('No numbered SDA target');
-  await exec('/usr/bin/python3',['/opt/ana/bin/desktop_focus.py',row.addr,'--input-helper',keyHelper,'--neodwmctl','/opt/ana/bin/neodwmctl'],{timeout:5000});
+  const key=JSON.parse(await ctl('config')).keys.find(k=>k.cmd.cmd==='focus_stack'&&k.cmd.dir===1);
+  const visited=new Set();
+  for(let n=0;n<32;n++){
+    const s=JSON.parse(await ctl('state')).state;
+    if(!s.windows.some(w=>w.win===win&&w.visible)||visited.has(s.focused))break;
+    if(s.focused===win){
+      const {stdout}=await exec('/usr/bin/xprop',['-root','_NET_ACTIVE_WINDOW']);
+      if(Number(stdout.match(/0x[0-9a-f]+/i)?.[0])===win)return;
+      break;
+    }
+    visited.add(s.focused);
+    await exec(keyHelper,[key.chord],{timeout:1200});
+    await sleep(110);
+  }
+  throw Error('Window not active');
 }
 export class Leo {
   constructor(dry){
     this.dry=dry;
     this.apps=names.map(([id,name],i)=>({slot:i+1,id,name,bin:find(id),instance:'nt9-'+id}));
+  }
+  async init(){
+    this.apps.push(...await discover(this.apps));
   }
   async read(){
     const {state:s}=JSON.parse(await ctl('state'));
@@ -36,8 +54,8 @@ export class Leo {
     const agents=this.apps.map(a=>{
       const w=this.window(s,a);
       return {slot:a.slot,name:a.name,kind:'cli',icon:'agent',enabled:!!(w||a.bin),
-        reason:w||a.bin?null:'cli_missing',target:w?'WS '+(1+Math.log2(w.tags&-w.tags)):'',
-        do:w?'activate':'launch'};
+        reason:w||a.bin?null:'cli_missing',target:w?'WS '+(1+Math.log2(w.tags&-w.tags)):a.cwd?path.basename(a.cwd):'',
+        do:w?'activate':a.session?'resume':'launch',session:a.session?.slice(-8)};
     });
     return {agents,workspace:{count:9,current:s.curtag,direct:Array(9).fill(true),step:true}};
   }
@@ -62,8 +80,9 @@ export class Leo {
       let w=this.window(s,a);
       if(!w){
         if(!a.bin)return reject('cli_missing');
-        const child=spawn('/opt/ana/bin/neo-st',['-n',a.instance,'-t',a.name,'-e',a.bin],
-          {cwd:path.join(os.homedir(),'work'),stdio:'ignore',detached:true});
+        const argv=a.session?['/usr/bin/tmux','-L','nt9-leo','new-session','-A','-s',a.instance,a.bin,...a.args]:[a.bin];
+        const child=spawn('/opt/ana/bin/neo-st',['-n',a.instance,'-t',a.name,'-e',...argv],
+          {cwd:a.cwd||path.join(os.homedir(),'work'),stdio:'ignore',detached:true});
         let failed=false;
         child.on('error',()=>{failed=true});
         child.unref();

@@ -743,7 +743,7 @@ function inputRail(){
  const tags=mouse?['back','input.mid','op.right','input.left','key.dict']:['key.agent','key.ws','key.magic',enabled?'input.name':'key.del','key.dict'];
  const icons=mouse?['left','wheel','mouseR','mouseL','mic']:['robot','ws','magic',enabled?'keyboard':'del','mic'];
  document.querySelectorAll('.key').forEach((el,i)=>{
-  const unavailable=!!S?.portable&&(mouse?i===4:i!==3&&!(i===0&&S.portable.leo)&&!(i===1&&S.workspace?.step));
+  const unavailable=!!S?.portable&&(mouse?i===4&&!S.dictate?.mode:i!==3&&!([0,2].includes(i)&&S.portable.leo)&&!(i===4&&S.dictate?.mode)&&!(i===1&&S.workspace?.step));
   el.disabled=unavailable;
   el.style.opacity=unavailable?'.35':'';
   el.setAttribute('aria-disabled',!live||unavailable);
@@ -797,7 +797,7 @@ const tileApps={safari:'Safari',chrome:'Chrome',edge:'Edge',firefox:'Firefox',su
 const tileKeys={copy:'⌘ C',paste:'⌘ V',cut:'⌘ X',undo:'⌘ Z',redo:'⇧ ⌘ Z',all:'⌘ A',save:'⌘ S',find:'⌘ F',newTab:'⌘ T',refresh:'⌘ R',prev:'⌘ [',next:'⌘ ]',interrupt:'⌃ C',tab:'⇥',esc:'Esc',space:'␣',word:'⌥ ⌫',line:'⌘ ⌫'};
 function tileLabel(n){
  const tile=S?.prefs?.tiles?.[n-1];
- return tile?.name||tileApps[tile?.choice]||tileKeys[tile?.choice]||'＋'
+ return tile?.name||tileApps[tile?.choice]||(S?.portable?.leo?tileKeys[tile?.choice]?.replace('⌘','Ctrl'):tileKeys[tile?.choice])||'＋'
 }
 function customView(){
  return nine(n=>{

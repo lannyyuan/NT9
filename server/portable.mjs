@@ -1,3 +1,5 @@
+import {Magic} from './leo-magic.mjs';
+import {LeoVoice} from './leo-voice.mjs';
 import {Leo} from './leo.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -16,11 +18,23 @@ export class PortableActions {
       workspace: this.caps.step && this.helper.up ? {direct:Array(9).fill(false), step:true, count:null,current:null} : null,
       dictate: {mode:null,on:null,reason:'dictate_unset'}, autoSubmit:false,
       ...(this.leo ? await this.leo.snapshot().catch(()=>({agents:[],workspace:null})) : {}),
+      ...(this.magic?this.magic.info():{}),
+      ...(this.voice?.ready?{dictate:{mode:'hold',on:!!this.voice.on,reason:null}}:{}),
       portable: this.caps
     };
   }
   async run(m,stage,alive=()=>true) {
     if (!wellFormed(m)) return {status:'rejected',reason:'bad_request'};
+    if(this.leo&&/^(dictate$|magic\.|prefs\.|tile\.|browser\.|editor\.)/.test(m.action)){
+      if(this.leo.dry)return {status:'rejected',reason:'dry_run'};
+      if(m.action==='dictate'){
+        const on=m.phase==='press';
+        if(m.phase==='toggle'||!this.voice?.ready)return {status:'rejected',reason:'dictate_unset'};
+        if(on&&!alive())return {status:'rejected',reason:'offline'};
+        return await this.voice.set(on)?{status:'dispatched',detail:{sent:on?'start':'stop'}}:{status:'rejected',reason:'helper_down'};
+      }
+      try{return await this.magic.run(m,alive)}catch{return {status:'rejected',reason:'unavailable'}}
+    }
     if(this.leo && (m.action==='agent.select'||m.action.startsWith('ws.'))){
       try{
         const r=await this.leo.run(m,alive);
@@ -36,7 +50,7 @@ export class PortableActions {
     if (group === 'pad' && pad.has(cmd)) return this.helper.call(cmd,args);
     return {status:'rejected',reason:'unbound'};
   }
-  async linkLost() { await this.helper.call('dragEnd'); }
+  async linkLost() { await this.voice?.set(false);await this.helper.call('dragEnd'); }
 }
 
 export async function startPortable({dir, port=9909, live=false, leo=false}) {
@@ -45,6 +59,7 @@ export async function startPortable({dir, port=9909, live=false, leo=false}) {
   fs.accessSync(bin,fs.constants.X_OK);
   const helper = new Helper(bin,live?['--live']:['--dry-run']);
   const config = JSON.parse(fs.readFileSync(DEFAULT_CONFIG,'utf8'));
+  let voice;
   const devices = new Devices(ensureStateDir(dir));
   try {
     await new Promise((resolve,reject)=>{
@@ -59,6 +74,10 @@ export async function startPortable({dir, port=9909, live=false, leo=false}) {
     if(leo){
       actions.leo=new Leo(!live);
       await actions.leo.read();
+      await actions.leo.init();
+      actions.magic=new Magic(actions.leo,helper,dir,config);
+      actions.prefs=actions.magic.prefs;
+      if(live)actions.voice=voice=new LeoVoice();
       caps.leo=true;
       config.hostName='NT9 · Leo'+(live?'':' · DRY RUN');
       actions.recheck=async()=>true;
@@ -66,6 +85,6 @@ export async function startPortable({dir, port=9909, live=false, leo=false}) {
     const gw=await new Gateway({config,devices,actions}).listen(port);
     if(leo)actions.leo.changed=()=>gw.refresh();
     helper.on('event',()=>gw.refresh());
-    return {gw,devices,helper,async close(){try{await gw.close();}finally{helper.stop();}}};
-  } catch(e) { helper.stop(); throw e; }
+    return {gw,devices,helper,async close(){try{await gw.close();}finally{voice?.close();helper.stop();}}};
+  } catch(e) { voice?.close();helper.stop(); throw e; }
 }

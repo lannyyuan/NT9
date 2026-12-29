@@ -1,0 +1,38 @@
+#!/usr/bin/python3
+import gi,os,sys
+gi.require_version('Gtk','3.0')
+from gi.repository import Gtk,GLib
+GLib.set_prgname('nt9-editor')
+w=Gtk.Window(title='NT9 · Scratch')
+w.set_default_size(700,440)
+view=Gtk.TextView()
+view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+buf=view.get_buffer()
+def key(widget,event):
+    if event.state & 4 and event.keyval==115:
+        d=Gtk.FileChooserDialog(title='Save',parent=w,action=Gtk.FileChooserAction.SAVE)
+        d.add_buttons('Cancel',Gtk.ResponseType.CANCEL,'Save',Gtk.ResponseType.OK)
+        d.set_do_overwrite_confirmation(True)
+        if d.run()==Gtk.ResponseType.OK:
+            with open(d.get_filename(),'w') as f:f.write(buf.get_text(*buf.get_bounds(),True))
+            buf.set_modified(False)
+        d.destroy()
+        return True
+    return False
+def close(*args):
+    if not buf.get_modified():return False
+    d=Gtk.MessageDialog(transient_for=w,modal=True,message_type=Gtk.MessageType.QUESTION,buttons=Gtk.ButtonsType.YES_NO,text='Discard unsaved text?')
+    ok=d.run()==Gtk.ResponseType.YES
+    d.destroy()
+    return not ok
+w.connect('delete-event',close)
+w.connect('destroy',Gtk.main_quit)
+w.connect('key-press-event',key)
+w.add(view)
+w.show_all()
+view.grab_focus()
+if len(sys.argv)==2 and sys.argv[1]=='--probe':
+    def record(b):
+        print(repr(b.get_text(*b.get_bounds(),True))[:120],flush=True)
+    buf.connect('changed',record)
+Gtk.main()

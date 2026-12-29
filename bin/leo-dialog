@@ -1,0 +1,16 @@
+#!/usr/bin/python3
+import gi,sys
+gi.require_version('Gtk','3.0')
+from gi.repository import Gtk
+d=Gtk.Dialog(title='NT9 · Magic')
+d.add_buttons('Cancel',Gtk.ResponseType.CANCEL,'Save',Gtk.ResponseType.OK)
+box=d.get_content_area()
+box.add(Gtk.Label(label=sys.argv[1]))
+e=Gtk.Entry()
+e.set_width_chars(50)
+e.set_max_length(80)
+e.set_text(sys.argv[2])
+box.add(e)
+d.show_all()
+if d.run()!=Gtk.ResponseType.OK:sys.exit(1)
+print(e.get_text())

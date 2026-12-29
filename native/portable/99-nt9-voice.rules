@@ -1,0 +1,1 @@
+ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*", DEVPATH=="/devices/virtual/input/*", ATTRS{name}=="NT9 Dictation Switch", ENV{ID_INPUT_KEYBOARD}=="1", RUN+="/usr/bin/setfacl -m u:lanny:r-- $env{DEVNAME}"

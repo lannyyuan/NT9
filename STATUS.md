@@ -5,6 +5,7 @@ Updated 2026-12-28 (UTC+8) · [R4 Mac Host and phone client](docs/R4.md)
 Updated 2026-12-28 (UTC+8) · [输入、魔法键与听写](docs/R4.md)
 Updated 2026-12-29 (UTC+8) · R5 portable input preview. Reuse R4 pairing and test Rust adapters on Windows and Linux X11.
 Updated 2026-12-29 09:01 (UTC+8) · Leo / NeoDWM profile
+Updated 2026-12-29 09:42 (UTC+8) · Leo dictation, Magic and session recovery
 
 ## R4 · 输入与自定义（当前）
 
@@ -117,3 +118,8 @@ Created 2026-12-29 (UTC+8)
 Created 2026-12-29 09:01 (UTC+8)
 
 Installed bin/leo on Leo. Paired test client verified workspace 1 → 9, Codex version probe in NeoST, back to 1, recall of same window on 9 and restoration of original view and focus. Four CLI version probes passed. Chromium and WebKit verified Agent and workspace requests with simulated Leo capabilities. Physical phone and interactive Agent sessions pending.
+
+## Leo R5.2
+Created 2026-12-29 09:42 (UTC+8)
+
+Restored Claude, Codex via cx -s, Pi and DSH TUI histories under ~/work/test, checked terminal content and closed test panes. No paid inference or current provider readiness tested. Verified Magic insert, explicit submit and a custom key. Two synthetic dictations reached GTK Scratch on the physical desktop. Final run recorded 7.712 s and 29 characters. Restored input, workspace and focus. MI 8 acceptance deferred by Owner. Mac regression 84 passed, 1 Linux-only skipped.
