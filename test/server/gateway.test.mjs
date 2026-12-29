@@ -37,6 +37,23 @@ test('serves the page and offline worker only, on loopback, with a strict policy
   for (const p of ['/docs/', '/STATUS.md', '/config/default.json', '/../package.json', '/.nt9/devices.json', '/test/', '/index.html', '/?x']) assert.equal((await get(gw, p)).code, 404, p);
   assert.equal((await get(gw, '/', { host: 'evil.example' })).code, 421); assert.equal((await get(gw, '/', {}, 'POST')).code, 405);
 });
+test('desktop loss at login leaves the gateway and original pairing reusable', async t => {
+  const {gw,devices} = await rig(t);
+  const p = new Phone(gw), id = await p.pair(gw,devices.newCode());
+  const state = gw.actions.state;
+  gw.actions.state = async () => { throw Error('NeoDWM unavailable'); };
+  const seen = [];
+  gw.on('fault', e => seen.push(e.message));
+  const receive = p.type.bind(p);
+  p.type = kind => receive(kind === 'ready' ? 'bye' : kind);
+  assert.equal((await p.auth(id)).reason,'shutdown');
+  assert.deepEqual(seen,['NeoDWM unavailable']);
+  assert.equal(gw.active,null);
+  gw.actions.state = state;
+  const next = new Phone(gw);
+  assert.equal((await next.auth(id)).type,'ready');
+});
+
 test('refuses wrong origin, wrong host and plain HTTP off loopback', async t => {
   const { gw } = await rig(t);
   for (const o of [{ origin: 'http://evil.example' }, { origin: 'null' }, { origin: `https://127.0.0.1:${gw.port}` }, { host: 'evil.example' }, { host: `localhost:${gw.port}` }, { path: '/other' }]) { const p = new Phone(gw, o); await assert.rejects(p.type('challenge'), /40[34]/, JSON.stringify(o)); }

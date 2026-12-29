@@ -207,7 +207,15 @@ export class Gateway extends EventEmitter {
     c.rate = new Bucket(this.limits.burst, this.limits.perSecond, this.now); c.moves = new Bucket(this.limits.moveBurst, this.limits.movePerSecond, this.now);
     c.skew = [Infinity, Infinity]; c.skewAt = this.now();
     this.deadline(c, this.limits.idleMs, 'idle');
-    const state = {...await this.actions.state(), layout:readNames(this.workspaceFile)};
+    let state;
+    try {
+      state = {...await this.actions.state(), layout:readNames(this.workspaceFile)};
+    } catch (error) {
+      // A desktop can exit while the phone is connecting. Keep the listener and pairing.
+      this.emit('fault', error);
+      if (!c.gone) this.bye(c, 'shutdown');
+      return;
+    }
     if (c.gone) return;
     this.send(c, { type: 'ready', conn: c.id, host: this.config.hostName, timing: this.config.timing, state });
     this.emit('online', d);
