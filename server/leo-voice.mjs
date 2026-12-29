@@ -3,6 +3,7 @@ import {setTimeout as wait} from 'node:timers/promises';
 import {spawn,execFile} from 'node:child_process';
 import readline from 'node:readline';
 import fs from 'node:fs';
+import {hostKeys,pulses} from './host-keys.mjs';
 import {ROOT} from './config.mjs';
 const exec=promisify(execFile);
 async function recording(){
@@ -11,6 +12,9 @@ async function recording(){
 }
 export class LeoVoice {
   constructor(){
+    const keys=hostKeys('leo');
+    this.shortcut=()=>keys({hotkey:'rightalt'}).hotkey;
+    this.shortcut();
     this.proc=spawn(ROOT+'/bin/nt9-voice',[],{stdio:['pipe','pipe','ignore']});
     this.proc.stdin.on('error',()=>{});
     const down=()=>{this.ready=false;this.pending?.(false)};
@@ -33,7 +37,8 @@ export class LeoVoice {
       const pulse=()=>new Promise(resolve=>{
         const timer=setTimeout(()=>{this.proc.stdin.end();this.ready=false;resolve(false)},900);
         this.pending=value=>{clearTimeout(timer);this.pending=null;resolve(value)};
-        this.proc.stdin.write('t');
+        if(on)this.bound=this.shortcut();
+        this.proc.stdin.write(pulses.get(this.bound||this.shortcut()));
       });
       if(!await pulse())return false;
       this.on=true;
