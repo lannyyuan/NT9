@@ -36,6 +36,12 @@ for(const engine of [chromium,webkit])test('R6 '+engine.name(),async t=>{
  assert.equal(readNames(workspaceFile).names[1],'开发 <A>');
  await p.reload();await p.waitForSelector('#app.live');await tap('[data-key="1"]');
  assert.equal(await p.locator('.space6.cur strong').textContent(),'开发 <A>');
+ await tap('#gear');await tap('[data-row="3"]');
+ assert.equal(await p.locator('#hosts6 [aria-current] span').textContent(),'Leo');
+ assert.equal(await p.locator('[data-path]').count(),0);
+ await tap('#prefBack');await tap('[data-row="2"]');
+ await p.waitForSelector('[data-path="usb"]');await tap('#pickHost6');await p.waitForSelector('#hosts6');
+ await tap('#prefBack');await p.waitForSelector('[data-path="usb"]');await tap('#close');
  await tap('#gear');await tap('[data-row="0"]');await tap('[data-theme="warm"]:is(button)');await tap('#done6');await tap('#close');
  assert.equal(await p.locator('html').getAttribute('data-theme'),'warm');
  // Replay touch timestamps without depending on Playwright's frame stability timeout.

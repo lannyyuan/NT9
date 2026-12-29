@@ -46,8 +46,37 @@
    $('#micInfo').textContent=$('#setupPhone').classList.contains('on')?t('mic.usePhone'):L('使用主机麦克风','Use host microphone');
   }
  };
+ // USB forwards are separate origins. Never carry credentials or pairing fragments across them.
+ const usbHosts=new Map([['9910','Mac M4'],['9911','Leo']]);
+ const currentName=()=>hostName||(localHost&&usbHosts.get(location.port))||location.host;
+ function hosts6(back){
+  const entries=[[location.origin,currentName()]];
+  if(localHost&&usbHosts.has(location.port))for(const [port,label] of usbHosts){
+   if(port!==location.port)entries.push(['http://'+location.hostname+':'+port,label]);
+  }
+  prefsOpen(prefTitle('Host',true)+'<div class="list6" id="hosts6">'+entries.map(([origin,label],i)=>
+   '<button data-host6="'+i+'"'+(i?'':' aria-current="true"')+'><span>'+esc(label)+'</span><small>'+
+   esc(i?new URL(origin).host:(live?'✓ '+L('已连接','Connected'):t('offline')))+' </small>'+(i?'›':'')+'</button>').join('')+'</div>',{
+    '#prefBack':back,'#close':leavePrefs,
+    '[data-host6]':b=>{
+     const i=Number(b.dataset.host6);
+     if(!i){leavePrefs();return}
+     location.assign(entries[i][0]+'/r6');
+    }
+   });
+ }
+ function hostButton(parent,back){
+  if(!parent)return;
+  const b=document.createElement('button');
+  b.id='pickHost6';b.textContent='Host · '+currentName()+' ›';
+  b.onclick=()=>hosts6(back);parent.prepend(b);
+ }
+ const pairSheet=sheetPair;
+ sheetPair=(msg)=>{pairSheet(msg);hostButton(sheet.querySelector('div'),()=>sheetPair(msg))};
+ $('#host').onclick=()=>hosts6(leavePrefs);
  advanced=(cat,...args)=>{
   old.advanced(cat,...args);
+  if(cat==='link')hostButton(sheet.querySelector('article'),()=>advanced('link'));
   if(S?.portable&&$('#hostMic')){
    $('#hostMic').textContent=hostName;
    $('#phoneMic').hidden=$('#micTest').hidden=!S.phoneAudio;
@@ -221,7 +250,7 @@
    [L('主题','Theme'),t('theme.'+theme),()=>appearance(true)],
    [L('语言','Language'),NATIVE[LANGS.indexOf(lang)],()=>appearance(false)],
    [t('cat.link'),live?mediumLabel():t('offline'),()=>advanced('link')],
-   ['Host',hostName||'—',()=>advanced('link')],
+   ['Host',currentName(),()=>hosts6(sheetSettings)],
    [t('key.dict'),store.get('phoneMic')==='1'?t('phone'):hostName,()=>advanced('sound')],
    [L('个性化','Personalize'),t('cat.cursor')+' · '+t('cat.keys'),()=>advanced('cursor')],
    [t('adv'),t('cat.general'),()=>advanced('general')]
