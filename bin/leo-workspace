@@ -1,0 +1,17 @@
+#!/usr/bin/python3
+"""Keep imports warm. The desktop's helper still checks each chord before use."""
+import json,runpy,sys,subprocess
+helper='/opt/ana/bin/neodwm-focus-key'
+main=runpy.run_path(helper)['main']
+for line in sys.stdin:
+    try:
+        slot=int(line)
+        if not 1<=slot<=9: raise ValueError()
+        cfg=json.loads(subprocess.check_output(['/opt/ana/bin/neodwmctl','config'],timeout=.7))
+        if cfg.get('ok') is not True: raise ValueError()
+        chord=next(k['chord'] for k in cfg['keys'] if k['cmd'].get('cmd')=='view' and k['cmd'].get('tags')==1<<(slot-1))
+        sys.argv=[helper,chord]
+        main()
+        print('ok',flush=True)
+    except Exception:
+        print('failed',flush=True)

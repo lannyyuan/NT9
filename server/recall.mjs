@@ -105,7 +105,13 @@ export class Recall extends EventEmitter {
   // ---- passive watching ----
 
   /** Something on the Mac may have changed. Waits until it settles, so windows merely passed through are not recorded. */
-  poke() { clearTimeout(this.settling); this.settling = setTimeout(() => this.watch(), this.settleMs); this.settling.unref?.(); }
+  poke(heartbeat = false) {
+    // USB pings arrive every 750 ms, faster than the focus debounce interval.
+    if (this.stopped || (heartbeat && this.settling)) return;
+    clearTimeout(this.settling);
+    this.settling = setTimeout(() => { this.settling = null; this.watch(); }, this.settleMs);
+    this.settling.unref?.();
+  }
   async watch() {
     if (this.disabled?.() || this.busy || this.want || this.watching || this.stopped) return;
     this.watching = true;

@@ -1,0 +1,89 @@
+#!/usr/bin/python3
+"""Paint NT9 feedback into X11 frames even when remote viewers omit the cursor."""
+import math
+import os
+import gi
+import cairo
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
+
+win = Gtk.Window(type=Gtk.WindowType.POPUP)
+win.set_title("NT9 Remote Cursor")
+win.set_accept_focus(False)
+win.set_focus_on_map(False)
+win.set_app_paintable(True)
+win.set_default_size(72, 72)
+win.realize()
+win.input_shape_combine_region(cairo.Region())
+pointer = win.get_display().get_default_seat().get_pointer()
+hide_id = pulse_id = 0
+dragging = pulse = False
+
+
+def paint(_widget, cr):
+    radii = [12, 30] if pulse else [17, 23] if dragging else [17]
+    for radius in radii:
+        for width, color in [(7, (0,0,0)), (5, (1,1,1)), (3, (1,.12,.21))]:
+            cr.arc(36, 36, radius, 0, 2 * math.pi)
+            cr.set_source_rgb(*color)
+            cr.set_line_width(width)
+            cr.stroke()
+    return True
+
+
+def show():
+    # Bounding shape works on non-composited NeoDWM too. Input shape stays empty.
+    mask = cairo.ImageSurface(cairo.FORMAT_A1, 72, 72)
+    paint(None, cairo.Context(mask))
+    win.shape_combine_region(Gdk.cairo_region_create_from_surface(mask))
+    _, x, y = pointer.get_position()
+    win.move(x - 36, y - 36)
+    win.show()
+    win.queue_draw()
+
+
+def settle():
+    global pulse, pulse_id
+    pulse_id = 0
+    pulse = False
+    show()
+    return False
+
+
+def hide():
+    global hide_id
+    hide_id = 0
+    win.hide()
+    return False
+
+
+def update(_fd, _condition):
+    global hide_id, pulse_id, pulse, dragging
+    data = os.read(0, 4096)
+    if not data:
+        Gtk.main_quit()
+        return False
+    if hide_id:
+        GLib.source_remove(hide_id)
+    for op in data:
+        if op in b'hdcu':
+            if pulse_id:
+                GLib.source_remove(pulse_id)
+                pulse_id = 0
+            dragging = op == ord('d')
+            pulse = op == ord('c')
+    if data.endswith(b'h'):
+        hide()
+        return True
+    if pulse and not pulse_id:
+        pulse_id = GLib.timeout_add(220, settle)
+    show()
+    hide_id = GLib.timeout_add(2000, hide)
+    return True
+
+
+win.connect("draw", paint)
+GLib.io_add_watch(0, GLib.IO_IN | GLib.IO_HUP, update)
+Gtk.main()

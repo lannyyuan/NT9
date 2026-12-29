@@ -89,7 +89,7 @@ async function start() {
     say(`配对地址  ${link}\n配对码    ${code}（${PAIR_TTL / 1000} 秒内有效，只能用一次）`);
     return { link, code };
   }
-  const status = () => ({ url, usb:!!opt.usb, bluetooth:ble?.status??'off', transport:gw.active?.ws.transport??(gw.active?(gw.active.origin.startsWith('https:')?'lan':'loopback'):null), lan: !!opt.lan, dryRun: opt['dry-run'], dictate:actions.dictationKeys(), active: gw.active?.device?.name ?? null, waiting: gw.waiting && { name: gw.waiting.name, check: gw.waiting.check }, devices: devices.list.map(({ id, name, paired }) => ({ id, name, paired })) });
+  const status = () => ({ url, usb:!!opt.usb, bluetooth:ble?.status??'off', transport:gw.active?.ws.transport??(gw.active?(gw.active.returning||gw.active.origin.startsWith('https:')?'lan':'loopback'):null), lan: !!opt.lan, dryRun: opt['dry-run'], dictate:actions.dictationKeys(), active: gw.active?.device?.name ?? null, waiting: gw.waiting && { name: gw.waiting.name, check: gw.waiting.check }, devices: devices.list.map(({ id, name, paired }) => ({ id, name, paired })) });
   const show = s => { say(`地址 ${s.url}${s.dryRun ? '（演练模式）' : ''}\n当前连接：${s.active ?? '无'}`); if (s.waiting) say(`等待确认：${s.waiting.name}，核对数字 ${s.waiting.check}`); for (const d of s.devices) say(`  已配对 ${d.id}  ${d.name}  ${d.paired}`); };
   let stopping = false;
   async function stop() { if (stopping) return; stopping = true; say('正在停止…'); ble?.stop(); await gw.close(); helper.stop(); ctl.close(); fs.rmSync(sock, { force: true }); setTimeout(() => process.exit(0), 150); }

@@ -36,6 +36,19 @@ for(const engine of [chromium,webkit])test('R6 '+engine.name(),async t=>{
  assert.equal(readNames(workspaceFile).names[1],'开发 <A>');
  await p.reload();await p.waitForSelector('#app.live');await tap('[data-key="1"]');
  assert.equal(await p.locator('.space6.cur strong').textContent(),'开发 <A>');
+  // A screen-off resumes the active workspace without replaying any action.
+ await p.evaluate(()=>{
+   Object.defineProperty(document,'hidden',{configurable:true,value:true});
+   document.dispatchEvent(new Event('visibilitychange'));
+ });
+ await p.waitForFunction(()=>!live);
+ await p.evaluate(()=>{
+   delete document.hidden;
+   document.dispatchEvent(new Event('visibilitychange'));
+ });
+ await p.waitForFunction(()=>live);
+ assert.equal(await p.evaluate(()=>mode),'ws');
+ assert.equal(calls.length,0);
  await tap('#gear');await tap('[data-row="3"]');
  assert.equal(await p.locator('#hosts6 [aria-current] span').textContent(),'Leo');
  assert.equal(await p.locator('[data-path]').count(),0);

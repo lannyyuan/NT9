@@ -1,0 +1,34 @@
+#!/usr/bin/python3
+import gi, sys, json
+gi.require_version('Gtk','3.0')
+from gi.repository import Gtk, GLib
+m=json.load(sys.stdin)
+verify=m['verify']
+win=Gtk.Dialog(title='NT9 · Leo')
+win.set_keep_above(True)
+win.set_position(Gtk.WindowPosition.CENTER)
+win.set_default_size(440,230)
+win.set_border_width(18)
+box=win.get_content_area()
+box.set_spacing(12)
+def label(text,size):
+    item=Gtk.Label()
+    item.set_markup('<span size="'+str(size*1024)+'">'+GLib.markup_escape_text(text)+'</span>')
+    box.pack_start(item,False,False,0)
+label('核对手机上的 6 位数字' if verify else 'NT9  ·  Leo    /    手机配对',15)
+label(m['value'],32)
+if verify:
+    label('仅在本人发起配对且两端数字一致时允许。',11)
+    win.add_button('拒绝',Gtk.ResponseType.CANCEL)
+    win.add_button('一致，允许连接',Gtk.ResponseType.OK)
+    win.set_default_response(Gtk.ResponseType.CANCEL)
+else:
+    label('在手机上输入上方 8 位配对码 · 有效期 2 分钟',11)
+    label(m['addr'],11)
+    win.add_button('关闭',Gtk.ResponseType.CANCEL)
+    win.add_button('换一个配对码',Gtk.ResponseType.APPLY)
+GLib.timeout_add_seconds(58 if verify else 119,lambda:win.response(Gtk.ResponseType.CANCEL))
+win.show_all()
+answer=win.run()
+win.destroy()
+print('yes' if answer==Gtk.ResponseType.OK else 'refresh' if answer==Gtk.ResponseType.APPLY else 'cancel')

@@ -1,0 +1,243 @@
+#!/usr/bin/python3
+"""BlueZ peripheral for the NT9/1 newline bridge. stdout is protocol only."""
+import sys, os, base64, socket, uuid, collections, signal, time
+import dbus, dbus.service as service
+from dbus.mainloop.glib import DBusGMainLoop
+from gi.repository import GLib, GLibUnix
+DBusGMainLoop(set_as_default=True)
+bus=dbus.SystemBus()
+loop=GLib.MainLoop()
+blue='org.bluez'
+adapter='/org/bluez/hci0'
+root='/xyz/ana/nt9'
+svc=root+'/service0'
+agent_path='/xyz/ana/pair'
+adv_path='/xyz/ana/adv'
+props='org.freedesktop.DBus.Properties'
+om='org.freedesktop.DBus.ObjectManager'
+ch=blue+'.GattCharacteristic1'
+agent=blue+'.Agent1'
+adv=blue+'.LEAdvertisement1'
+def iface(path,name):
+    return dbus.Interface(bus.get_object(blue,path),blue+'.'+name)
+def emit(*a): print(*a,flush=True)
+def ident(n): return '7a2b110%d-85fe-43a9-bbc4-1e1917499431'%n
+def fail(msg='NotPermitted'):
+    raise dbus.exceptions.DBusException(msg,name=blue+'.Error.'+msg)
+class Object(service.Object):
+    def __init__(self,path,interface,**values):
+        self.interface=interface
+        self.values=values
+        super().__init__(bus,path)
+    @service.method(props,in_signature='s',out_signature='a{sv}')
+    def GetAll(self,interface):
+        if interface!=self.interface: fail()
+        return self.values
+    @service.method(props,in_signature='ss',out_signature='v')
+    def Get(self,interface,name): return self.GetAll(interface)[name]
+class App(service.Object):
+    @service.method(om,out_signature='a{oa{sa{sv}}}')
+    def GetManagedObjects(self):
+        return {o.__dbus_object_path__:{o.interface:o.values} for o in objects}
+class Advertisement(Object):
+    @service.method(adv)
+    def Release(self): emit('state','released')
+class Link:
+    sid=None
+    sock=None
+    watch=None
+    writer=None
+    def __init__(self):
+        self.out=collections.deque()
+        self.buf=bytearray()
+    def reset(self):
+        had_socket=bool(self.sock)
+        if self.sid: emit('down',self.sid)
+        self.sid=None
+        self.out.clear()
+        self.buf.clear()
+        for w in [self.watch,self.writer]:
+            if w: GLib.source_remove(w)
+        self.watch=self.writer=None
+        if self.sock: self.sock.close()
+        self.sock=None
+        if had_socket:GLib.timeout_add(120,renew_subscription)
+    def lost(self,*args):
+        self.watch=None
+        self.reset()
+        return False
+    def flush(self,*args):
+        while self.sock and self.out:
+            try: self.sock.send(self.out[0])
+            except BlockingIOError:
+                if not self.writer:
+                    self.writer=GLib.io_add_watch(self.sock.fileno(),GLib.IO_OUT,self.flush)
+                return True
+            except OSError:
+                self.writer=None
+                self.reset()
+                return False
+            self.out.popleft()
+        self.writer=None
+        return False
+    def send(self,data):
+        if len(data)+sum(map(len,self.out))>65536:
+            self.reset()
+            return
+        self.out.extend(data[i:i+self.size] for i in range(0,len(data),self.size))
+        if not self.writer:self.flush()
+link=Link()
+class Tx(Object):
+    @service.method(ch,in_signature='a{sv}',out_signature='hq')
+    def AcquireNotify(self,options):
+        if link.sock: fail('InProgress')
+        mtu=min(int(options.get('mtu',23)),517)
+        if mtu<23 or not options.get('device'): fail()
+        link.device=options['device']
+        link.size=min(512,mtu-3)
+        link.sock,peer=socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
+        link.sock.setblocking(False)
+        link.watch=GLib.io_add_watch(link.sock.fileno(),GLib.IO_HUP|GLib.IO_ERR,link.lost)
+        emit('state','subscribed')
+        return dbus.types.UnixFd(peer.fileno()),dbus.UInt16(mtu)
+class Rx(Object):
+    @service.method(ch,in_signature='aya{sv}',byte_arrays=True)
+    def WriteValue(self,value,options):
+        if not link.sock:
+            emit('state','missing-notify')
+            fail()
+        if link.device!=options.get('device') or options.get('offset',0):fail()
+        if not link.sid:
+            if bytes(value)!=b'NT9/1\n':fail()
+            link.sid=uuid.uuid4().hex
+            emit('up',link.sid,link.size)
+            return
+        link.buf.extend(value)
+        if len(link.buf)>2049:
+            link.reset()
+            fail('InvalidValueLength')
+        while 10 in link.buf:
+            line,_,link.buf=link.buf.partition(b'\n')
+            emit('rx',link.sid,base64.b64encode(line).decode())
+objects=[
+ Object(svc,blue+'.GattService1',UUID=ident(0),Primary=True),
+ Rx(svc+'/char0',ch,UUID=ident(1),Service=dbus.ObjectPath(svc),Flags=dbus.Array(['write','encrypt-write'],signature='s')),
+ Tx(svc+'/char1',ch,UUID=ident(2),Service=dbus.ObjectPath(svc),Flags=dbus.Array(['notify','encrypt-notify'],signature='s'),NotifyAcquired=False)]
+app=App(bus,root)
+ad=Advertisement(adv_path,adv,Type='peripheral',LocalName='NT9 Leo',ServiceUUIDs=dbus.Array([ident(0)],signature='s'))
+def error(e):
+    emit('state','error-'+e.get_dbus_name())
+    print(e,file=sys.stderr)
+    loop.quit()
+attempts=iter((2,4,8,16,30))
+def publish_error(e):
+    delay=next(attempts,None)
+    if delay is None:return error(e)
+    emit('state','advertise-retry-'+str(delay))
+    GLib.timeout_add_seconds(delay,publish)
+def publish():
+    iface(adapter,'LEAdvertisingManager1').RegisterAdvertisement(adv_path,{},reply_handler=lambda:emit('state','advertising'),error_handler=publish_error)
+def renew_subscription():
+    # A bonded central can restore its CCC without BlueZ handing us a new
+    # AcquireNotify fd. Discard the old registration, never reuse a stale fd.
+    if link.sock:return False
+    gatt=iface(adapter,'GattManager1')
+    def again():
+        gatt.RegisterApplication(root,{},reply_handler=lambda:emit('state','ready'),error_handler=error)
+    gatt.UnregisterApplication(root,reply_handler=again,error_handler=error)
+    return False
+def stop(*args):
+    link.reset()
+    loop.quit()
+    return False
+pending=bytearray()
+def read(fd,condition):
+    data=os.read(fd,65536)
+    if not data:return stop()
+    pending.extend(data)
+    while 10 in pending:
+        i=pending.index(10)
+        line=bytes(pending[:i]).decode()
+        del pending[:i+1]
+        if line=='arm':
+            arm()
+            continue
+        sid,_,body=line.partition(' ')
+        if sid!=link.sid:continue
+        if body=='close':link.reset()
+        else:link.send(base64.b64decode(body)+b'\n')
+    return True
+# Request a temporary pairing agent only from a live NT9 controller.
+manager=iface('/org/bluez','AgentManager1')
+class PairAgent(service.Object):
+    registered=False
+    dialog=None
+    timer=None
+    def cancel(self):
+        if self.dialog:self.dialog.response(-6)
+    @service.method(agent)
+    def Release(self):
+        self.registered=False
+        self.cancel()
+    @service.method(agent)
+    def Cancel(self): self.cancel()
+    @service.method(agent,in_signature='ou',sender_keyword='sender',async_callbacks=('ok','bad'))
+    def RequestConfirmation(self,device,passkey,ok,bad,sender=None):
+        if sender!=bus.get_name_owner(blue) or not self.registered or self.dialog:
+            bad(dbus.exceptions.DBusException('Rejected',name=blue+'.Error.Rejected'))
+            return
+        import gi
+        gi.require_version('Gtk','3.0')
+        from gi.repository import Gtk
+        d=self.dialog=Gtk.Dialog(title='ANA · Bluetooth')
+        d.set_keep_above(True)
+        d.set_position(Gtk.WindowPosition.CENTER)
+        d.set_border_width(18)
+        d.add_buttons('拒绝',Gtk.ResponseType.CANCEL,'数字一致，配对',Gtk.ResponseType.OK)
+        d.set_default_response(Gtk.ResponseType.CANCEL)
+        box=d.get_content_area()
+        box.set_spacing(14)
+        box.add(Gtk.Label(label='蓝牙配对 · 请核对手机上显示的数字'))
+        number=Gtk.Label()
+        number.set_markup('<span size="32000"><b>%06d</b></span>'%passkey)
+        box.add(number)
+        box.add(Gtk.Label(label=str(device).split('dev_')[-1].replace('_',':')))
+        def answer(_,response):
+            if self.dialog is not d:return
+            self.dialog=None
+            d.destroy()
+            if response==Gtk.ResponseType.OK:ok()
+            else:bad(dbus.exceptions.DBusException('Rejected',name=blue+'.Error.Rejected'))
+        d.connect('response',answer)
+        d.show_all()
+        emit('state','confirming')
+    @service.method(agent,in_signature='o')
+    def RequestAuthorization(self,device):fail('Rejected')
+    @service.method(agent,in_signature='os')
+    def AuthorizeService(self,device,uuid):fail('Rejected')
+pair=PairAgent(bus,agent_path)
+def disarm():
+    pair.timer=None
+    pair.cancel()
+    if pair.registered:
+        try:manager.UnregisterAgent(agent_path)
+        except dbus.DBusException:pass
+        pair.registered=False
+    return False
+def arm():
+    try:
+        if not pair.registered:
+            manager.RegisterAgent(agent_path,'DisplayYesNo')
+            pair.registered=True
+            manager.RequestDefaultAgent(agent_path)
+        if pair.timer:GLib.source_remove(pair.timer)
+        pair.timer=GLib.timeout_add_seconds(65,disarm)
+        emit('state','pairable')
+    except dbus.DBusException as e:
+        disarm()
+        print(e,file=sys.stderr)
+iface(adapter,'GattManager1').RegisterApplication(root,{},reply_handler=publish,error_handler=error)
+GLib.io_add_watch(0,GLib.IO_IN|GLib.IO_HUP,read)
+GLibUnix.signal_add(GLib.PRIORITY_DEFAULT,signal.SIGTERM,stop)
+loop.run()
+disarm()

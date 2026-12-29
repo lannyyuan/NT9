@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url';
 import {discover} from './leo-sessions.mjs';
 import {execFile,spawn} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -59,14 +60,48 @@ export class Leo {
     });
     return {agents,workspace:{counts:Array.from({length:9},(_,i)=>s.windows.filter(w=>w.tags & (1<<i)).length),count:9,current:s.curtag,direct:Array(9).fill(true),step:true}};
   }
+  stopWorker(){
+    const child=this.keyWorker;
+    this.keyWorker=null;
+    child?.kill();
+  }
+  async desktopKey(n){
+    if(this.keyPending||!valid(n))return false;
+    let child=this.keyWorker;
+    if(!child){
+      child=this.keyWorker=spawn(fileURLToPath(new URL('../bin/leo-workspace',import.meta.url)),[],{stdio:['pipe','pipe','ignore']});
+      const lost=()=>{
+        if(this.keyWorker===child)this.stopWorker();
+        if(this.keyPending?.child===child)this.keyPending.done(false);
+      };
+      child.once('error',lost).once('exit',lost);
+      child.stdin.on('error',lost);
+      let line='';
+      child.stdout.on('data',chunk=>{
+        line+=chunk;
+        if(line.includes('\n')){
+          if(this.keyPending?.child===child)this.keyPending.done(line==='ok\n');
+          line='';
+        }
+      });
+    }
+    return new Promise(resolve=>{
+      const done=ok=>{clearTimeout(timeout);this.keyPending=null;resolve(ok)};
+      const timeout=setTimeout(()=>{this.stopWorker();done(false)},1500);
+      this.keyPending={child,done};
+      child.stdin.write(n+'\n');
+    });
+  }
   async switchTo(s,n){
     if(!valid(n))return false;
     if(s.view===mask(n))return true;
-    const key=JSON.parse(await ctl('config')).keys.find(k=>k.cmd.cmd==='view'&&k.cmd.tags===mask(n));
-    if(!key)return false;
-    await exec(keyHelper,[key.chord],{timeout:1500});
-    await sleep(90);
-    if((await this.read()).view!==mask(n))return false;
+    if(!await this.desktopKey(n))return false;
+    // Check the actual DWM view immediately. Allow slow X11 commits to settle.
+    for(const delay of [0,10,20,30,35]){
+      if(delay)await sleep(delay);
+      if((await this.read()).view===mask(n))break;
+      if(delay===35)return false;
+    }
     this.previous=valid(s.curtag)?s.curtag:null;
     return true;
   }

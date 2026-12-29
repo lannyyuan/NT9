@@ -8,7 +8,7 @@ export function isPairNotice(text,since){
  const time=Number(text.match(/mUpdateTimeMs=(\d+)/)?.[1]);
  return time>=since && /pkg=com\.android\.settings /.test(text)
   && text.includes('channel=bluetooth_notification_channel')
-  && /android\.text=String \((?:点按即可与“NT9”配对。|Tap to pair with [“"]?NT9[”"]?\.?)\)/i.test(text);
+  && /android\.text=String \((?:点按即可与“NT9(?: Leo)?”配对。|Tap to pair with [“"]?NT9(?: Leo)?[”"]?\.?)\)/i.test(text);
 }
 export function enablePairHelp(gw,log,call=adb,pause=sleep){
  let running=false, last=0;
@@ -20,7 +20,7 @@ export function enablePairHelp(gw,log,call=adb,pause=sleep){
    if(rows.length!==1)return;
    const serial=rows[0].split(/\s/)[0];
    const phone=(...args)=>call('-s',serial,...args);
-   const bound=(await phone('reverse','--list')).split('\n').some(l=>l.trim().endsWith(' tcp:'+gw.port+' tcp:'+gw.port));
+   const bound=(await phone('reverse','--list')).split('\n').some(l=>l.trim().endsWith(' tcp:'+(gw.usb?.listening&&process.env.NT9_USB_FORWARD_PORT||gw.port)+' tcp:'+gw.port));
    if(!bound)return;
    const since=Number(await phone('shell','date +%s'))*1000-1000;
    if(!Number.isFinite(since)||since<=0)return;

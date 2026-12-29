@@ -49,9 +49,9 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     return { mac, recall: actions.recall, page, helper, gw, devices, ev, key, hold, mode, sent, errors, url, ctx, tick, at: () => now, skip: ms => { now += ms; } };
   }
 
-  await t.test('USB loss authenticates saved BLE without chooser or action replay',async st=>{
+  for(const payload of [undefined,185])await t.test('USB loss authenticates saved BLE without chooser or action replay '+(payload||'legacy'),async st=>{
     const {page,gw,sent,errors}=await rig(st,{clock:false});
-    const link=new EventEmitter();link.readyState=1;
+    const link=new EventEmitter();link.readyState=1;link.blePayload=payload;
     link.close=link.terminate=()=>{if(link.readyState===1){link.readyState=3;link.emit('close')}};
     st.after(()=>link.close());
     link.send=data=>page.evaluate(s=>window.notify(s),data).catch(()=>link.close());
@@ -61,17 +61,30 @@ for (const [name, type] of [['chromium', chromium], ['webkit', webkit]]) test(na
     });
     await page.evaluate(()=>{
       const d=new EventTarget(),tx=new EventTarget();d.id='trusted';
-      window.picks=0;
+      window.picks=0;window.maxWrite=0;
       Object.defineProperty(navigator,'bluetooth',{value:{requestDevice:async()=>{picks++;throw Error()}}});
       window.notify=s=>{tx.value=new TextEncoder().encode(s+'\n');tx.dispatchEvent(new Event('characteristicvaluechanged'))};
       let buf='';tx.startNotifications=async()=>{};
-      tx.writeValueWithResponse=async b=>{buf+=new TextDecoder().decode(b);if(buf.endsWith('\n')){const line=buf.trim();buf='';await window.bleLine(line)}};
+      tx.writeValueWithResponse=async b=>{window.maxWrite=Math.max(window.maxWrite,b.length);buf+=new TextDecoder().decode(b);if(buf.endsWith('\n')){const line=buf.trim();buf='';await window.bleLine(line)}};
       d.gatt={connect:async()=>({getPrimaryService:async()=>({getCharacteristic:async()=>tx})}),disconnect(){}};
       btDevice=d;store.set('blePeer',d.id);store.set('preferBLE','0');
     });
     for(const w of gw.wss.clients)w.terminate();
     await page.waitForFunction(()=>live&&medium==='ble',null,{timeout:4000});
+    const size=await page.evaluate(()=>window.maxWrite);
+    assert.ok(size<=(payload||20));
+    assert.equal(size>20,!!payload);
     assert.equal(gw.active.origin,'nt9:ble:v1');
+    // The loopback listener is still reachable. A foreign gateway must not
+    // take over, then the same gateway should restore USB without a tap.
+    const tag=gw.usbTag;
+    gw.usbTag='another-gateway';
+    await page.waitForTimeout(1850);
+    assert.equal(gw.active.origin,'nt9:ble:v1');
+    gw.usbTag=tag;
+    await page.waitForFunction(()=>live&&medium==='usb',null,{timeout:5000});
+    assert.notEqual(gw.active.origin,'nt9:ble:v1');
+    assert.equal(await page.evaluate(()=>store.get('preferBLE')),'0');
     assert.equal(await page.evaluate(()=>picks),0);assert.deepEqual(sent(),[]);assert.deepEqual(errors,[]);
   });
   await t.test('USB loss with missing grant offers a tap, never opens picker automatically',async st=>{

@@ -1,12 +1,19 @@
-# Virtual NT9 R4
+# Virtual NT9 R6.4
+Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 
 [English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
-Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · 输入 / 自定义 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
+Updated 2026-12-29 (UTC+8) · R6.4 · Mac M4 / Leo / Mi 8
 
-把闲置手机变成 Mac 的五键遥控键盘。横屏网页可找回智能体会话、切换桌面、打开应用、移动指针和控制听写。操作由 Mac 上的本地 Host 执行。
+把闲置手机变成 Mac 或 Leo（Linux）的五键遥控器。打开 `/r6/` 进入新版 Agent 航显牌。左侧直达已打开的桌面应用，横滑每行可浏览更多终端，点「恢复」可重新进入已保存的会话。旧布局保留在 `/r6`。
+
+[**小米 8 实测 · 航显牌与会话恢复**](docs/R6.4.md)
+
+![NT9 C1.1 · Mi 8](docs/screenshots/r64-agent.png)
+
+## R4 · Archive
 
 [快速开始](#quick-start) · [R4 源码与验证][r4]
 

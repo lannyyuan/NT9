@@ -19,13 +19,13 @@ class Bucket {
   constructor(size, rate, now) { Object.assign(this, { size, rate, now, left: size, at: now() }); }
   take() { const t = this.now(); this.left = Math.min(this.size, this.left + (t - this.at) / 1000 * this.rate); this.at = t; return this.left >= 1 ? (this.left--, true) : false; }
 }
-const pageHeaders = (html, hosts, tls) => {
+const pageHeaders = (html, hosts, tls, fallback='') => {
   const hash = tag => [...html.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, 'g'))].map(m => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
   return {
     'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer',
     'cross-origin-opener-policy': 'same-origin', 'cross-origin-resource-policy': 'same-origin',
     // Style attributes are not used; the timer width is set from script, which CSP allows.
-    'content-security-policy': `default-src 'none'; script-src ${hash('script')}; style-src ${hash('style')}; img-src data:; worker-src 'self'; connect-src ${hosts.map(h => `${tls ? 'wss' : 'ws'}://${h}`).join(' ')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+    'content-security-policy': `default-src 'none'; script-src ${hash('script')}; style-src ${hash('style')}; img-src data:; worker-src 'self'; connect-src 'self' ${fallback} ${hosts.map(h => `${tls ? 'wss' : 'ws'}://${h}`).join(' ')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
   };
 };
 
@@ -36,6 +36,7 @@ export class Gateway extends EventEmitter {
     Object.assign(this, { now: Date.now, ...o, limits: { ...LIMITS, ...o.limits } });
     this.actions.recall?.on('change', recall => { if (this.active?.id) this.send(this.active, { type: 'recall', recall }); }).on('fault', e => this.emit('fault', e));
     this.audio=microphone(o.micBin,this.actions,(c,m)=>this.send(c,m));
+    this.usbTag=crypto.randomBytes(12).toString('base64url');
     this.active = null; this.waiting = null; this.html = fs.readFileSync(path.join(ROOT, 'client', 'index.html'), 'utf8');
   }
   listen(port, address = '127.0.0.1') {
@@ -69,7 +70,9 @@ export class Gateway extends EventEmitter {
     const origins=hosts.map(h=>'http://'+h);
     // Different browser origins, one pairing registry and one active controller.
     const html=this.html.replace('<head>', '<head><meta name="nt9-lan" content="'+this.origins[0]+'">');
-    const local={hosts,origins,html,usbPort:forward||this.port,headers:pageHeaders(html,hosts,false)};
+    this.usbOrigin='http://localhost:'+(forward||this.port);
+    const gateway=this;
+    const local={hosts,origins,html,lanWS:'wss://'+this.hosts[0],get usbTag(){return gateway.usbTag},usbPort:forward||this.port,headers:pageHeaders(html,hosts,false)};
     const usb=http.createServer((q,r)=>this.page.call(local,q,r));
     usb.on('upgrade',(q,s,h)=>this.upgrade(q,s,h,local));
     await new Promise((ok,no)=>usb.once('error',no).listen(this.port,'127.0.0.1',ok));
@@ -78,8 +81,14 @@ export class Gateway extends EventEmitter {
   page(q, r) {
     q.resume();
     if (!this.hosts.includes(q.headers.host)) { r.writeHead(421).end(); return; }
+    if (!this.tls && q.url==='/nt9-link' && q.method==='HEAD') {
+      // An established ADB stream may outlive its reverse mapping.
+      r.writeHead(204,{'connection':'close','cache-control':'no-store','x-nt9-link':this.usbTag}).end(); return;
+    }
     if (q.url === '/nt9-sw.js' && q.method==='GET') {
-      const version=crypto.createHash('sha256').update(this.html).digest('hex').slice(0,16);
+      const digest=crypto.createHash('sha256').update(this.html);
+      for(const file of ['r6.js','r6.css','nt9-sw.js'])digest.update(fs.readFileSync(path.join(ROOT,'client',file)));
+      const version=digest.digest('hex').slice(0,16);
       const worker=fs.readFileSync(path.join(ROOT,'client','nt9-sw.js'),'utf8').replace('__VERSION__',version);
       r.writeHead(200,{'content-type':'text/javascript','cache-control':'no-cache','x-content-type-options':'nosniff'}).end(worker);
       return;
@@ -90,7 +99,7 @@ export class Gateway extends EventEmitter {
       const usb=this.usbPort||(this.usb?Number(process.env.NT9_USB_FORWARD_PORT)||this.port:0);
       const html=this.html.replace('<head>',()=>'<head>'+(usb?'<meta name="nt9-usb" content="'+usb+'">':'')).replace('</style>',()=>asset('r6.css')+'\n</style>')
         .replace('/* ---------- start ---------- */',()=>asset('r6.js')+'\n');
-      return r.writeHead(200,pageHeaders(html,this.hosts,this.tls)).end(q.method==='GET'?html:undefined);
+      return r.writeHead(200,pageHeaders(html,this.hosts,this.tls,this.lanWS)).end(q.method==='GET'?html:undefined);
     }
     if (q.url !== '/') { r.writeHead(404, { 'content-type': 'text/plain' }).end('Not found'); return; }
     if (q.method !== 'GET' && q.method !== 'HEAD') { r.writeHead(405).end(); return; }
@@ -99,14 +108,21 @@ export class Gateway extends EventEmitter {
   upgrade(q, socket, head, endpoint=this) {
     const i = endpoint.origins.indexOf(q.headers.origin);
     const refuse = code => { socket.on('error', () => {}); socket.end(`HTTP/1.1 ${code}\r\nconnection: close\r\n\r\n`); };
+    // Only the configured USB bootstrap page can use this TLS listener.
+    // Bind its signature to both origins. Pairing still uses the normal route.
+    if(q.url==='/ws/return' && endpoint===this && this.tls && this.usbOrigin &&
+       q.headers.host===this.hosts[0] && q.headers.origin===this.usbOrigin){
+      if(this.wss.clients.size>=this.limits.maxOpen)return refuse('503 Service Unavailable');
+      return this.wss.handleUpgrade(q,socket,head,ws=>this.open(ws,this.usbOrigin+'>'+this.origins[0],true));
+    }
     if (q.url !== '/ws') return refuse('404 Not Found');
     if (i < 0 || endpoint.hosts[i] !== q.headers.host) return refuse('403 Forbidden');
     if (this.wss.clients.size >= this.limits.maxOpen) return refuse('503 Service Unavailable');
     this.wss.handleUpgrade(q, socket, head, ws => this.open(ws, q.headers.origin));
   }
 
-  open(ws, origin) {
-    const c = { ws, origin, nonce: crypto.randomBytes(24).toString('base64url'), device: null, id: null, last: 0, seen: new Map(), chain: Promise.resolve(), solid: Promise.resolve(), depth: 0 };
+  open(ws, origin, returning=false) {
+    const c = { ws, origin, returning, nonce: crypto.randomBytes(24).toString('base64url'), device: null, id: null, last: 0, seen: new Map(), chain: Promise.resolve(), solid: Promise.resolve(), depth: 0 };
     ws.on('error', () => {});
     ws.on('message', (data, binary) => {
       let m; try { m = binary ? null : JSON.parse(data); } catch { m = null; }
@@ -115,10 +131,12 @@ export class Gateway extends EventEmitter {
     });
     ws.on('close', () => this.closed(c));
     this.deadline(c, this.limits.authMs, 'auth_failed');
-    this.send(c, { type: 'challenge', nonce: c.nonce });
+    this.send(c, { type: 'challenge', nonce: c.nonce, ...(origin==='nt9:ble:v1'||origin.startsWith('http://localhost:')||origin.startsWith('http://127.0.0.1:')?{usbTag:this.usbTag}:{}), ...(ws.blePayload?{blePayload:ws.blePayload}:{}) });
   }
   send(c, m) { if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ v: 1, ...m })); }
-  bye(c, reason) { clearTimeout(c.timer); this.send(c, { type: 'bye', reason }); this.closed(c); c.ws.close(4000, reason); setTimeout(() => c.ws.terminate(), 500).unref(); }
+  bye(c, reason) {
+    if(c.ws.transport==='ble')this.emit('ble_disconnect',reason);
+    clearTimeout(c.timer); this.send(c, { type: 'bye', reason }); this.closed(c); c.ws.close(4000, reason); setTimeout(() => c.ws.terminate(), 500).unref(); }
   deadline(c, ms, reason) { clearTimeout(c.timer); c.timer = setTimeout(() => this.bye(c, reason), ms); }
   /** Runs once per connection. Ends any held talk and drops whatever was still queued. */
   closed(c) {
@@ -150,7 +168,7 @@ export class Gateway extends EventEmitter {
       if (m.type === 'unpair') { this.revoke(c.device.id); return; }
       return this.bye(c, 'protocol');
     }
-    if (m.type === 'pair' && !c.tried) return this.pair(c, m);
+    if (m.type === 'pair' && !c.tried && !c.returning) return this.pair(c, m);
     if (m.type === 'auth' && !c.waiting) return this.auth(c, m);
     this.bye(c, 'protocol');
   }

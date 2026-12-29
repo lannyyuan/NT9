@@ -13,4 +13,8 @@ while IFS= read -r -d '' entry; do
     DISPLAY=*|XAUTHORITY=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*) export "$entry";;
   esac
 done < "/proc/$pid/environ"
+if [[ -x .nt9/adb-local/usr/bin/adb ]];then
+ export PATH="$PWD/.nt9/adb-local/usr/bin:$PATH"
+ export LD_LIBRARY_PATH="$PWD/.nt9/adb-local/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 exec /usr/bin/node bin/portable.mjs --leo "$@"

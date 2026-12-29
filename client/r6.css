@@ -1,9 +1,5 @@
 html[data-theme=cool]{--bg:#070d1c;--tile:#111e37;--key:#1b2c4b;--a:#77afff;--sub:#9bafd1;--line:#91baff29;--text:#eef4ff}
 #app{background:radial-gradient(ellipse at 30% 0,#6394ff0d,transparent 80%)}
-#app.four #keys .key{background:linear-gradient(160deg,var(--key),var(--tile));box-shadow:0 3px 0 #0007,inset 0 1px #ffffff18;color:var(--sub);text-shadow:none}
-#app.four #keys .key:before,#app.four #keys .key:after,#app.four #keys .key .halo{display:none}
-#app.four #keys .key.on,#app.four #keys .key.down{color:var(--text);border:1px solid var(--a);box-shadow:inset 0 0 22px #72a7ff24}
-#app.four.voicing #keys .key[data-key="4"]{color:#ffac93;border-color:currentColor}
 #panel .space6{position:relative;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:1.6vw;padding:0 1.6vw;text-align:left;border:1px solid var(--line);background:linear-gradient(165deg,var(--tile),var(--bg));border-radius:13px;box-shadow:0 3px 0 #0006,inset 0 1px #ffffff0c}
 #panel .space6.cur{border-color:var(--a);background:linear-gradient(165deg,var(--key),var(--tile));box-shadow:inset 0 0 20px #73a7ff22}
 #panel .space6 b{font-size:clamp(20px,8vmin,39px);font-weight:300;color:var(--sub)}
@@ -41,3 +37,60 @@ html[data-theme=cool]{--bg:#070d1c;--tile:#111e37;--key:#1b2c4b;--a:#77afff;--su
  .wave6 i:nth-child(5n){animation-delay:-.18s!important}
 }
 @keyframes sound6{from{transform:scaleY(.13)}to{transform:scaleY(1.45)}}
+
+
+.c11{box-sizing:border-box;width:625px;height:400px;padding:10px;display:grid;grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;overflow:hidden;background:#111316;color:#f3f1ec;font:14px/1.25 system-ui,"PingFang SC","Noto Sans SC",sans-serif;text-align:left;user-select:none;-webkit-user-select:none}
+.c11 *{box-sizing:border-box}
+.c11 .c11-row{display:grid;grid-template:minmax(0,1fr)/146px minmax(0,1fr);gap:2px;min-height:0;border-radius:10px;overflow:hidden}
+.c11 .c11-row.on{box-shadow:0 0 0 1.5px var(--c)}
+.c11 button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;min-width:0;min-height:0;padding:9px;overflow:hidden;background:#1b1e23;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+.c11 button:active{filter:brightness(1.4)}
+.c11 button:focus-visible{outline:2px solid #f3f1ec;outline-offset:-2px}
+.c11 button *{pointer-events:none}
+.c11 small{display:block;font-size:12px;line-height:14px;color:#a4aab3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c11 b{font-weight:600}
+/* 桌面版 */
+.c11 .c11-desk{justify-content:center;gap:9px;padding:0 10px;background:color-mix(in srgb,var(--c) 17%,#1b1e23)}
+.c11 .c11-id,.c11 .c11-win{display:flex;align-items:center;gap:8px;min-width:0}
+.c11 .c11-id svg{flex:none;width:30px;height:30px;display:block;color:var(--c)}
+.c11 .c11-id b{font-size:17px;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c11 .c11-win i{flex:none;display:grid;place-items:center;width:34px;height:24px;margin-bottom:4px;border:1.6px solid var(--c);border-radius:4px;font:700 14px/1 ui-monospace,Menlo,monospace;box-shadow:0 5px 0 -3.4px var(--c)}
+.c11 .c11-win small{color:#d5d8dc}
+.c11 .c11-desk.off i{border-color:#7b828c;border-style:dashed;box-shadow:0 5px 0 -3.4px #7b828c;color:#d5d8dc}
+/* 终端滑轨 */
+.c11 .cliTrack{display:flex;gap:2px;min-width:0;min-height:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:none;scrollbar-width:none}
+.c11 .cliTrack::-webkit-scrollbar{display:none}
+.c11 .cliTrack button{touch-action:none}
+.c11 .c11-flap{position:relative;flex:none;display:inline-grid;place-items:center;min-width:34px;height:26px;padding:0 5px;border-radius:5px;background:linear-gradient(#0b0c0e 50%,#16181c 50%);color:var(--c);font:700 18px/1 ui-monospace,Menlo,monospace}
+.c11 .c11-flap:after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#000a}
+.c11 .c11-next{position:sticky;left:0;z-index:1;flex:none;width:64px;padding:0 4px;align-items:center;justify-content:center;gap:4px;background:#23272d;box-shadow:2px 0 0 #111316}
+.c11 .c11-next .c11-flap{min-width:48px;height:34px;font-size:25px}
+.c11 .c11-next small{color:#d5d8dc}
+.c11 .c11-next svg{display:inline-block;width:12px;height:12px;margin-right:3px;vertical-align:-1.5px;fill:none;stroke:var(--c);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.c11 .c11-card{flex:none;width:114px;gap:6px}
+.c11 .c11-top{flex:none;display:flex;align-items:center;gap:6px;height:26px;min-width:0}
+.c11 .c11-top em{display:block;font-style:normal;font-weight:650;color:var(--c)}
+.c11 .c11-card b{flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:15px;line-height:18px}
+.c11 .c11-card.cur{background:color-mix(in srgb,var(--c) 22%,#1b1e23);box-shadow:inset 0 0 0 1.5px var(--c)}
+.c11 .c11-card.cur .c11-flap{background:var(--c);color:#111316}
+.c11 .c11-card.old{background:#15171b}
+.c11 .c11-card.old b{color:#c3c7cd}
+.c11 .c11-tail{flex:1 0 84px;display:grid;grid-auto-rows:minmax(0,1fr);gap:2px}
+.c11 .c11-tail button{align-items:center;justify-content:center;padding:0 8px;background:#15171b;color:#d5d8dc;font-size:13px;font-weight:600}
+
+.c11-row{--c:#8ecaff}.c11-row[data-brand="0"]{--c:#ffab82}.c11-row[data-brand="1"]{--c:#82bcff}.c11-row[data-brand="2"]{--c:#b9a2ff}.c11-row[data-brand="3"]{--c:#53dfc3}
+#panel .c11{width:100%;height:100%;flex:1;min-height:0;gap:6px;padding:3px;background:transparent;container-type:size}
+#panel .c11-row{grid-template-columns:clamp(105px,23cqw,150px) minmax(0,1fr)}
+.c11 .cell{text-align:left;position:relative;align-items:stretch;justify-content:flex-start;letter-spacing:normal;white-space:normal}
+.c11 .c11-next{position:sticky;align-items:center;justify-content:center}
+.c11 .c11-desk{justify-content:center}
+.c11 .c11-tail button{align-items:center;justify-content:center}
+.c11 .c11-desk.cur{box-shadow:inset 0 0 0 2px var(--c)}
+.c11 .c11-card.old{flex:none;min-width:114px}
+.c11 button[disabled]{opacity:.45}
+.c11 .cell:after{pointer-events:none}
+@container (height < 344px){
+.c11 .c11-desk{gap:4px;padding:0 6px}.c11 .c11-id svg{width:23px;height:23px}.c11 .c11-id b{font-size:15px}
+.c11 .c11-next{gap:1px}.c11 .c11-next .c11-flap{height:26px;font-size:19px}
+.c11 .c11-card{padding:5px 8px;gap:3px;justify-content:center}.c11 .c11-card b{-webkit-line-clamp:1}
+}

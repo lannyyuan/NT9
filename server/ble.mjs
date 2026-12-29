@@ -19,7 +19,7 @@ export function attachBLE(gw,child,log){
   if(event==='up'){
    link?.close();
    const w=link=new EventEmitter();
-   Object.assign(w,{id,readyState:1,transport:'ble',send:s=>write(id+' '+Buffer.from(s).toString('base64')),
+   Object.assign(w,{id,readyState:1,transport:'ble',blePayload:Number(b64)||20,send:s=>write(id+' '+Buffer.from(s).toString('base64')),
     close(){if(w.readyState===1){w.readyState=3;write(id+' close');w.emit('close')}},terminate(){w.close()}});
    gw.open(w,'nt9:ble:v1');
   }else if(link?.id===id && link.readyState===1){

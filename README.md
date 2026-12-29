@@ -1,12 +1,19 @@
-# Virtual NT9 R4
+# Virtual NT9 R6.4
+Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
-Created 2026-12-26 (UTC+8) · Updated 2026-12-28 (UTC+8)
 Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · Input / Custom 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
+Updated 2026-12-29 (UTC+8) · R6.4 · Mac M4 / Leo / Mi 8
 
-Turn a spare phone into a five-key Mac controller. The landscape web keypad recalls agent sessions and desktops, opens apps, moves the pointer and controls dictation. A local Mac Host performs the actions.
+Use a spare phone as a five-key controller for macOS or Leo (Linux). Open `/r6/` for the new Agent board. Tap Desktop to focus an available app, swipe a row for more terminals, or tap Restore to reopen a saved session. The previous layout remains at `/r6`.
+
+[**Mi 8 · Agent board and session recovery**](docs/R6.4.md)
+
+![NT9 C1.1 · Mi 8](docs/screenshots/r64-agent.png)
+
+## R4 · Archive
 
 [Quick start](#quick-start) · [R4 source and verification][r4]
 

@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import {lanInterface} from './discovery.mjs';
 import {LeoRecall} from './leo-recall.mjs';
 import {Magic} from './leo-magic.mjs';
@@ -12,6 +13,18 @@ import { Gateway } from './gateway.mjs';
 import { wellFormed } from './actions.mjs';
 
 const pad = new Set(['tap','rightClick','middle','copy','paste','enter','lineBreak','goBack','undo','dragStart','dragEnd','cursorHide','move','scroll','nav']);
+// The cursor is optional. Never block, retry or replay input if it is absent.
+function remoteCursor() {
+  const child=spawn('/usr/bin/python3',[path.join(ROOT,'bin','leo-pointer')],{stdio:['pipe','ignore','inherit']});
+  child.on('error',()=>{});
+  child.stdin.on('error',()=>{});
+  const send=op=>{
+    if(child.stdin.writable && !child.stdin.writableNeedDrain)child.stdin.write(op);
+  };
+  send.close=()=>child.stdin.end();
+  return send;
+}
+const feedback={move:'m',dragStart:'d',dragEnd:'u',tap:'c',middle:'c',rightClick:'c',scroll:'m',cursorHide:'h'};
 export class PortableActions {
   constructor(helper, caps) { Object.assign(this, { helper, caps }); }
   async state() {
@@ -49,7 +62,7 @@ export class PortableActions {
     if(this.leo && (m.action==='agent.select'||m.action.startsWith('ws.'))){
       try{
         const r=await this.leo.run(m,alive);
-        if(m.action.startsWith('ws.')&&r.status==='confirmed')this.leo.changed();
+        if(m.action.startsWith('ws.')&&r.status==='confirmed')this.leo.changed('workspace');
         return r;
       }catch{return {status:'rejected',reason:'helper_down'}}
     }
@@ -58,7 +71,14 @@ export class PortableActions {
     if (this.caps.step && ['ws.left','ws.right'].includes(action))
       return this.helper.call('step',{dir:action==='ws.left'?-1:1});
     const [group, cmd] = action.split('.');
-    if (group === 'pad' && pad.has(cmd)) return this.helper.call(cmd,args);
+    if (group === 'pad' && pad.has(cmd)) {
+      const result=await this.helper.call(cmd,args);
+      if(this.pointer && feedback[cmd] && result.status==='dispatched' && alive()){
+        if(args.cursor)this.cursorOff=args.cursor==='off';
+        this.pointer(this.cursorOff?'h':feedback[cmd]);
+      }
+      return result;
+    }
     return {status:'rejected',reason:'unbound'};
   }
   async dictate(phase,alive=()=>true){
@@ -77,7 +97,7 @@ export class PortableActions {
     }
     return await this.voice.set(on)?{status:'dispatched',detail:{sent:on?'start':'stop'}}:{status:'rejected',reason:'helper_down'};
   }
-  async linkLost() { await this.voice?.set(false);await this.helper.call('dragEnd'); }
+  async linkLost() { this.pointer?.('h'); await this.voice?.set(false);await this.helper.call('dragEnd'); }
 }
 
 export async function startPortable({dir, port=9909, live=false, leo=false, lan, tlsDir}) {
@@ -114,8 +134,20 @@ export async function startPortable({dir, port=9909, live=false, leo=false, lan,
     const tls=lan?{cert:fs.readFileSync(path.join(tlsDir,'cert.pem')),key:fs.readFileSync(path.join(tlsDir,'key.pem'))}:undefined;
     const gw=await new Gateway({config,devices,actions,tls,micBin:voice?path.join(ROOT,'bin','leo-mic'):null}).listen(port,lan);
     if(lan)await gw.enableUSB();
-    if(leo){actions.leo.changed=()=>gw.refresh();actions.history.on('change',actions.leo.changed)}
+    let refreshAfterBurst;
+    if(leo){
+      gw.on('ble_disconnect',reason=>console.log('BLE disconnect',reason));
+      actions.leo.changed=kind=>{
+        clearTimeout(refreshAfterBurst);
+        if(kind==='workspace'&&gw.active?.ws.transport==='ble'){
+          // Each workspace ACK already carries the verified desktop number.
+          refreshAfterBurst=setTimeout(()=>gw.refresh(),280);
+        }else gw.refresh();
+      };
+      actions.history.on('change',actions.leo.changed);
+    }
+    if(leo&&live)actions.pointer=remoteCursor();
     helper.on('event',()=>gw.refresh());
-    return {gw,devices,helper,async close(){try{await gw.close();}finally{actions.history?.stop();voice?.close();helper.stop();}}};
+    return {gw,devices,helper,async close(){clearTimeout(refreshAfterBurst);try{await gw.close();}finally{actions.pointer?.close?.();actions.leo?.stopWorker();actions.history?.stop();voice?.close();helper.stop();}}};
   } catch(e) { voice?.close();helper.stop(); throw e; }
 }

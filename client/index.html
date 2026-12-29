@@ -32,7 +32,7 @@ svg{width:1.6em;height:1.6em;flex:none}
 #toast{flex:1;min-width:0;font-size:13px;line-height:1.25;max-height:2.5em;overflow:hidden}
 #toast.bad{color:var(--bad)}
 .toasting #mode,.toasting #host{display:none}
-#app #link{justify-content:center;min-width:28px;height:36px;background:none;padding:0;border:none}
+#app #link{justify-content:center;min-width:44px;height:44px;background:none;padding:0;border:none}
 #voiceSign{order:1;color:#ffaf86;display:flex;align-items:center;pointer-events:none}
 #voiceSign svg{width:18px;height:18px;transform:scale(var(--gain,1));transition:transform .09s}
 @media(prefers-reduced-motion:no-preference){
@@ -1524,8 +1524,11 @@ function startBluetooth(d){
 function bleLost(w){
  const connected=live;
  goOffline();
- if((connected||w.autoUSB)&&!document.hidden&&bleRetries===0){
-  bleRetries++;retry=setTimeout(()=>connect(),700);return;
+ if((connected||w.autoUSB||bleRetries>0)&&!document.hidden&&bleRetries<3&&btDevice){
+  const attempt=bleAttempt,peer=btDevice;
+  retry=setTimeout(()=>{
+   if(!parked&&!document.hidden&&!ws&&medium==='ble'&&attempt===bleAttempt&&btDevice===peer)connect();
+  },[700,1700,3500][bleRetries++]);return;
  }
  parked=true;
  const msg=w.stage==='pair'?t('bt.pairFail'):w.stage==='auth'?t('bt.authFail'):t('bt.lost');
@@ -1534,9 +1537,9 @@ function bleLost(w){
 class BluetoothLink {
  constructor(device){
   this.stage='connect';this.readyState=0;this.device=device;this.queue=Promise.resolve();this.depth=0;
-  this.lost=()=>this.close();
+  this.lost=()=>this.close('radio');
   device.addEventListener('gattserverdisconnected',this.lost);
-  this.start().catch(()=>this.close());
+  this.start().catch(e=>this.close(e.name||'connect'));
  }
  async start(){
   const g=await this.device.gatt.connect();
@@ -1560,24 +1563,47 @@ class BluetoothLink {
   this.stage='auth';this.readyState=1;this.send('NT9/1');
  }
  send(s){
-  if(this.depth>=24){this.close();return}
-  this.depth++;
-  const data=te.encode(s+'\n'),at=Date.now();
+  if(this.readyState!==1)return;
   const audio=s.includes('"type":"mic"')&&s.includes('"op":"data"');
-  const size=audio?220:20;
+  const size=this.payload||(audio?220:20);
+  const bytes=te.encode(s+'\n'),at=Date.now();
+  const req=this.payload&&s.includes('"action":"ws.goto"')?JSON.parse(s):null;
+  const id=req?.type==='req'&&req.action==='ws.goto'?req.id:null;
+  const reject=(key,reason)=>this.onmessage?.({data:JSON.stringify({v:1,type:'ack',id:key,status:'rejected',reason,final:true})});
+  // Coalesce complete, consecutive workspace frames only while the write is
+  // waiting for the previous GATT response. Preserve every request and ID.
+  const tail=this.workspaceTail;
+  if(id&&tail&&tail.data.length+bytes.length<=size){
+   const data=new Uint8Array(tail.data.length+bytes.length);
+   data.set(tail.data);data.set(bytes,tail.data.length);
+   tail.data=data;tail.ids.push(id);return;
+  }
+  if(this.depth>=24){
+   if(id){queueMicrotask(()=>reject(id,'rate_limited'));return}
+   this.close('queue');return;
+  }
+  const packet={data:bytes,ids:id?[id]:[]};
+  this.workspaceTail=id?packet:null;
+  this.depth++;
   this.queue=this.queue.then(async()=>{
-   if(audio&&Date.now()-at>200)return;
+   if(this.workspaceTail===packet)this.workspaceTail=null;
+   if(this.readyState!==1)return;
+   const age=Date.now()-at;
+   if(audio&&age>200)return;
+   if(id&&age>1500){for(const key of packet.ids)reject(key,'expired');return}
+   const data=packet.data;
    for(let i=0;i<data.length&&this.readyState===1;i+=size){
-    if(Date.now()-at>1500)return this.close();
+    if(!id&&Date.now()-at>1500&&!s.includes('"type":"ping"'))return this.close('stale-write');
     await this.rx.writeValueWithResponse(data.slice(i,i+size));
    }
-  }).catch(()=>this.close()).finally(()=>this.depth--);
+  }).catch(e=>this.close(e.name||'write')).finally(()=>this.depth--);
  }
- close(){
+ close(reason){
   if(this.readyState===3)return;
+  if(reason)console.warn('NT9 BLE',this.stage,reason,'pending',this.depth);
   stopProgress(this);this.readyState=3;this.device.removeEventListener('gattserverdisconnected',this.lost);
   if(this.tx&&this.receive)this.tx.removeEventListener('characteristicvaluechanged',this.receive);
-  this.device.gatt.disconnect();this.onclose?.();
+  try{this.device.gatt.disconnect()}finally{this.onclose?.()}
  }
 }
 function detach(){
@@ -1604,7 +1630,7 @@ async function choose(id,force=false){
  }
  store.set('preferBLE','0');
  if(id===network){
-  if(medium==='ble'||!live){detach();medium=network;if(ident){closeSheet();connect()}else sheetPair()}
+  if(medium!==network||!live){detach();medium=network;if(ident){closeSheet();connect()}else sheetPair()}
   else{usbOnly=false;closeSheet()}
   return;
  }
@@ -1620,7 +1646,7 @@ function connections(msg=''){
 /* ---------- connection ---------- */
 let ident=null,tries=0,retry=0,beat=0,pongTimer=0,holdBeat=0,parked=false,wake=null;
 const send0=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({v:1,...o}))};
-function ping(){if(!ws||ws.readyState!==1)return;send0({type:'ping',t:Date.now(),lat:lat.splice(0,40)});if(!pongTimer)pongTimer=setTimeout(()=>{pongTimer=0;drop('stale')},medium==='usb'?3000:6000)}
+function ping(){if(!ws||ws.readyState!==1)return;send0({type:'ping',t:Date.now(),lat:lat.splice(0,40)});if(!pongTimer)pongTimer=setTimeout(()=>{pongTimer=0;drop('stale')},medium==='usb'?(lanReturn?1250:3000):6000)}
 function keepAlive(on){clearInterval(holdBeat);holdBeat=0;if(on)holdBeat=setInterval(ping,500)}
 function goOffline(text){
  voiceState('stop');
@@ -1642,22 +1668,76 @@ async function again(handoff=true){
   if(d&&d.id===peer&&peer===store.get('blePeer')){
    startBluetooth(d);ws.autoUSB=true;return;
   }
-  if(!tries&&sheet.hidden)connections(t('usb.lost'));
+  if(!lanReturn&&!tries&&sheet.hidden)connections(t('usb.lost'));
+ }
+ if(handoff&&medium==='usb'&&tryLAN())return;
+ if(lanReturn&&medium==='wifi'){
+  watchCable();
+  retry=setTimeout(()=>{
+   if(parked||document.hidden||ws||!ident)return;
+   if(btDevice&&btDevice.id===store.get('blePeer')){startBluetooth(btDevice);ws.autoUSB=true}
+   else connect();
+  },Math.min(3000,450*2**tries++));return;
  }
  retry=setTimeout(connect,Math.min(10000,500*2**tries++)*(.8+Math.random()*.4));
+}
+// Use HTTP to detect cable return. Repeated failed WebSocket handshakes
+// are throttled by Chromium, including the next real connection.
+const lanReturn=network==='usb'&&location.hostname==='localhost'&&
+ document.querySelector('meta[name=nt9-usb]')?.content===location.port&&!!wifiURL&&new URL(wifiURL).protocol==='https:';
+let usbCheck=0,usbTag='',routeTimer=0;
+function watchCable(){
+ clearTimeout(usbCheck);
+ const active=ws,attempt=bleAttempt;
+ const valid=()=>network==='usb'&&medium!=='usb'&&active===ws&&attempt===bleAttempt&&
+  !document.hidden&&ident&&(!parked||$('#btRetry'))&&
+  (medium==='wifi'||live||btDevice?.id===store.get('blePeer'));
+ if(!valid())return;
+ usbCheck=setTimeout(async()=>{
+  if(!valid())return;
+  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),500);
+  let tag;
+  try{
+   const res=await fetch('/nt9-link',{method:'HEAD',cache:'no-store',redirect:'error',signal:stop.signal});
+   if(res.status===204)tag=res.headers.get('x-nt9-link');
+  }catch{}finally{clearTimeout(timer)}
+  if(!valid())return;
+  if(tag&&(!usbTag||tag===usbTag)&&!press&&!pending.size&&!leftButton&&!pad&&!swipe&&$('#voiceSign').hidden){
+   // Automatic return must not set the explicit USB-only preference.
+   ++bleAttempt;detach();usbOnly=false;medium='usb';closeSheet();connect();return;
+  }
+  watchCable();
+ },380);
+}
+function tryLAN(){
+ if(!lanReturn||!ident||document.hidden||parked||usbOnly)return false;
+ detach();medium='wifi';closeSheet();connect();return true;
 }
 function connect(pair){
  clearTimeout(retry);if(ws){ws.onclose=null;try{ws.close()}catch{}}
  parked=false;let nonce='';
- const w=ws=medium==='ble'?new BluetoothLink(btDevice):new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+ clearTimeout(routeTimer);
+ const viaLAN=lanReturn&&medium==='wifi';
+ const w=ws=medium==='ble'?new BluetoothLink(btDevice):new WebSocket(viaLAN?'wss://'+new URL(wifiURL).host+'/ws/return':(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
  if(medium==='ble')bluetoothProgress(w);
- const auth=async()=>{const m='nt9-auth-v1|'+(medium==='ble'?'nt9:ble:v1':location.origin)+'|'+nonce+'|'+ident.device;const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},ident.key,te.encode(m));if(w===ws)send0({type:'auth',device:ident.device,sig:b64(sig)})};
+ if(lanReturn&&!pair&&ident&&!usbOnly){
+  routeTimer=setTimeout(()=>{
+   if(w!==ws||live||document.hidden||parked)return;
+   if(medium==='ble'&&w.autoUSB&&navigator.onLine)tryLAN();
+   else if(medium==='usb'||viaLAN)drop();
+  },medium==='ble'?3900:viaLAN?3000:850);
+ }
+ watchCable();
+ const auth=async()=>{const m='nt9-auth-v1|'+(medium==='ble'?'nt9:ble:v1':viaLAN?location.origin+'>'+wifiURL:location.origin)+'|'+nonce+'|'+ident.device;const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},ident.key,te.encode(m));if(w===ws)send0({type:'auth',device:ident.device,sig:b64(sig)})};
  w.onmessage=async ev=>{if(w!==ws)return;let m;try{m=JSON.parse(ev.data)}catch{return}
   if(m.type==='mic'){micReply(m);return}
-  if(m.type==='challenge'){nonce=m.nonce;if(pair){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(pair.pub+'|'+nonce)));pair.check=String(((h[0]<<24|h[1]<<16|h[2]<<8|h[3])>>>0)%1e6).padStart(6,'0');if(w===ws)send0({type:'pair',code:pair.code,key:pair.pub,name:deviceName()})}else auth()}
+  if(m.type==='challenge'){
+   if(m.usbTag){usbTag=m.usbTag;watchCable()}
+   if(medium==='ble'&&Number.isInteger(m.blePayload)&&m.blePayload>=20)w.payload=Math.min(m.blePayload,244);
+   nonce=m.nonce;if(pair){const h=new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(pair.pub+'|'+nonce)));pair.check=String(((h[0]<<24|h[1]<<16|h[2]<<8|h[3])>>>0)%1e6).padStart(6,'0');if(w===ws)send0({type:'pair',code:pair.code,key:pair.pub,name:deviceName()})}else auth()}
   else if(m.type==='pair_wait')sheetCheck(pair.check);
   else if(m.type==='paired'){ident={device:m.device,key:pair.key};try{await saveId(ident)}catch{toast(t('pair.noSave'),true)}pair=null;auth()}
-  else if(m.type==='ready'){usbOnly=false;if(medium==='ble'){stopProgress(w);bleRetries=0;store.set('blePeer',btDevice.id);store.set('preferBLE','1')}tries=0;conn=m.conn;seq=0;hostName=m.host;Object.assign(T,m.timing);S=m.state;if(S.portable){mode=S.portable.leo?'agent':'keyboard';mods=0;symbols=false;inputOrigin=null}live=true;clearInterval(beat);beat=setInterval(ping,medium==='usb'?2000:10000);render();ping();keepAwake();if(store.get('setup')!=='1')sheetWelcome();else closeSheet()}
+  else if(m.type==='ready'){clearTimeout(routeTimer);usbOnly=false;if(medium==='ble'){stopProgress(w);bleRetries=0;store.set('blePeer',btDevice.id);store.set('preferBLE','1')}else if(medium==='usb')store.set('preferBLE','0');const resume=hostName===m.host&&S?.portable?.leo&&BASES.includes(mode);tries=0;conn=m.conn;seq=0;hostName=m.host;Object.assign(T,m.timing);S=m.state;if(S.portable){if(!resume)mode=S.portable.leo?'agent':'keyboard';mods=0;symbols=false;inputOrigin=null}live=true;watchCable();clearInterval(beat);beat=setInterval(ping,medium==='usb'?(lanReturn?750:2000):10000);render();ping();keepAwake();if(store.get('setup')!=='1')sheetWelcome();else closeSheet()}
   else if(m.type==='state'||m.type==='recall'){if(m.type==='state')S=m.state;else if(S)S.recall=m.recall;if(!press&&!pad&&!leftButton&&!swipe&&!padQuick&&mode!=='del'){if(mode!=='dict'||!$('#touchRing'))render()}else dirty=true}
   else if(m.type==='ack')onAck(m);
   else if(m.type==='pong'){clearTimeout(pongTimer);pongTimer=0}
@@ -1668,14 +1748,14 @@ function connect(pair){
    else if(m.reason==='shutdown'){parked=false;goOffline(t('stopped.service'));tries=3;again(false)}
    else{goOffline();sheetPair(t(TEXT[`bye.${m.reason}`]?`bye.${m.reason}`:'pair.failed'))}
   }};
- w.onclose=()=>{if(w!==ws)return;ws=null;if(medium==='ble'){bleLost(w);return}if(pair){goOffline();sheetPair(t('pair.lost'));return}goOffline(t('reconnecting'));again()};
+ w.onclose=()=>{if(w!==ws)return;ws=null;if(medium==='ble'){if((live||w.autoUSB)&&lanReturn&&navigator.onLine&&tryLAN())return;bleLost(w);watchCable();return}if(pair){goOffline();sheetPair(t('pair.lost'));return}goOffline(t('reconnecting'));again()};
 }
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){cancelAll();clearTimeout(retry);if(medium==='ble'&&ws&&!live)return;if(ws&&!parked){const w=ws;ws=null;w.onclose=w.onmessage=null;w.close();goOffline(t('paused'))}}
  else if(ident&&!ws&&!parked){tries=0;connect()}});
 addEventListener('pagehide',cancelAll);
 addEventListener('online',()=>{if(ident&&!ws&&!parked&&!document.hidden){tries=0;connect()}});
-addEventListener('offline',()=>{if(medium!=='ble'&&ws&&!/^(localhost|127\.)/.test(location.hostname))drop()});
+addEventListener('offline',()=>{if(lanReturn&&medium==='wifi'&&ws)drop();else if(medium!=='ble'&&ws&&!/^(localhost|127\.)/.test(location.hostname))drop()});
 
 /* ---------- optional device features ---------- */
 async function keepAwake(){if(store.get('wake','1')!=='1'||!navigator.wakeLock||wake)return;try{wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}catch{wake=null}}
@@ -1985,7 +2065,7 @@ cachePage();
   const attempt=bleAttempt;
   btDevice=await Promise.race([savedPeer(),new Promise(r=>setTimeout(()=>r(null),900))]);
   if(attempt!==bleAttempt||ws||document.hidden)return;
-  if(btDevice&&store.get('preferBLE')==='1')startBluetooth(btDevice);else connect()
+  if(network!=='usb'&&btDevice&&store.get('preferBLE')==='1')startBluetooth(btDevice);else connect()
  }else sheetPair();
 })();
 </script>

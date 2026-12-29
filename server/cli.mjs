@@ -1,3 +1,4 @@
+import { activeDsh, archiveFor, sessionFolder } from './dsh-session.mjs';
 // Command-line assistants: start one, bring one to the front, or resume one exact session.
 // Every program and argument comes from the table below. Nothing from the phone reaches a command line.
 // Each assistant is the direct child of its own tmux session on a private socket, so the pane's pid is
@@ -10,7 +11,7 @@ import path from 'node:path';
 import { ROOT, stateDir } from './config.mjs';
 
 export const CLIS = {
-  'dsh-tui': { title: 'DSH TUI', launch: () => [], proc: ['node', 'dsh-tui'], late: true },
+  'dsh-tui': { title: 'DSH TUI', launch: () => [], resume: id => ['--resume', id], proc: ['node', 'dsh-tui'], late: true },
   claude: { title: 'Claude Code', launch: id => ['--session-id', id], resume: id => ['--resume', id], proc: ['claude'] },
   // Without the shared background server, so the process in the pane owns the session.
   codex: { title: 'Codex CLI', launch: () => ['--no-daemon'], resume: id => ['resume', '--no-daemon', id], proc: ['codex'], late: true },
@@ -47,6 +48,8 @@ export class Cli {
   constructor(o) {
     this.helper = o.helper; this.socket = o.socket ?? 'nt9-agents'; this.env = cleanEnv(o.env ?? process.env); this.dir = o.dir ?? stateDir();
     this.home = { claude: this.env.CLAUDE_CONFIG_DIR ?? expand('~/.claude'), codex: this.env.CODEX_HOME ?? expand('~/.codex'), pi: this.env.PI_CODING_AGENT_DIR ?? expand('~/.pi/agent') };
+    const profile = path.join(this.dir, 'dsh-home');
+    this.home.dsh = this.env.NT9_DSH_HOME || (fs.existsSync(path.join(profile,'profiles','dsh-tui')) ? profile : this.env.DSH_HOME || expand('~/.dsh'));
     this.lastLaunch = {}; this.chain = Promise.resolve();
   }
   tmux(...args) { return exec(this.which('tmux') ?? 'tmux', ['-u', '-L', this.socket, '-f', path.join(ROOT, 'config', 'agents.tmux.conf'), ...args], this.env); }
@@ -76,13 +79,14 @@ export class Cli {
    * so a second tap cannot start a copy. `strict` accepts evidence only.
    */
   async sessionOf(x, strict = false) {
+    if (x.cli === 'dsh-tui') return activeDsh(this.home.dsh,x.pid,(file,args)=>exec(file,args,this.env));
     const assumed = strict ? null : x.session;
     if (x.cli === 'claude') { try { return JSON.parse(fs.readFileSync(path.join(this.home.claude, 'sessions', `${x.pid}.json`), 'utf8')).sessionId ?? assumed; } catch { return assumed; } }
     if (x.cli === 'codex') { const { out } = await exec('/usr/sbin/lsof', ['-nPw', '-p', String(x.pid), '-Fn'], this.env); return /\/rollout-[^\n]*-([0-9a-f-]{36})\.jsonl/.exec(out)?.[1] ?? assumed; }
     return x.session; // Pi leaves no trace of a later /new or /resume
   }
   saved(cli, id) {
-    if (cli === 'dsh-tui') return null;
+    if (cli === 'dsh-tui') return archiveFor(this.home.dsh,id);
     if (cli === 'claude') return walk(path.join(this.home.claude, 'projects'), 1, n => n === `${id}.jsonl`);
     if (cli === 'codex') return walk(path.join(this.home.codex, 'sessions'), 3, n => n.startsWith('rollout-') && n.endsWith(`-${id}.jsonl`));
     return walk(path.join(this.home.pi, 'sessions'), 1, n => n.endsWith(`_${id}.jsonl`));
@@ -90,6 +94,13 @@ export class Cli {
   /** Is this session open somewhere NT9 did not start it? Doubt counts as yes, so no second copy is ever started. */
   async openElsewhere(cli, id, file, folder, mine) {
     const known = new Set(mine.map(x => x.pid));
+    if (cli === 'dsh-tui') {
+      const lock = path.join(path.dirname(file),'session.lock');
+      if (fs.existsSync(lock)) {
+        const held = await exec('/usr/sbin/lsof', ['-nPw','-t','--',lock],this.env);
+        if (held.out.trim()) return 'session_busy';
+      }
+    }
     if (cli === 'claude') {
       const dir = path.join(this.home.claude, 'sessions');
       for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
@@ -102,8 +113,13 @@ export class Cli {
       if (out.split('\n').some(p => p && !known.has(Number(p)))) return 'session_busy';
       try { if (fs.readFileSync(path.join(this.home.codex, 'app-server-daemon', 'loaded-threads.json'), 'utf8').includes(id)) return 'session_busy'; } catch { }
     }
-    const { out } = await exec('/bin/ps', ['-axo', 'pid=,comm=,args='], this.env), rows = out.split('\n').map(l => /^\s*(\d+)\s+(.*)$/.exec(l)).filter(Boolean).map(m => [Number(m[1]), m[2]]).filter(([p]) => !known.has(p) && p !== process.pid);
-    if (rows.some(([, a]) => a.includes(id) && CLIS[cli].proc.some(n => new RegExp(`(^|/)${n}( |$)`).test(a)))) return 'session_busy';
+    // tmux can retain its first child's entire argv long after the child has exited.
+    // Match the kernel process name before inspecting arguments, never an embedded path.
+    const ps = await exec('/bin/ps', ['-ww','-axo','pid=,ucomm=,args='],this.env);
+    if (!ps.ok) return 'session_unsure';
+    const rows = ps.out.split('\n').map(l=>/^\s*(\d+)\s+(\S+)\s+(.*)$/.exec(l)).filter(Boolean)
+      .map(m=>[Number(m[1]),m[3],m[2]]).filter(([p])=>!known.has(p)&&p!==process.pid);
+    if (rows.some(([,args,exe])=>CLIS[cli].proc.includes(exe) && args.includes(id))) return 'session_busy';
     if (cli === 'pi') { // Pi hides its arguments: any other Pi in the same folder might have it open
       const pids = rows.filter(([, a]) => /^(\S*\/)?pi( |$)/.test(a) || /^\S*node\s+pi( |$)/.test(a)).map(([p]) => p);
       if (pids.length) { const r = await exec('/usr/sbin/lsof', ['-nPw', '-a', '-d', 'cwd', '-p', pids.join(','), '-Fn'], this.env); if (r.out.split('\n').includes(`n${folder}`)) return 'session_unsure'; }
@@ -145,7 +161,7 @@ export class Cli {
     if (a.do === 'resume' && !mine) {
       if (!a.session) return no('session_unset');
       const file = this.saved(a.cli, a.session); if (!file) return no('session_missing');
-      cwd = folderOf(file); if (!cwd || !fs.existsSync(cwd)) return no('cwd_missing');
+      cwd = a.cli === 'dsh-tui' ? await sessionFolder(file,a.session) : folderOf(file); if (!cwd || !fs.existsSync(cwd)) return no('cwd_missing');
       const other = await this.openElsewhere(a.cli, a.session, file, cwd, live); if (other) return no(other);
       id = a.session; args = c.resume(id, file);
     }
@@ -166,7 +182,7 @@ export class Cli {
   }
   async start(cli, bin, args, cwd, id) {
     const name = `${cli}-${crypto.randomBytes(3).toString('hex')}`;
-    const r = await this.tmux('new-session', '-d', '-P', '-F', '#{pane_id}\t#{pane_pid}', '-s', name, '-x', '120', '-y', '36', '-c', cwd, '--', bin, ...args);
+    const r = await this.tmux('new-session', '-d', '-P', '-F', '#{pane_id}\t#{pane_pid}', '-s', name, '-x', '120', '-y', '36', '-c', cwd, ...(cli === 'dsh-tui' ? ['-e', 'DSH_HOME='+this.home.dsh] : []), '--', bin, ...args);
     if (!r.ok) return null;
     const [pane, pid] = r.out.trim().split('\t'), x = { cli, name, pane, pid: Number(pid), session: id, cwd, attached: false };
     // The title names one session only, so exactly one window can match it.

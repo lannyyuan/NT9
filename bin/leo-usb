@@ -1,0 +1,22 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")/.."
+export PATH="$PWD/.nt9/adb-local/usr/bin:$PATH"
+export LD_LIBRARY_PATH="$PWD/.nt9/adb-local/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+serial=${1:?USB serial required}
+phone=${2:-9911}
+host=${3:-9909}
+command -v adb >/dev/null
+a(){ adb -s "$serial" "$@"; }
+while :; do
+  a wait-for-usb-device || { sleep 3; continue; }
+  prev=$(a reverse --list | awk -v p="tcp:$phone" '$2==p{print $3}')
+  if [[ -z "$prev" ]];then
+    a reverse --no-rebind "tcp:$phone" "tcp:$host" || { sleep 3;continue; }
+  elif [[ "$prev" != "tcp:$host" ]];then
+    echo 'NT9: phone port already in use' >&2
+    exit 1
+  fi
+  echo "NT9 USB ready · localhost:$phone → $host"
+  a wait-for-usb-disconnect || sleep 2
+done

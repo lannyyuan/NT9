@@ -148,7 +148,7 @@ export class Actions {
   /** Notices desktops and assistants that changed without any event. Returns true when the phone should be told. */
   async recheck() {
     this.helper.call('recheck');
-    if (this.config.agentView !== 'slots') { this.recall.poke();
+    if (this.config.agentView !== 'slots') { this.recall.poke(true);
       const key = JSON.stringify(await this.desktopStatus());
       const changed = this.lastDesktop !== key; this.lastDesktop = key; return changed; }
     if (!this.config.agents.some(a => a.kind === 'cli') || this.now() - (this.checked ?? 0) < 4000) return false;

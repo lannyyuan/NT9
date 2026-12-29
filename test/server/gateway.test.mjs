@@ -29,6 +29,10 @@ test('serves the page and offline worker only, on loopback, with a strict policy
   assert.equal(gw.server.address().address, '127.0.0.1');
   const r = await get(gw, '/'); assert.equal(r.code, 200); assert.match(r.headers['content-security-policy'], /default-src 'none'.*script-src 'sha256-/); assert(!/unsafe/.test(r.headers['content-security-policy']));
   assert(!/https?:\/\/(?!www\.w3\.org|localhost:)/.test(r.body), 'no external resources');
+  const probe=await get(gw,'/nt9-link',{},'HEAD');
+  assert.equal(probe.code,204);assert.equal(probe.headers['x-nt9-link'],gw.usbTag);
+  assert.equal(probe.headers.connection,'close');
+  assert.equal((await get(gw,'/nt9-link',{host:'evil.example'},'HEAD')).code,421);
   const sw=await get(gw,'/nt9-sw.js'); assert.equal(sw.code,200); assert.match(sw.body,/nt9-ui-[a-f0-9]{16}/); assert.equal((await get(gw,'/nt9-sw.js',{host:'evil.example'})).code,421);
   for (const p of ['/docs/', '/STATUS.md', '/config/default.json', '/../package.json', '/.nt9/devices.json', '/test/', '/index.html', '/?x']) assert.equal((await get(gw, p)).code, 404, p);
   assert.equal((await get(gw, '/', { host: 'evil.example' })).code, 421); assert.equal((await get(gw, '/', {}, 'POST')).code, 405);
@@ -112,6 +116,20 @@ test('HTTPS and WSS work with a certificate the client trusts', async t => {
   const cert = fs.readFileSync(d + '/c'), { gw, devices } = await rig(t, { tls: { cert, key: fs.readFileSync(d + '/k') } });
   const p = new Phone(gw, { ca: cert }), id = await p.pair(gw, devices.newCode()); await p.auth(id); assert.equal((await p.do('ws.back')).status, 'confirmed');
   await assert.rejects(new Phone(gw).type('challenge'), /self.signed|certificate/i);
+  const route='/ws/return', origin='http://localhost:9911';
+  await assert.rejects(new Phone(gw,{ca:cert,path:route,origin}).type('challenge'),/404/);
+  gw.usbOrigin=origin;
+  await assert.rejects(new Phone(gw,{ca:cert,path:route,origin:'http://localhost:9988'}).type('challenge'),/404/);
+  await assert.rejects(new Phone(gw,{ca:cert,origin}).type('challenge'),/403/);
+  const candidate=new Phone(gw,{ca:cert,path:route,origin});
+  await candidate.type('challenge');
+  candidate.send({type:'pair',code:devices.newCode(),key:keypair().pub});
+  assert.equal((await candidate.type('bye')).reason,'protocol');
+  assert.equal(gw.active.id,p.conn);
+  const fallback=new Phone(gw,{ca:cert,path:route,origin});
+  fallback.origin=origin+'>'+gw.origins[0];
+  await fallback.auth(id);
+  assert.equal((await fallback.do('ws.back')).status,'confirmed');
 });
 
 import { EventEmitter } from 'node:events';
