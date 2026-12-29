@@ -268,7 +268,8 @@ export class Actions {
    * startstop: separate shortcuts. hold: the shortcut is held only while the key is down.
    */
   async dictate(phase, stage) {
-    const d = this.config.dictate, h = this.helper, k = this.talk;
+    const h = this.helper, k = this.talk;
+    const d = (k.on && k.bound) || this.dictationKeys?.() || this.config.dictate;
     const dual = d.mode === 'dual', mode = dual ? 'hold' : d.mode;
     const hotkey = dual ? d.holdHotkey : d.hotkey, stopHotkey = d.stopHotkey;
     if (!mode) return no('dictate_unset', { phase });
@@ -278,12 +279,12 @@ export class Actions {
       return out(await h.call('hotkey', {key:d.hotkey}, stage), 'toggle');
     }
     const idle = { status: 'dispatched', detail: { phase } };
-    const stop = async note => { k.on = k.momentary = false; return out(await h.call('hotkey', mode === 'hold' ? { key: hotkey, phase: 'up' } : { key: stopHotkey }, stage), 'stop', note); };
+    const stop = async note => { k.on = k.momentary = false; delete k.bound; return out(await h.call('hotkey', mode === 'hold' ? { key: hotkey, phase: 'up' } : { key: stopHotkey }, stage), 'stop', note); };
     if (phase === 'press') {
       if (mode === 'toggle') return out(await h.call('hotkey', { key: hotkey }, stage), 'toggle');
       if (k.on) return stop();
       const r = await h.call('hotkey', { key: hotkey, ...(mode === 'hold' ? { phase: 'down' } : {}) }, stage);
-      if (r.status === 'dispatched') k.on = k.momentary = true;
+      if (r.status === 'dispatched') { k.on = k.momentary = true; k.bound = d; }
       return out(r, 'start');
     }
     if (mode === 'toggle') return phase === 'release_held' ? { ...idle, detail: { phase, note: 'hold_unavailable' } } : idle;

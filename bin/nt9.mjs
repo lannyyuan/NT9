@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {hostKeys} from '../server/host-keys.mjs';
 import { enablePairHelp } from '../server/ble-assist.mjs';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -61,6 +62,9 @@ async function start() {
   const up = new Promise(r => { const t = setTimeout(r, 5000); helper.on('event', e => { if (e === 'up') { clearTimeout(t); r(); } }); });
   helper.start(); await up;
   const devices = new Devices(dir), actions = new Actions(config, helper, undefined, { dir }, { file: path.join(dir, 'recall.json') });
+  const keys=hostKeys('mac');
+  actions.dictationKeys=()=>actions.config.dictate.mode==='dual'?keys(actions.config.dictate):actions.config.dictate;
+  actions.dictationKeys();
   const gw = new Gateway({ config, devices, actions, micBin:opt['dry-run']?null:buildMic(dir), metrics: new Metrics(dir), tls });
   try { await gw.listen(port, address); } catch (e) { helper.stop(); die(e.code === 'EADDRINUSE' ? `端口 ${port} 已被占用。换一个：--port 9910` : e.message); }
   if(opt.usb) {
@@ -85,7 +89,7 @@ async function start() {
     say(`配对地址  ${link}\n配对码    ${code}（${PAIR_TTL / 1000} 秒内有效，只能用一次）`);
     return { link, code };
   }
-  const status = () => ({ url, usb:!!opt.usb, bluetooth:ble?.status??'off', transport:gw.active?.ws.transport??(gw.active?(gw.active.origin.startsWith('https:')?'lan':'loopback'):null), lan: !!opt.lan, dryRun: opt['dry-run'], active: gw.active?.device?.name ?? null, waiting: gw.waiting && { name: gw.waiting.name, check: gw.waiting.check }, devices: devices.list.map(({ id, name, paired }) => ({ id, name, paired })) });
+  const status = () => ({ url, usb:!!opt.usb, bluetooth:ble?.status??'off', transport:gw.active?.ws.transport??(gw.active?(gw.active.origin.startsWith('https:')?'lan':'loopback'):null), lan: !!opt.lan, dryRun: opt['dry-run'], dictate:actions.dictationKeys(), active: gw.active?.device?.name ?? null, waiting: gw.waiting && { name: gw.waiting.name, check: gw.waiting.check }, devices: devices.list.map(({ id, name, paired }) => ({ id, name, paired })) });
   const show = s => { say(`地址 ${s.url}${s.dryRun ? '（演练模式）' : ''}\n当前连接：${s.active ?? '无'}`); if (s.waiting) say(`等待确认：${s.waiting.name}，核对数字 ${s.waiting.check}`); for (const d of s.devices) say(`  已配对 ${d.id}  ${d.name}  ${d.paired}`); };
   let stopping = false;
   async function stop() { if (stopping) return; stopping = true; say('正在停止…'); ble?.stop(); await gw.close(); helper.stop(); ctl.close(); fs.rmSync(sock, { force: true }); setTimeout(() => process.exit(0), 150); }
@@ -163,7 +167,7 @@ async function doctor() {
   for (const m of st.magic) if (m.kind === 'app') say(`Magic ${m.slot}：${m.label.zh}，${m.enabled ? '可用' : m.reason}`);
   const targets = [...config.phraseApps.map(a => a.bundleId), ...config.agents.filter(a => a.phrase).map(a => a.target)];
   say(`短语授权目标：${targets.join('、') || '无，短语只显示预览'}`);
-  const d = config.dictate; let hot = '未配置';
+  const d = config.dictate.mode==='dual'?hostKeys('mac')(config.dictate):config.dictate; let hot = '未配置';
   if (d.mode) { hot = d.mode; for (const k of [d.hotkey, d.stopHotkey, d.holdHotkey].filter(Boolean)) hot += ` ${k}${(await helper.call('hotkeyValid', { key: k })).detail?.valid ? '' : '（写法无效）'}`; }
   say(`Dictate：${hot}`);
   helper.stop();
