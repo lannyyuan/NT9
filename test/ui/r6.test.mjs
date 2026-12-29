@@ -38,6 +38,25 @@ for(const engine of [chromium,webkit])test('R6 '+engine.name(),async t=>{
  assert.equal(await p.locator('.space6.cur strong').textContent(),'开发 <A>');
  await tap('#gear');await tap('[data-row="0"]');await tap('[data-theme="warm"]:is(button)');await tap('#done6');await tap('#close');
  assert.equal(await p.locator('html').getAttribute('data-theme'),'warm');
+ // Replay touch timestamps without depending on Playwright's frame stability timeout.
+ const pair=async i=>p.evaluate(i=>{
+  const el=document.querySelector('[data-key="'+i+'"]'),r=el.getBoundingClientRect();
+  const at=performance.now();
+  for(const offset of [0,180])for(const up of [0,1]){
+   const evt=new PointerEvent(up?'pointerup':'pointerdown',{pointerId:7,button:0,bubbles:true,clientX:r.x+r.width/2,clientY:r.y+r.height/2});
+   Object.defineProperty(evt,'timeStamp',{value:at+offset+40*up});el.dispatchEvent(evt)
+  }
+  return [mode,magicPage]
+ },i);
+ assert.deepEqual(await pair(2),['magic',1]);
+ assert.equal(await p.locator('.customTile').count(),9);
+ await tap('#assign6');assert.equal(await p.locator('[data-opt]').count(),9);await tap('#close');
+ assert.equal((await pair(3))[0],'keyboard');
+ await tap('[data-key="0"]');
+ await tap('[data-key="3"]');
+ assert.ok(await p.isVisible('#touchRing'));
+ await tap('[data-key="0"]');
+ assert.deepEqual(calls,[]);
  await tap('[data-key="4"]');await p.waitForSelector('#mic6 svg');
  await tap('#mic6');await p.waitForSelector('#mic6 svg',{state:'hidden'});
  await p.locator('[data-key="4"]').click({delay:670});
@@ -46,6 +65,10 @@ for(const engine of [chromium,webkit])test('R6 '+engine.name(),async t=>{
  await p.locator('[data-key="4"]').click({delay:670});
  await p.waitForSelector('#voiceSign',{state:'hidden'});
  assert.deepEqual(calls,['press','release_held','press','release_held']);
+ await p.evaluate(()=>{S.portable=null;S.voicePad=true;S.dictate.mode='dual';render()});
+ await tap('[data-key="4"]');await p.waitForTimeout(150);assert.equal(calls.at(-1),'toggle');
+ await p.locator('[data-key="4"]').click({delay:670});await p.waitForTimeout(150);
+ assert.deepEqual(calls.slice(-2),['press','release_held']);
  await p.goto(root);await p.waitForSelector('#app.live');
  await tap('[data-key="1"]');assert.equal(await p.locator('#names6').count(),0);
  assert.deepEqual(errors,[]);

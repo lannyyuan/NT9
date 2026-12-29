@@ -1,3 +1,4 @@
+import {LeoRecall} from './leo-recall.mjs';
 import {Magic} from './leo-magic.mjs';
 import {LeoVoice} from './leo-voice.mjs';
 import {Leo} from './leo.mjs';
@@ -18,20 +19,29 @@ export class PortableActions {
       workspace: this.caps.step && this.helper.up ? {direct:Array(9).fill(false), step:true, count:null,current:null} : null,
       dictate: {mode:null,on:null,reason:'dictate_unset'}, autoSubmit:false,
       ...(this.leo ? await this.leo.snapshot().catch(()=>({agents:[],workspace:null})) : {}),
+      ...(this.history?await this.history.state():{}),
       ...(this.magic?this.magic.info():{}),
-      ...(this.voice?.ready?{dictate:{mode:'hold',on:!!this.voice.on,reason:null}}:{}),
+      ...(this.voice?.ready?{phoneAudio:true,dictate:{mode:'hold',on:!!this.voice.on,reason:null}}:{}),
       portable: this.caps
     };
   }
   async run(m,stage,alive=()=>true) {
     if (!wellFormed(m)) return {status:'rejected',reason:'bad_request'};
+    if(this.history&&m.action.startsWith('recall.')){
+      const method={'recall.next':'next','recall.go':'go','recall.new':'launch','recall.resume':'resume'}[m.action];
+      const notify=Object.assign(()=>stage?.(),{alive});
+      const result=await this.history[method](m.cli||m.place,notify);
+      this.leo.changed();
+      return result;
+    }
+    this.history?.interrupt();
     if(this.leo&&/^(dictate$|magic\.|prefs\.|tile\.|browser\.|editor\.)/.test(m.action)){
       if(this.leo.dry)return {status:'rejected',reason:'dry_run'};
       if(m.action==='dictate'){
         const on=m.phase==='press';
         if(m.phase==='toggle'||!this.voice?.ready)return {status:'rejected',reason:'dictate_unset'};
         if(on&&!alive())return {status:'rejected',reason:'offline'};
-        return await this.voice.set(on)?{status:'dispatched',detail:{sent:on?'start':'stop'}}:{status:'rejected',reason:'helper_down'};
+        return this.dictate(m.phase,alive);
       }
       try{return await this.magic.run(m,alive)}catch{return {status:'rejected',reason:'unavailable'}}
     }
@@ -49,6 +59,22 @@ export class PortableActions {
     const [group, cmd] = action.split('.');
     if (group === 'pad' && pad.has(cmd)) return this.helper.call(cmd,args);
     return {status:'rejected',reason:'unbound'};
+  }
+  async dictate(phase,alive=()=>true){
+    const on=phase==='press';
+    if(on){
+      if(!alive())return {status:'rejected',reason:'offline'};
+      const s=await this.leo.read();
+      if(!s.focused){
+        // Do not paste into an unrelated window. Use a local scratch buffer on an empty desktop.
+        if(s.windows.some(w=>w.visible)||s.windows.some(w=>w.instance==='nt9-editor'))
+          return {status:'rejected',reason:'target_changed'};
+        const target=await this.magic.app(4,alive);
+        if(target.status!=='confirmed')return target;
+      }
+      if(!alive())return {status:'rejected',reason:'offline'};
+    }
+    return await this.voice.set(on)?{status:'dispatched',detail:{sent:on?'start':'stop'}}:{status:'rejected',reason:'helper_down'};
   }
   async linkLost() { await this.voice?.set(false);await this.helper.call('dragEnd'); }
 }
@@ -75,6 +101,7 @@ export async function startPortable({dir, port=9909, live=false, leo=false}) {
       actions.leo=new Leo(!live);
       await actions.leo.read();
       await actions.leo.init();
+      actions.history=new LeoRecall(actions.leo,dir);
       actions.magic=new Magic(actions.leo,helper,dir,config);
       actions.prefs=actions.magic.prefs;
       if(live)actions.voice=voice=new LeoVoice();
@@ -82,9 +109,9 @@ export async function startPortable({dir, port=9909, live=false, leo=false}) {
       config.hostName='NT9 · Leo'+(live?'':' · DRY RUN');
       actions.recheck=async()=>true;
     }
-    const gw=await new Gateway({config,devices,actions}).listen(port);
-    if(leo)actions.leo.changed=()=>gw.refresh();
+    const gw=await new Gateway({config,devices,actions,micBin:voice?path.join(ROOT,'bin','leo-mic'):null}).listen(port);
+    if(leo){actions.leo.changed=()=>gw.refresh();actions.history.on('change',actions.leo.changed)}
     helper.on('event',()=>gw.refresh());
-    return {gw,devices,helper,async close(){try{await gw.close();}finally{voice?.close();helper.stop();}}};
+    return {gw,devices,helper,async close(){try{await gw.close();}finally{actions.history?.stop();voice?.close();helper.stop();}}};
   } catch(e) { voice?.close();helper.stop(); throw e; }
 }

@@ -22,14 +22,14 @@ async function header(file,i){
    if(y?.cwd)return {cwd:y.cwd,id:i===0?y.sessionId:y.id};
  }
 }
-export async function discover(apps,project=process.env.NT9_PROJECT){
+export async function discover(apps,project=process.env.NT9_PROJECT,all=false){
  const root=fs.realpathSync(path.join(os.homedir(),'work'));
  const selected=project&&fs.realpathSync(project);
  const result=[];
  for(const [i,app] of apps.entries()){
    const files=fs.globSync(roots[i],{cwd:os.homedir()}).map(f=>path.join(os.homedir(),f))
      .map(file=>({file,time:fs.statSync(file,{throwIfNoEntry:false})?.mtimeMs||0})).sort((a,b)=>b.time-a.time);
-   for(const {file} of files){
+   let count=0;for(const {file,time} of files){
      try{
        const id=(i===3?path.basename(path.dirname(file)):path.basename(file,'.jsonl')).match(uuid)?.[0];
        if(!id||fs.realpathSync(file)!==file)continue;
@@ -38,8 +38,8 @@ export async function discover(apps,project=process.env.NT9_PROJECT){
        const cwd=fs.realpathSync(meta.cwd);
        if((selected&&cwd!==selected)||(cwd!==root&&!cwd.startsWith(root+path.sep)))continue;
        const args=[['--resume',id],['-s','resume',id],['--session',file],['--resume',id]][i];
-       result.push({...app,bin:i===1?path.join(os.homedir(),'.local/bin/cx'):app.bin,slot:i+5,cwd,args,session:id,instance:'nt9-resume-'+id});
-       break;
+       result.push({...app,bin:i===1?path.join(os.homedir(),'.local/bin/cx'):app.bin,slot:i+5,cwd,args,file,modified:time,session:id,instance:'nt9-resume-'+id});
+       if(!all||++count>=12)break;
      }catch{/* Skip an incomplete rollout or removed project. */}
    }
  }

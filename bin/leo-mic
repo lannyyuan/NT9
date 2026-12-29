@@ -1,0 +1,52 @@
+#!/usr/bin/python3
+"""Decode the existing mono Opus wire format. Only route the Typeless capture stream."""
+import base64, ctypes as c, json, os, signal, subprocess as sp, sys
+from array import array
+def pa(*args):
+    return sp.check_output(['pactl',*args],text=True,timeout=1).strip()
+opus=c.CDLL('libopus.so.0')
+opus.opus_decoder_create.restype=c.c_void_p
+err=c.c_int()
+dec=c.c_void_p(opus.opus_decoder_create(48000,1,c.byref(err)))
+if not dec or err.value: sys.exit(2)
+if '--probe' in sys.argv:
+    pa('info')
+    sys.exit(0)
+meter='--meter' in sys.argv
+pcm=(c.c_int16*5760)()
+name='nt9mic'+str(os.getpid())
+module=player=None
+def exit_now(*args): raise SystemExit
+signal.signal(signal.SIGTERM,exit_now)
+try:
+    if not meter:
+        old=pa('get-default-sink')
+        module=pa('load-module','module-null-sink','sink_name='+name,'rate=48000','channels=1')
+        if pa('get-default-sink')==name: pa('set-default-sink',old)
+        player=sp.Popen(['pacat','-p','--raw','--format=s16le','--rate=48000','--channels=1','--latency-msec=60','-d',name],stdin=sp.PIPE,bufsize=0)
+    print('ready',flush=True)
+    n=peak=0
+    for line in sys.stdin.buffer:
+        if line==b'route\n' and not meter:
+            streams=json.loads(pa('-f','json','list','source-outputs'))
+            targets=[s for s in streams if s['properties'].get('application.process.binary')=='typeless' and not s['corked']]
+            if not targets: raise RuntimeError('No Typeless capture stream')
+            for s in targets:pa('move-source-output',str(s['index']),name+'.monitor')
+            print('routed',flush=True)
+            continue
+        packet=base64.b64decode(line.strip(),validate=True)
+        samples=opus.opus_decode(dec,packet,len(packet),pcm,5760,0)
+        if samples<=0: raise ValueError('Invalid Opus')
+        raw=bytes(pcm)[:2*samples]
+        if player: player.stdin.write(raw)
+        n+=1
+        peak=max(peak,max(map(abs,array('h',raw)))*100//32768)
+        if n%5==0:
+            print('level',n,peak,flush=True)
+            peak=0
+finally:
+    if player:
+        player.stdin.close()
+        try:player.wait(.4)
+        except sp.TimeoutExpired:player.kill()
+    if module:pa('unload-module',module)

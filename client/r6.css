@@ -23,7 +23,7 @@ html[data-theme=cool]{--bg:#070d1c;--tile:#111e37;--key:#1b2c4b;--a:#77afff;--su
 #app #save6,#app #done6{color:var(--a)}
 #surface #pad.voicePad{background:radial-gradient(ellipse at 50% 38%,var(--tile),var(--bg) 76%);cursor:default}
 .voicePad .corner{align-content:center;gap:4px;font-size:clamp(11px,3.4vmin,15px)}
-.voicePad #touchRing:not(.on){display:none}
+.voicePad:has(.sound6) #touchRing:not(.on){display:none}
 .sound6{display:grid;justify-items:center;align-content:center;gap:2vmin;pointer-events:none;width:56%}
 #mic6{z-index:1;width:24vmin;height:24vmin;border-radius:50%;background:linear-gradient(150deg,#488aff,#7255d9);box-shadow:0 0 32px #5980ff44,inset 0 1px #fff6;pointer-events:auto;color:white}
 #mic6 svg{width:48%;height:48%}

@@ -48,7 +48,7 @@ export class Leo {
     if(!s||!Array.isArray(s.windows)||!Number.isInteger(s.view))throw Error('NeoDWM unavailable');
     return s;
   }
-  window(s,a){return s.windows.find(w=>w.instance===a.instance&&w.class==='St')}
+  window(s,a){return s.windows.find(w=>(a.external?w.win===a.external:w.instance===a.instance)&&w.class==='St')}
   async snapshot(){
     const s=await this.read();
     const agents=this.apps.map(a=>{
@@ -70,15 +70,16 @@ export class Leo {
     this.previous=valid(s.curtag)?s.curtag:null;
     return true;
   }
-  async run(m,alive){
+  async run(m,alive,selected,launch=true){
     if(this.dry)return reject('dry_run');
     const s=await this.read();
     if(!alive())return reject('superseded');
     if(m.action==='agent.select'){
-      const a=this.apps.find(x=>x.slot===m.slot);
+      const a=selected||this.apps.find(x=>x.slot===m.slot);
       if(!a)return reject('unbound');
       let w=this.window(s,a);
       if(!w){
+        if(!launch)return reject('place_exited');
         if(!a.bin)return reject('cli_missing');
         const argv=a.session?['/usr/bin/tmux','-L','nt9-leo','new-session','-A','-s',a.instance,a.bin,...a.args]:[a.bin];
         const child=spawn('/opt/ana/bin/neo-st',['-n',a.instance,'-t',a.name,'-e',...argv],

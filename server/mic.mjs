@@ -17,30 +17,31 @@ export function buildMic(dir){
 }
 export function microphone(bin,actions,send){
  if(!bin)return null;
+ const enabled=()=>actions.voice?.ready||actions.config?.dictate?.mode==='dual';
  const routed=()=>spawnSync(bin,['--probe'],{timeout:1500}).status===0;
  let busy=null;
  function stop(c,why='end'){
   const m=c.mic;if(!m)return;
   c.mic=null;clearTimeout(m.watch);clearTimeout(m.max);
   m.proc.stdin.end();
-  const kill=setTimeout(()=>m.proc.kill(),700);kill.unref();
+  const kill=setTimeout(()=>m.proc.kill(),2200);kill.unref();
   if(m.down)actions.dictate('cancel').catch(()=>{});
   if(!c.gone)send(c,{type:'mic',event:why,n:m.frames,peak:m.peak});
  }
  function arm(c,m){
-  clearTimeout(m.watch);m.watch=setTimeout(()=>stop(c,'timeout'),1600);m.watch.unref();
+  clearTimeout(m.watch);m.watch=setTimeout(()=>stop(c,'timeout'),actions.voice&&!m.ready?4500:1600);m.watch.unref();
  }
  function message(c,x){
   if(x.op==='probe'){
    if(Date.now()-(c.lastProbe||0)<1000)return;
-   c.lastProbe=Date.now();return send(c,{type:'mic',event:'route',ok:actions.config.dictate.mode==='dual'&&routed()})
+   c.lastProbe=Date.now();return send(c,{type:'mic',event:'route',ok:enabled()&&routed()})
   }
   if(x.op==='stop')return stop(c);
   if(x.op==='start'){
    const test=x.test===true;
-   if(busy||c.mic||actions.talk?.on||Date.now()-(c.lastMic||0)<800)return send(c,{type:'mic',event:'busy'});
+   if(busy||c.mic||actions.voice?.on||actions.talk?.on||Date.now()-(c.lastMic||0)<800)return send(c,{type:'mic',event:'busy'});
    c.lastMic=Date.now();
-   if(!test&&(actions.config.dictate.mode!=='dual'||!routed()))return send(c,{type:'mic',event:'driver'});
+   if(!test&&(!enabled()||!routed()))return send(c,{type:'mic',event:'driver'});
    const proc=spawn(bin,test?['--meter']:[],{stdio:['pipe','pipe','ignore']});
    const m=c.mic=busy={proc,frames:0,peak:0,seq:0,started:Date.now(),test};
    const fail=()=>{if(c.mic===m)stop(c,'error')};
@@ -49,12 +50,13 @@ export function microphone(bin,actions,send){
    arm(c,m);m.max=setTimeout(()=>stop(c,'end'),test?6500:150000);m.max.unref();
    readline.createInterface({input:proc.stdout}).on('line',async line=>{
     if(c.mic!==m||c.gone)return;
-    if(line==='ready'){
-     if(!test){
+    if(line==='ready'||line==='routed'){
+     if(!test&&line==='ready'){
       m.down=true;
       const r=await actions.dictate('press').catch(()=>null);
       if(c.mic!==m){await actions.dictate('cancel');return}
       if(r?.detail?.sent!=='start')return fail();
+      if(actions.voice){m.proc.stdin.write('route\n');arm(c,m);return}
      }
      m.ready=true;arm(c,m);send(c,{type:'mic',event:'ready'});return
     }

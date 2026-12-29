@@ -26,9 +26,9 @@ export class LeoVoice {
   set(on){
     return this.queue=this.queue.then(async()=>{
       if(!this.ready)return false;
-      if(!!this.on===on)return true;
+      if(!this.on&&!on)return true;
       const current=await recording();
-      if(on&&current)return false;
+      if(on&&current)return !!this.on;
       if(!on&&!current){this.on=false;clearTimeout(this.timer);return true}
       const pulse=()=>new Promise(resolve=>{
         const timer=setTimeout(()=>{this.proc.stdin.end();this.ready=false;resolve(false)},900);
@@ -43,7 +43,8 @@ export class LeoVoice {
         if(await recording()===on){ok=true;this.on=on;break}
       }
       clearTimeout(this.timer);
-      if(this.on&&on)this.timer=setTimeout(()=>this.set(false),90000);
+      if(!ok&&on)this.on=await recording();
+      if(this.on)this.timer=setTimeout(()=>this.set(false),90000);
       return ok;
     }).catch(()=>false);
   }

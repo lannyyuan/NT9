@@ -1,25 +1,56 @@
 // Loaded only at /r6. Use the paired client's existing transport and gesture stack.
 (()=>{
  const L=(zh,en)=>lang.startsWith('zh')?zh:en;
- const old={send,sheetWelcome,advanced,wsView,render,keyDown,release,voiceState,cancelAll,onAck,tapCell,setMode,onDictate};
+ const old={tileSettings,tapKey,send,sheetWelcome,advanced,wsView,render,keyDown,release,voiceState,cancelAll,onAck,tapCell,setMode,onDictate};
+ let adapted=false;
+ function adaptLabels(){
+  if(adapted||!S?.portable?.leo)return;
+  adapted=true;
+  for(const row of Object.values(TEXT))for(const i of [0,1,2])if(row[i])row[i]=row[i].replace(/Mac/g,'Leo');
+  for(const k of ['mic.needRoute','mic.driver','mic.notReady']){
+   if(TEXT[k]){TEXT[k][0]='Check Typeless and the Leo audio route';TEXT[k][1]='请检查 Leo 的 Typeless 和音频通路'}
+  }
+  for(const k of Object.keys(tileApps))if(!['terminal','finder','firefox','textedit'].includes(k))delete tileApps[k];
+  appNames.textedit='Scratch';
+  Object.assign(tileApps,{terminal:'NeoST',finder:'NeoFM',textedit:'Scratch'});
+  for(const k of Object.keys(tileKeys))tileKeys[k]=tileKeys[k].replace('⌘','Ctrl').replace('⌃','Ctrl');
+  Object.assign(tileKeys,{prev:'Alt ←',next:'Alt →',word:'Ctrl ⌫',line:'Ctrl U'});
+ }
+ tileSettings=(...args)=>{
+  old.tileSettings(...args);
+  if(S?.portable?.leo){
+   const phrase=sheet.querySelector('[data-opt="phrase"]');
+   if(phrase)phrase.textContent=phrase.textContent.replace('Mac','Leo');
+  }
+ };
+ let magicAt=-Infinity;
+ tapKey=(i,down,up)=>{
+  if(i===2&&S?.inputV1){
+   const twice=mode==='magic'&&down-magicAt<=300;
+   magicAt=twice?-Infinity:up;
+   magicPage=twice?1:0;
+   setMode('magic');return
+  }
+  magicAt=-Infinity;old.tapKey(i,down,up);
+ };
  send=(action,args,el)=>{
   if(S?.portable&&mode==='dict'&&['del.char','pad.tidy'].includes(action))
    return old.send('input.key',{code:51,mods:action==='pad.tidy'?4:0},el);
   return old.send(action,args,el);
  };
  sheetWelcome=phone=>{
-  old.sheetWelcome(S?.portable?false:phone);
+  old.sheetWelcome(S?.portable&&!S.phoneAudio?false:phone);
   if(S?.portable){
-   $('#setupPhone').hidden=true;
+   $('#setupPhone').hidden=!S.phoneAudio;
    $('#setupMac').textContent=hostName;
-   $('#micInfo').textContent=L('使用主机麦克风','Use host microphone');
+   $('#micInfo').textContent=$('#setupPhone').classList.contains('on')?t('mic.usePhone'):L('使用主机麦克风','Use host microphone');
   }
  };
  advanced=(cat,...args)=>{
   old.advanced(cat,...args);
   if(S?.portable&&$('#hostMic')){
    $('#hostMic').textContent=hostName;
-   $('#phoneMic').hidden=$('#micTest').hidden=true;
+   $('#phoneMic').hidden=$('#micTest').hidden=!S.phoneAudio;
    $('#micInfo').textContent=L('由主机采音。轻点启停，长按松开结束。','Host microphone. Tap to toggle or hold to talk.');
   }
  };
@@ -40,6 +71,9 @@
  };
  let tapped=0;
  tapCell=(el,held)=>{
+  if(el.dataset.act==='places'&&el.classList.contains('gui')&&S?.leoRecall){
+   showAll(el.dataset.cli);$('#restoreList')?.click();return
+  }
   if(el.dataset.act==='ws.goto'&&+el.dataset.slot===S?.workspace?.current){
    if(performance.now()-tapped<T.doubleMs&&tapped){tapped=0;send('ws.back',{});return}
    tapped=performance.now();return;
@@ -48,11 +82,30 @@
  };
  render=()=>{
   const n=S?.workspace?.current;
-  if(S?.portable&&store.get('phoneMic')==='1')store.set('phoneMic','0');
+  if(S?.portable&&!S.phoneAudio&&store.get('phoneMic')==='1')store.set('phoneMic','0');
   if(holding&&started&&S?.portable?.leo&&S.dictate?.on===false&&performance.now()-started>1800&&
     !Array.from(pending.values()).some(p=>p.action==='dictate'))finish();
   if(n&&last!==n){previous=last;last=n}
+  adaptLabels();
+  if(S?.leoRecall)S.recall=S.leoRecall;
   old.render();
+  if(mode==='magic'&&S?.inputV1){
+   const tools=$('#laneTools');tools.hidden=false;
+   tools.innerHTML='<button id="assign6">'+L('自定义','Customize')+'</button><button id="enter6" aria-label="Enter">↵</button>';
+   $('#assign6').onclick=()=>{magicPage=1;render();tileSettings()};
+   $('#enter6').onclick=()=>send('pad.enter',{});
+  }
+  if(mode==='agent'&&!allOf&&S?.leoRecall){
+   for(const el of panel.querySelectorAll('.gui[data-cli]')){
+    const c=el.dataset.cli,x=channels().find(y=>y.cli===c);
+    if(!x||!el.dataset.no)continue;
+    const count=x.places.filter(p=>!p.live).length;
+    el.classList.remove('off');delete el.dataset.no;
+    el.dataset.act='places';
+    el.textContent=count?t('restore')+' · '+count:t('new.plus');
+    el.setAttribute('aria-label',nick(c)+' '+el.textContent);
+   }
+  }
   if(mode==='ws'){
    const tools=$('#laneTools');tools.hidden=false;
    tools.innerHTML='<button id="names6">'+L('编辑名称','Edit names')+'</button>';
@@ -124,6 +177,7 @@
  keyDown=(i,el,e)=>{
   if(i!==4||!live||press||pad)return old.keyDown(i,el,e);
   if(mode!=='dict')setMode('dict');
+  if(S?.dictate?.mode==='dual')return old.keyDown(i,el,e);
   if(store.get('phoneMic')==='1'||!['hold','dual','startstop'].includes(S?.dictate?.mode))return old.keyDown(i,el,e);
   begin(el,e,'key');press.i=4;press.r6=true;
   if(holding||queued){finish();return}
@@ -141,7 +195,8 @@
   if(m.status==='rejected'||m.status==='timeout'){finish();toast(why(m.reason),true);return}
   const sent=m.detail?.sent;
   if(sent==='stop'&&S?.portable?.leo)nextStart=performance.now()+2050;
-  if(sent==='start'&&!holding&&['hold','dual','startstop'].includes(S?.dictate?.mode))return;
+  if(sent==='start'&&!holding&&['hold','startstop'].includes(S?.dictate?.mode))return;
+  if(sent==='toggle'&&S?.dictate?.mode==='dual'){voiceState(started?'stop':'start');return}
   if(sent)voiceState(sent);
  };
  dictView=()=>{
@@ -155,6 +210,7 @@
   e.stopImmediatePropagation();keyDown(4,b,e);
  },true);
  document.addEventListener('click',e=>{
+  if(e.target.closest('[data-key="4"]')&&S?.dictate?.mode==='dual')return;
   if(press||pad||e.detail!==0||!sheet.hidden||!live||!e.target.closest('#mic6,[data-key="4"]'))return;
   e.stopImmediatePropagation();
   const el=document.querySelector('[data-key="4"]');
