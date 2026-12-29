@@ -1,4 +1,4 @@
-# Virtual NT9 R6.4
+# Virtual NT9 R6.5
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · **Deutsch** · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 <!--
@@ -7,6 +7,7 @@ Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · Eingabe / Eigene 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
+Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 -->
 
 Mit NT9 wird ein ungenutztes Smartphone zur Mac-Fernbedienung mit fünf Tasten. Über die Webseite im Querformat lassen sich Agentensitzungen und Schreibtische wieder aufrufen, Apps öffnen, der Zeiger bewegen und das Diktat steuern. Der lokale Host auf dem Mac führt die Aktionen aus.
@@ -15,13 +16,27 @@ Mit NT9 wird ein ungenutztes Smartphone zur Mac-Fernbedienung mit fünf Tasten. 
 
 [Schnellstart](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.4.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.4.0/Virtual-NT9-6.4.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+
+[**▶ Mi 8 Demo · Agent**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [Screenshots · 8 PNG](#r65)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="Die echte Agentenansicht auf Englisch, mit einem simulierten Mac und Beispielsitzungen."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Erreichbare Schreibtische und das Feld Zurück."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Magietaste mit zwei Apps und sechs Texten."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Trackpad mit neu belegten Seitentasten"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Diktat mit vier Eckfunktionen"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Einstellungsübersicht und Mikrofontest."></pre>
 
 [↔ Seitlich wischen · Galerie herunterladen](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 R4 · Die [Screenshots](#screenshots) stammen aus Playwright Chromium bei 844×390 CSS-Pixeln über Loopback. USB-C ist die Bezeichnung dieser Verbindung auf der Seite. WLAN ist in der Simulation deaktiviert. Ein echtes Telefon, Systemeingaben und ein echtes Mikrofon wurden bei der Aufnahme nicht verwendet.
+
+<a id="r65"></a>
+
+**R6.5 · Screenshots** · 1688 × 780 · Chromium · Demo Mac
+
+<a href="docs/screenshots/r65/01-agent.png"><img width="48%" alt="Agent" src="docs/screenshots/r65/01-agent.png"></a> <a href="docs/screenshots/r65/02-workspace.png"><img width="48%" alt="Workspace" src="docs/screenshots/r65/02-workspace.png"></a>
+
+<a href="docs/screenshots/r65/03-magic.png"><img width="48%" alt="Magic" src="docs/screenshots/r65/03-magic.png"></a> <a href="docs/screenshots/r65/04-trackpad.png"><img width="48%" alt="Trackpad" src="docs/screenshots/r65/04-trackpad.png"></a>
+
+<a href="docs/screenshots/r65/05-keyboard.png"><img width="48%" alt="Keyboard" src="docs/screenshots/r65/05-keyboard.png"></a> <a href="docs/screenshots/r65/06-dictate.png"><img width="48%" alt="Dictate" src="docs/screenshots/r65/06-dictate.png"></a>
+
+<a href="docs/screenshots/r65/07-connection.png"><img width="48%" alt="Connection" src="docs/screenshots/r65/07-connection.png"></a> <a href="docs/screenshots/r65/08-appearance.png"><img width="48%" alt="Appearance" src="docs/screenshots/r65/08-appearance.png"></a>
 
 <a id="quick-start"></a>
 

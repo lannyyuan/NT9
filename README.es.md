@@ -1,4 +1,4 @@
-# Virtual NT9 R6.4
+# Virtual NT9 R6.5
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · **Español** · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 <!--
@@ -7,6 +7,7 @@ Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · Entrada / Personalizar 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
+Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 -->
 
 Convierte un teléfono que ya no usas en un mando de cinco teclas para Mac. Desde la página web en horizontal puedes volver a sesiones de agentes y escritorios, abrir aplicaciones, mover el puntero y controlar el dictado. El Host local del Mac ejecuta las acciones.
@@ -15,13 +16,27 @@ Convierte un teléfono que ya no usas en un mando de cinco teclas para Mac. Desd
 
 [Inicio rápido](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.4.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.4.0/Virtual-NT9-6.4.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+
+[**▶ Mi 8 Demo · Agent**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [Screenshots · 8 PNG](#r65)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="Vista real de agentes en inglés, conectada a un Mac simulado con sesiones de ejemplo."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Escritorios accesibles y celda Volver."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Tecla mágica con dos apps y seis frases."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Panel táctil con teclas laterales"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Dictado con cuatro controles en las esquinas"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Vista general de ajustes y acceso a la prueba del micrófono."></pre>
 
 [↔ Desliza horizontalmente · Descargar galería](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 R4 · Las [capturas](#screenshots) se tomaron con Playwright Chromium a 844×390 píxeles CSS en bucle local. USB-C es el nombre que muestra la página para esa conexión. La simulación tiene Wi-Fi deshabilitado y no usa un teléfono físico, entradas del sistema ni un micrófono real.
+
+<a id="r65"></a>
+
+**R6.5 · Screenshots** · 1688 × 780 · Chromium · Demo Mac
+
+<a href="docs/screenshots/r65/01-agent.png"><img width="48%" alt="Agent" src="docs/screenshots/r65/01-agent.png"></a> <a href="docs/screenshots/r65/02-workspace.png"><img width="48%" alt="Workspace" src="docs/screenshots/r65/02-workspace.png"></a>
+
+<a href="docs/screenshots/r65/03-magic.png"><img width="48%" alt="Magic" src="docs/screenshots/r65/03-magic.png"></a> <a href="docs/screenshots/r65/04-trackpad.png"><img width="48%" alt="Trackpad" src="docs/screenshots/r65/04-trackpad.png"></a>
+
+<a href="docs/screenshots/r65/05-keyboard.png"><img width="48%" alt="Keyboard" src="docs/screenshots/r65/05-keyboard.png"></a> <a href="docs/screenshots/r65/06-dictate.png"><img width="48%" alt="Dictate" src="docs/screenshots/r65/06-dictate.png"></a>
+
+<a href="docs/screenshots/r65/07-connection.png"><img width="48%" alt="Connection" src="docs/screenshots/r65/07-connection.png"></a> <a href="docs/screenshots/r65/08-appearance.png"><img width="48%" alt="Appearance" src="docs/screenshots/r65/08-appearance.png"></a>
 
 <a id="quick-start"></a>
 

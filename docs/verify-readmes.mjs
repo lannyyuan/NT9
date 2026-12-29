@@ -85,6 +85,14 @@ assert.deepEqual(fs.readdirSync(path.join(ROOT, 'docs/screenshots')).filter(file
   [...gallery.map(file => path.basename(file)), 'r64-agent.png', 'r64-restore.png'].sort(), 'unexpected or missing PNG in docs/screenshots');
 
 const ui = new Map(catalog().map(({ key, cells }) => [key, cells]));
+const current = fs.readdirSync(path.join(ROOT,'docs/screenshots/r65')).filter(f=>f.endsWith('.png')).sort();
+assert.equal(current.length,8);
+for(const file of current){
+  const bytes=fs.readFileSync(path.join(ROOT,'docs/screenshots/r65',file));
+  assert.equal(bytes.toString('hex',0,8),'89504e470d0a1a0a');
+  assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[1688,780]);
+  assert(!bytes.includes(Buffer.from('acTL')), 'animated PNG: '+file);
+}
 const canonical = markdown('README.md');
 const blocks = text => [...text.matchAll(codeFences)].map(([, language, command]) => [language, command]);
 const structure = prose => headings(prose).map(([, level]) => level.length);
@@ -106,6 +114,8 @@ for (const [index, locale] of LOCALES.entries()) {
   const file = filename(locale);
   const doc = markdown(file);
   const expectedNav = LOCALES.map(other => other === locale ? `**${NATIVE[other]}**` : `[${NATIVE[other]}](${filename(other)})`).join(' · ');
+  for(const png of current) assert(doc.text.includes('src="docs/screenshots/r65/'+png+'"'),file+' '+png);
+  assert(doc.text.includes('docs/demo/NT9-Agent-Mi8.mp4'));
   assert.equal(doc.text.split('\n')[2], expectedNav, `${file}: language selector`);
   assert.match(doc.text, /^Created 2026-12-26 \(UTC\+8\) · Updated \d{4}-\d{2}-\d{2} \(UTC\+8\)$/m, `${file}: missing date history`);
   assert.equal(doc.text.split('\n')[4], canonical.text.split('\n')[4], `${file}: date parity`);

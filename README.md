@@ -1,4 +1,4 @@
-# Virtual NT9 R6.4
+# Virtual NT9 R6.5
 
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 <!--
@@ -10,6 +10,7 @@ Updated 2026-12-29 (UTC+8) · R6.4 · Mac M4 / Leo / Mi 8
 Updated 2026-12-29 (UTC+8) · v6.4.0 · Release & USB setup
 Updated 2026-12-29 (UTC+8) · Simplified setup and verification notes
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
+Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 -->
 
 Turn a spare phone into a five-key controller. Use the landscape keypad to restore agent sessions, switch workspaces, open apps, move the pointer and control dictation.
@@ -18,13 +19,27 @@ Turn a spare phone into a five-key controller. Use the landscape keypad to resto
 
 [Quick start](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.4.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.4.0/Virtual-NT9-6.4.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+
+[**▶ Mi 8 Demo · Agent**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [Screenshots · 8 PNG](#r65)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="The Agent panel on the real English phone page, connected to a simulated Mac with sample sessions."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Workspace with reachable Spaces and the Back cell."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Magic Key with two apps and six phrases."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Full trackpad with remapped side keys"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Dictation trackpad with four corner actions"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Settings overview and microphone test entry."></pre>
 
 [↔ Swipe sideways · Download interactive gallery](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 R4 · The [screenshots](#screenshots) use Playwright Chromium at 844×390 CSS pixels on loopback. USB-C is the page’s label for this connection. Wi-Fi is disabled in the fixture. No physical phone, system input or live microphone was used.
+
+<a id="r65"></a>
+
+**R6.5 · Screenshots** · 1688 × 780 · Chromium · Demo Mac
+
+<a href="docs/screenshots/r65/01-agent.png"><img width="48%" alt="Agent" src="docs/screenshots/r65/01-agent.png"></a> <a href="docs/screenshots/r65/02-workspace.png"><img width="48%" alt="Workspace" src="docs/screenshots/r65/02-workspace.png"></a>
+
+<a href="docs/screenshots/r65/03-magic.png"><img width="48%" alt="Magic" src="docs/screenshots/r65/03-magic.png"></a> <a href="docs/screenshots/r65/04-trackpad.png"><img width="48%" alt="Trackpad" src="docs/screenshots/r65/04-trackpad.png"></a>
+
+<a href="docs/screenshots/r65/05-keyboard.png"><img width="48%" alt="Keyboard" src="docs/screenshots/r65/05-keyboard.png"></a> <a href="docs/screenshots/r65/06-dictate.png"><img width="48%" alt="Dictate" src="docs/screenshots/r65/06-dictate.png"></a>
+
+<a href="docs/screenshots/r65/07-connection.png"><img width="48%" alt="Connection" src="docs/screenshots/r65/07-connection.png"></a> <a href="docs/screenshots/r65/08-appearance.png"><img width="48%" alt="Appearance" src="docs/screenshots/r65/08-appearance.png"></a>
 
 <a id="quick-start"></a>
 
@@ -73,7 +88,7 @@ node bin/nt9.mjs start --lan "$MAC_IP" --usb --dry-run
 
 Add `--ble` to the Host start command and allow Bluetooth on the Mac if prompted. First load and pair the actual page over USB or HTTPS. On a Web Bluetooth-capable browser such as Android Chrome, open **Settings → Connection → Bluetooth**, select NT9 and approve any pairing prompts. Check `bluetooth` in `status` if discovery fails. BLE carries controls and optional audio. The page itself loads from USB or HTTPS, and a cached USB page can reopen offline. USB loss can hand off to a previously granted BLE peer when available. iPhone Safari uses HTTPS. [Connection details][connections]
 
-To switch hosts, open `/r6/` at the target host’s HTTPS address and select its BLE device. Pair each host separately. You can leave the USB cable connected to the first host.
+To switch hosts, select a host in Connection, then choose a transport. USB takes priority when detected, followed by BLE. Select Wi-Fi manually. Pair each host separately. You can leave the USB cable connected to the first host.
 
 ## Pair and start
 

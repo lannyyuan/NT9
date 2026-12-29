@@ -1,4 +1,4 @@
-# Virtual NT9 R6.4
+# Virtual NT9 R6.5
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · **Italiano** · [Русский](README.ru.md)
 <!--
@@ -7,6 +7,7 @@ Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · Input / Personalizza 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
+Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 -->
 
 Trasforma uno smartphone inutilizzato in un comando a cinque tasti per Mac. Dalla pagina web in orizzontale puoi ritrovare le sessioni degli agenti, cambiare scrivania, aprire app, muovere il puntatore e controllare la dettatura. L’Host locale sul Mac esegue le azioni.
@@ -15,13 +16,27 @@ Trasforma uno smartphone inutilizzato in un comando a cinque tasti per Mac. Dall
 
 [Avvio rapido](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.4.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.4.0/Virtual-NT9-6.4.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+
+[**▶ Mi 8 Demo · Agent**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [Screenshots · 8 PNG](#r65)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="La vera pagina inglese degli agenti, connessa a un Mac simulato con sessioni di esempio."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Scrivanie raggiungibili e casella Indietro."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Tasto magico con due app e sei frasi."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Trackpad e tasti laterali"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Dettatura con quattro comandi agli angoli"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Panoramica delle impostazioni e accesso alla prova del microfono."></pre>
 
 [↔ Scorri in orizzontale · Scarica la galleria](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 R4 · Le [schermate](#screenshots) sono state acquisite con Playwright Chromium a 844×390 pixel CSS in loopback. USB-C è l’etichetta mostrata per questa connessione. Il Wi-Fi è disattivato nella simulazione. Non sono serviti un telefono fisico, input di sistema o un microfono reale.
+
+<a id="r65"></a>
+
+**R6.5 · Screenshots** · 1688 × 780 · Chromium · Demo Mac
+
+<a href="docs/screenshots/r65/01-agent.png"><img width="48%" alt="Agent" src="docs/screenshots/r65/01-agent.png"></a> <a href="docs/screenshots/r65/02-workspace.png"><img width="48%" alt="Workspace" src="docs/screenshots/r65/02-workspace.png"></a>
+
+<a href="docs/screenshots/r65/03-magic.png"><img width="48%" alt="Magic" src="docs/screenshots/r65/03-magic.png"></a> <a href="docs/screenshots/r65/04-trackpad.png"><img width="48%" alt="Trackpad" src="docs/screenshots/r65/04-trackpad.png"></a>
+
+<a href="docs/screenshots/r65/05-keyboard.png"><img width="48%" alt="Keyboard" src="docs/screenshots/r65/05-keyboard.png"></a> <a href="docs/screenshots/r65/06-dictate.png"><img width="48%" alt="Dictate" src="docs/screenshots/r65/06-dictate.png"></a>
+
+<a href="docs/screenshots/r65/07-connection.png"><img width="48%" alt="Connection" src="docs/screenshots/r65/07-connection.png"></a> <a href="docs/screenshots/r65/08-appearance.png"><img width="48%" alt="Appearance" src="docs/screenshots/r65/08-appearance.png"></a>
 
 <a id="quick-start"></a>
 

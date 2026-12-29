@@ -1,4 +1,4 @@
-# Virtual NT9 R6.4
+# Virtual NT9 R6.5
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **Français** · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 <!--
@@ -7,6 +7,7 @@ Updated 2026-12-28 (UTC+8) · 6 PNG + HTML
 Updated 2026-12-28 (UTC+8) · ad2cc6e · Entrée / Personnaliser 3×3
 Updated 2026-12-29 (UTC+8) · 6 GIF × 7.2 s · PNG + HTML
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
+Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 -->
 
 Transformez un téléphone inutilisé en clavier de commande à cinq touches pour Mac. La page Web en mode paysage permet de retrouver des sessions d’agents, de changer de bureau, d’ouvrir des apps et de commander le pointeur ou la dictée. Les actions sont exécutées par un hôte local sur le Mac.
@@ -15,13 +16,27 @@ Transformez un téléphone inutilisé en clavier de commande à cinq touches pou
 
 [Démarrage rapide](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.4.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.4.0/Virtual-NT9-6.4.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+
+[**▶ Mi 8 Demo · Agent**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [Screenshots · 8 PNG](#r65)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="L’écran Agent de la véritable page en anglais, connecté à un Mac simulé avec des sessions d’exemple."> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="Bureaux accessibles et case Retour."> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="Touche magique avec deux apps et six phrases."> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="Pavé tactile et touches latérales"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="Dictée avec quatre commandes dans les coins"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="Aperçu des réglages et accès au test du micro."></pre>
 
 [↔ Balayez horizontalement · Télécharger la galerie](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 R4 · Les [captures](#screenshots) ont été réalisées dans Playwright Chromium sur l’interface de bouclage, à 844×390 pixels CSS. La page affiche USB-C pour cette connexion. Le Wi-Fi est désactivé dans la simulation. La capture n’a utilisé ni téléphone physique, ni saisie système, ni microphone réel.
+
+<a id="r65"></a>
+
+**R6.5 · Screenshots** · 1688 × 780 · Chromium · Demo Mac
+
+<a href="docs/screenshots/r65/01-agent.png"><img width="48%" alt="Agent" src="docs/screenshots/r65/01-agent.png"></a> <a href="docs/screenshots/r65/02-workspace.png"><img width="48%" alt="Workspace" src="docs/screenshots/r65/02-workspace.png"></a>
+
+<a href="docs/screenshots/r65/03-magic.png"><img width="48%" alt="Magic" src="docs/screenshots/r65/03-magic.png"></a> <a href="docs/screenshots/r65/04-trackpad.png"><img width="48%" alt="Trackpad" src="docs/screenshots/r65/04-trackpad.png"></a>
+
+<a href="docs/screenshots/r65/05-keyboard.png"><img width="48%" alt="Keyboard" src="docs/screenshots/r65/05-keyboard.png"></a> <a href="docs/screenshots/r65/06-dictate.png"><img width="48%" alt="Dictate" src="docs/screenshots/r65/06-dictate.png"></a>
+
+<a href="docs/screenshots/r65/07-connection.png"><img width="48%" alt="Connection" src="docs/screenshots/r65/07-connection.png"></a> <a href="docs/screenshots/r65/08-appearance.png"><img width="48%" alt="Appearance" src="docs/screenshots/r65/08-appearance.png"></a>
 
 <a id="quick-start"></a>
 

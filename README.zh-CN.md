@@ -1,4 +1,4 @@
-# Virtual NT9 R6.4
+# Virtual NT9 R6.5
 
 [English](README.md) · **简体中文** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Русский](README.ru.md)
 <!--
@@ -10,6 +10,7 @@ Updated 2026-12-29 (UTC+8) · R6.4 · Mac M4 / Leo / Mi 8
 Updated 2026-12-29 (UTC+8) · v6.4.0 · Release & USB setup
 Updated 2026-12-29 (UTC+8) · 简化使用与验证说明
 Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
+Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 -->
 
 把闲置手机变成五键遥控器。横屏操作即可找回智能体会话、切换工作区、打开应用、移动指针和控制听写。
@@ -18,13 +19,27 @@ Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 
 [快速开始](#quick-start) · [R6.4 · Mi 8](docs/R6.4.md) · [LAN](docs/R6-LAN.md)
 
-[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.4.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.4.0/Virtual-NT9-6.4.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+[Mac Host Setup and Dictation Hotkeys](docs/HOWTO-Mac.md) · [**v6.5.0 ZIP**](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/Virtual-NT9-6.5.0.zip) · [Release](https://github.com/lannyyuan/NT9/releases/latest) · [PNG](docs/screenshots/05-workspace.png)
+
+[**▶ 小米 8 实机演示 · 切换终端**](docs/demo/NT9-Agent-Mi8.mp4) · [MP4](https://github.com/lannyyuan/NT9/releases/download/v6.5.0/NT9-Agent-Mi8.mp4) · [新版静态截图 · 8 PNG](#r65)
 
 <pre><img width="760" height="352" src="docs/screenshots/03-agent.gif" alt="真实英文手机页的智能体面板，连接模拟 Mac，显示合成会话。"> <img width="760" height="352" src="docs/screenshots/05-workspace.gif" alt="工作区、可达桌面和返回格。"> <img width="760" height="352" src="docs/screenshots/06-magic.gif" alt="魔法键的两个应用与六个常用语。"> <img width="760" height="352" src="docs/screenshots/07-input.gif" alt="全幅触控板与五个重新分配的侧键"> <img width="760" height="352" src="docs/screenshots/09-dictate.gif" alt="听写触控板与四角操作"> <img width="760" height="352" src="docs/screenshots/10-settings.gif" alt="设置概览和试音入口。"></pre>
 
 [↔ 左右滑动 · 下载交互图册](https://github.com/lannyyuan/NT9/raw/refs/heads/main/docs/NT9-Gallery.html)
 
 R4 · [截图](#screenshots)由 Playwright Chromium 在临时回环环境中以 844×390 CSS 像素捕获。USB-C 是页面对该连接的标记，模拟环境未启用 Wi-Fi。拍摄未使用实机、系统输入或真实麦克风。
+
+<a id="r65"></a>
+
+**R6.5 · 新版静态截图** · 1688 × 780 · Chromium · Demo Mac
+
+<a href="docs/screenshots/r65/01-agent.png"><img width="48%" alt="智能体" src="docs/screenshots/r65/01-agent.png"></a> <a href="docs/screenshots/r65/02-workspace.png"><img width="48%" alt="工作区" src="docs/screenshots/r65/02-workspace.png"></a>
+
+<a href="docs/screenshots/r65/03-magic.png"><img width="48%" alt="魔法键" src="docs/screenshots/r65/03-magic.png"></a> <a href="docs/screenshots/r65/04-trackpad.png"><img width="48%" alt="触控板" src="docs/screenshots/r65/04-trackpad.png"></a>
+
+<a href="docs/screenshots/r65/05-keyboard.png"><img width="48%" alt="键盘" src="docs/screenshots/r65/05-keyboard.png"></a> <a href="docs/screenshots/r65/06-dictate.png"><img width="48%" alt="听写" src="docs/screenshots/r65/06-dictate.png"></a>
+
+<a href="docs/screenshots/r65/07-connection.png"><img width="48%" alt="连接" src="docs/screenshots/r65/07-connection.png"></a> <a href="docs/screenshots/r65/08-appearance.png"><img width="48%" alt="外观" src="docs/screenshots/r65/08-appearance.png"></a>
 
 <a id="quick-start"></a>
 
@@ -73,7 +88,7 @@ node bin/nt9.mjs start --lan "$MAC_IP" --usb --dry-run
 
 在 Host 启动命令后加 `--ble`，若 Mac 弹出权限提示则允许蓝牙。先通过 USB 或 HTTPS 加载实际页面并完成配对。在支持 Web Bluetooth 的浏览器（如 Android Chrome）内打开**设置 → 连接 → 蓝牙**，选择 NT9 并确认可能出现的系统提示。找不到设备时用 `status` 查看 `bluetooth`。BLE 承载控制和可选音频。网页由 USB 或 HTTPS 加载，已缓存的 USB 页面可离线打开。USB 断开后可在条件允许时切到已授权的蓝牙设备。iPhone Safari 使用 HTTPS。[连接细节][connections]
 
-切换主机时，先用目标主机的 HTTPS 地址打开 `/r6/`，再选对应的 BLE 设备。每台主机分别配对。无需把 USB 线换到另一台主机。
+切换主机时，在「连接」中先选主机，再选 USB-C、BLE 或 Wi-Fi。优先使用目标主机的 USB，未接线时优先 BLE，Wi-Fi 由你手动选择。每台主机分别配对。无需把 USB 线换到另一台主机。
 
 ## 配对并开始
 
