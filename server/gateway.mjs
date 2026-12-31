@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { WebSocketServer } from './vendor/ws/wrapper.mjs';
-import { ROOT } from './config.mjs';
+import { MAC_RUNTIME, ROOT } from './config.mjs';
 import { parseKey, checkNumber } from './devices.mjs';
 import { wellFormed } from './actions.mjs';
 
@@ -99,7 +99,7 @@ export class Gateway extends EventEmitter {
       if (!['GET','HEAD'].includes(q.method)) return r.writeHead(405).end();
       const asset=name=>fs.readFileSync(path.join(ROOT,'client',name),'utf8');
       const usb=this.usbPort||(this.usb?Number(process.env.NT9_USB_FORWARD_PORT)||this.port:0);
-      const label=this.actions?.leo?'NT9 Leo':process.platform==='darwin'?'NT9':'';
+      const label=this.actions?.leo?'NT9 Leo':MAC_RUNTIME?'NT9-I':process.platform==='darwin'?'NT9':'';
       const info='<meta name="nt9-host" content="'+encodeURIComponent(this.config.hostName)+'"><meta name="nt9-ble" content="'+label+'">';
       const html=this.html.replace('<head>',()=>'<head>'+info+(usb?'<meta name="nt9-usb" content="'+usb+'">':'')).replace('</style>',()=>asset('r6.css')+'\n</style>')
         .replace('/* ---------- start ---------- */',()=>asset('r6.js')+'\n');
@@ -178,10 +178,14 @@ export class Gateway extends EventEmitter {
   }
   pair(c, m) {
     c.tried = true;
-    if (!parseKey(m.key) || this.waiting || !this.devices.useCode(m.code)) return this.bye(c, 'bad_code');
+    // Only the encrypted native BLE bridge sets both markers. Never trust a
+    // route, device name, or transport flag provided by the phone.
+    const ble = c.ws.transport === 'ble' && c.origin === 'nt9:ble:v1' && !c.returning;
+    const window = this.devices.code?.window;
+    if (!parseKey(m.key) || this.waiting || !this.devices.useCode(m.code, { ble })) return this.bye(c, 'bad_code');
     const name = String(m.name ?? '').replace(/[^\p{L}\p{N} .·_-]/gu, '').slice(0, 40) || 'Device';
     c.waiting = true;
-    this.waiting = { c, key: m.key, name, check: checkNumber(m.key, c.nonce) };
+    this.waiting = { c, window, key: m.key, name, check: checkNumber(m.key, c.nonce) };
     this.deadline(c, this.limits.confirmMs, 'pair_timeout');
     this.send(c, { type: 'pair_wait' });
     this.emit('pair_wait', { name, check: this.waiting.check });

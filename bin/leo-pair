@@ -1,12 +1,13 @@
 #!/usr/bin/python3
-import gi, sys, json
+import gi, sys, json, time, math
 gi.require_version('Gtk','3.0')
 from gi.repository import Gtk, GLib
 m=json.load(sys.stdin)
 verify=m['verify']
 win=Gtk.Dialog(title='NT9 · Leo')
-win.set_keep_above(True)
-win.set_position(Gtk.WindowPosition.CENTER)
+win.set_keep_above(verify)
+if verify:win.set_position(Gtk.WindowPosition.CENTER)
+else:win.move(48,80)
 win.set_default_size(440,230)
 win.set_border_width(18)
 box=win.get_content_area()
@@ -15,19 +16,31 @@ def label(text,size):
     item=Gtk.Label()
     item.set_markup('<span size="'+str(size*1024)+'">'+GLib.markup_escape_text(text)+'</span>')
     box.pack_start(item,False,False,0)
-label('核对手机上的 6 位数字' if verify else 'NT9  ·  Leo    /    手机配对',15)
-label(m['value'],32)
+    return item
+label('NT9  ·  核对手机上的 6 位数字' if verify else
+      ('选择 Leo → 蓝牙，免输入配对' if m.get('allowBLE') else 'NT9  ·  Leo    /    添加手机'),15)
+code=label(m['value'],32)
 if verify:
     label('仅在本人发起配对且两端数字一致时允许。',11)
     win.add_button('拒绝',Gtk.ResponseType.CANCEL)
     win.add_button('一致，允许连接',Gtk.ResponseType.OK)
     win.set_default_response(Gtk.ResponseType.CANCEL)
 else:
-    label('在手机上输入上方 8 位配对码 · 有效期 2 分钟',11)
+    hint=label('',11)
+    label('如弹出蓝牙请求，请在手机和 Leo 上核对并确认。',11)
+    def countdown():
+        left=max(0,math.ceil(m['expires']/1000-time.time()))
+        if left:
+            hint.set_text(f'手动配对时输入上方 4 位数字   ·   {left//60}:{left%60:02d}')
+            return True
+        code.set_markup('<span size="21000">配对码已过期</span>')
+        hint.set_text('点击下方「换一个配对码」后再试。')
+        return False
+    if countdown():GLib.timeout_add(1000,countdown)
     label(m['addr'],11)
     win.add_button('关闭',Gtk.ResponseType.CANCEL)
     win.add_button('换一个配对码',Gtk.ResponseType.APPLY)
-GLib.timeout_add_seconds(58 if verify else 119,lambda:win.response(Gtk.ResponseType.CANCEL))
+if verify:GLib.timeout_add_seconds(58,lambda:win.response(Gtk.ResponseType.CANCEL))
 win.show_all()
 answer=win.run()
 win.destroy()

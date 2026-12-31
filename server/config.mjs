@@ -5,6 +5,10 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// A packaged Mac ships its own Node and helpers. The state directory stays
+// independent of the application so upgrading it preserves paired devices.
+export const MAC_RUNTIME = process.platform === 'darwin' && fs.existsSync(path.join(ROOT, 'runtime', 'node'))
+  ? path.join(ROOT, 'runtime') : null;
 export const stateDir = () => process.env.NT9_HOME || path.join(ROOT, '.nt9');
 export const DEFAULT_CONFIG = path.join(ROOT, 'config', 'default.json');
 

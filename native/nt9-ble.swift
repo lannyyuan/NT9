@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import CoreBluetooth
 
 // Only encrypted notifications and writes. No file/HTTP operations.
@@ -30,13 +31,14 @@ final class Bridge: NSObject, CBPeripheralManagerDelegate {
   guard p.state == .poweredOn else {emit("state unavailable-\(p.state.rawValue)");return}
   emit("state adding-service"); p.removeAllServices()
   let s=CBMutableService(type:serviceID,primary:true)
-  let rx=CBMutableCharacteristic(type:rxID,properties:[.write],value:nil,permissions:[.writeEncryptionRequired])
+  let rx=CBMutableCharacteristic(type:rxID,properties:[.write,.writeWithoutResponse],value:nil,permissions:[.writeEncryptionRequired])
   tx=CBMutableCharacteristic(type:txID,properties:[.notifyEncryptionRequired,.notify],value:nil,permissions:[])
   s.characteristics=[rx,tx]; p.add(s)
  }
  func peripheralManager(_ p:CBPeripheralManager,didAdd service:CBService,error:Error?){
   guard error == nil else {emit("state service-error");return}
-  emit("state publishing"); p.startAdvertising([CBAdvertisementDataLocalNameKey:"NT9", CBAdvertisementDataServiceUUIDsKey:[serviceID]])
+  let localName = Bundle.main.object(forInfoDictionaryKey: "NT9BLEName") as? String ?? "NT9"
+  emit("state publishing"); p.startAdvertising([CBAdvertisementDataLocalNameKey:localName, CBAdvertisementDataServiceUUIDsKey:[serviceID]])
  }
  func peripheralManagerDidStartAdvertising(_ p:CBPeripheralManager,error:Error?){emit(error == nil ? "state advertising" : "state advertise-error")}
  func peripheralManager(_ p:CBPeripheralManager,central:CBCentral,didUnsubscribeFrom characteristic:CBCharacteristic){
@@ -44,19 +46,30 @@ final class Bridge: NSObject, CBPeripheralManagerDelegate {
  }
  func peripheralManager(_ p:CBPeripheralManager,didReceiveWrite requests:[CBATTRequest]){
   guard let r=requests.first else{return}
-  guard requests.count==1,r.offset==0,r.characteristic.uuid==rxID,let data=r.value,
-        tx.subscribedCentrals?.contains(where:{$0.identifier==r.central.identifier})==true,
+  // Validate the complete encrypted write batch before forwarding any frame.
+  guard requests.count<=64,requests.allSatisfy({ w in
+         w.offset==0 && w.characteristic.uuid==rxID && w.central.identifier==r.central.identifier
+           && w.value != nil && (w.value?.count ?? 0)<=512
+        }),let data=r.value,tx.subscribedCentrals?.contains(where:{$0.identifier==r.central.identifier})==true,
         owner==nil || owner?.identifier==r.central.identifier else {p.respond(to:r,withResult:.writeNotPermitted);return}
   if owner==nil {
-   guard data==Data("NT9/1\n".utf8) else {p.respond(to:r,withResult:.invalidPdu);return}
+   guard requests.count==1,data==Data("NT9/1\n".utf8) else {p.respond(to:r,withResult:.invalidPdu);return}
    owner=r.central;session=UUID().uuidString;emit("up "+session)
   }else{
-   incoming.append(data)
-   if incoming.count>2049 {reset();p.respond(to:r,withResult:.invalidAttributeValueLength);return}
-   while let i=incoming.firstIndex(of:10){
-    emit("rx "+session+" "+incoming.prefix(upTo:i).base64EncodedString())
-    incoming.removeSubrange(...i)
+   var lines=[Data]()
+   for w in requests {
+    guard let part=w.value else {p.respond(to:r,withResult:.invalidPdu);return}
+    incoming.append(part)
+    while let i=incoming.firstIndex(of:10){
+     if incoming.distance(from:incoming.startIndex,to:i)>2048 {
+      reset();p.respond(to:r,withResult:.invalidAttributeValueLength);return
+     }
+     lines.append(incoming.prefix(upTo:i))
+     incoming.removeSubrange(...i)
+    }
+    if incoming.count>2048 {reset();p.respond(to:r,withResult:.invalidAttributeValueLength);return}
    }
+   for line in lines {emit("rx "+session+" "+line.base64EncodedString())}
   }
   p.respond(to:r,withResult:.success)
  }
@@ -77,10 +90,12 @@ final class Bridge: NSObject, CBPeripheralManagerDelegate {
  }
  func peripheralManagerIsReady(toUpdateSubscribers p:CBPeripheralManager){flush()}
 }
+let app = NSApplication.shared
+app.setActivationPolicy(.regular)
 let bridge=Bridge()
 bridge.start()
 DispatchQueue.global().async{
  while let text=readLine(){ DispatchQueue.main.async{bridge.send(text)} }
  exit(0)
 }
-RunLoop.main.run()
+app.run()

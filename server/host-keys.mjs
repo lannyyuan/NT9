@@ -2,7 +2,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-export const hostFile=()=>path.join(process.env.XDG_CONFIG_HOME||path.join(os.homedir(),'.config'),'ana','host.yaml');
+import {MAC_RUNTIME,stateDir} from './config.mjs';
+export const hostFile=()=>MAC_RUNTIME ? path.join(stateDir(),'host.yaml')
+ : path.join(process.env.XDG_CONFIG_HOME||path.join(os.homedir(),'.config'),'ana','host.yaml');
 export const pulses=new Map([['rightalt','t'],['leftalt','a'],['rightctrl','c'],['leftctrl','l'],
  ['rightmeta','m'],['leftmeta','w'],['rightalt+space','s'],['leftalt+space','b'],['rightctrl+space','r'],['leftctrl+space','p']]);
 export function parseKeys(text,platform){

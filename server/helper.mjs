@@ -5,9 +5,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
-import { ROOT } from './config.mjs';
+import { MAC_RUNTIME, ROOT } from './config.mjs';
 
 export function buildHelper(dir, log = () => {}) {
+  if (MAC_RUNTIME) return path.join(MAC_RUNTIME, 'nt9-helper');
   const src = path.join(ROOT, 'native', 'nt9-helper.swift');
   const hash = crypto.createHash('sha256').update(fs.readFileSync(src)).digest('hex').slice(0, 12);
   const out = path.join(dir, 'bin', `nt9-helper-${hash}`);

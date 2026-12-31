@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>NT9Bluetooth</string>
+	<key>CFBundleIdentifier</key>
+	<string>local.nt9.ble</string>
+	<key>CFBundleName</key>
+	<string>NT9Bluetooth</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>NT9 uses Bluetooth to receive paired keyboard actions and return their status.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>Receive paired NT9 keyboard commands.</string>
+</dict>
+</plist>

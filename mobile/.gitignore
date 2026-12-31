@@ -1,0 +1,9 @@
+/build/
+xcuserdata/
+*.xcuserstate
+*.keystore
+*.jks
+*.mobileprovision
+*.p12
+/ios/LocalSigning.xcconfig
+/hosts.local.json

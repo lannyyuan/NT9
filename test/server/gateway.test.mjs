@@ -75,6 +75,41 @@ test('refuses unpaired, forged, reused and expired pairing', async t => {
   devices.newCode(); devices.code.expires = 0; q = new Phone(gw); await q.type('challenge'); q.send({ type: 'pair', code: 'AAAAAAAA', key: keypair().pub }); assert.equal(await bye(q), 'bad_code');
   assert.deepEqual(helper.effects(), []);
 });
+test('one host-opened BLE request needs local approval, never a network route or a stale window', async t => {
+  const {gw, devices} = await rig(t);
+  const attempt = (code='', transport='ble', origin='nt9:ble:v1') => {
+    const sent=[];
+    const ws=Object.assign(new EventEmitter(), {
+      transport, readyState:1, send(s){ sent.push(JSON.parse(s)); },
+      close(){ this.readyState=3; this.emit('close'); }, terminate(){ this.close(); }
+    });
+    gw.open(ws,origin);
+    ws.emit('message',JSON.stringify({v:1,type:'pair',code,key:keypair().pub,name:'Test'}),false);
+    return {ws,sent,last:sent.at(-1)};
+  };
+  assert.equal(attempt().last.reason,'bad_code');
+  devices.newCode();
+  assert.equal(attempt().last.reason,'bad_code');
+  const code=devices.newCode({allowBLE:true}), window=devices.code.window;
+  assert.equal(attempt('','net').last.reason,'bad_code');
+  assert.equal(attempt('','ble','https://example.invalid').last.reason,'bad_code');
+  const net = new Phone(gw); await net.type('challenge');
+  net.send({type:'pair',code:'',key:keypair().pub,transport:'ble',origin:'nt9:ble:v1'});
+  assert.equal((await net.type('bye')).reason,'bad_code');
+  const first=attempt();
+  assert.equal(first.last.type,'pair_wait');assert.equal(gw.waiting.window,window);
+  assert.equal(devices.list.length,0);assert.equal(gw.active,null);
+  assert.equal(attempt(code).last.reason,'bad_code');
+  gw.confirm(false);assert.equal(first.sent.at(-1).reason,'denied');
+  assert.equal(devices.list.length,0);assert.equal(attempt().last.reason,'bad_code');
+  devices.newCode({allowBLE:true});const gone=attempt();gone.ws.close();
+  assert.equal(gw.confirm(true),false);assert.equal(devices.list.length,0);
+  devices.newCode({allowBLE:true});const approved=attempt();
+  assert.equal(approved.last.type,'pair_wait');assert.notEqual(window,gw.waiting.window);
+  assert.equal(gw.confirm(true),true);assert.equal(approved.sent.at(-1).type,'paired');
+  assert.equal(devices.list.length,1);assert.equal(gw.active,null);
+  approved.ws.close();assert.equal(attempt().last.reason,'bad_code');
+});
 test('acknowledges accepted, dispatched, final with the same id', async t => {
   const { login } = await rig(t), { p } = await login(), id = p.req('ws.goto', { slot: 2 }), got = [];
   while (got.at(-1) !== 'confirmed') got.push((await p.next(m => m.type === 'ack' && m.id === id)).status);

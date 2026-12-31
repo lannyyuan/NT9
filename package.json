@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node bin/nt9.mjs start",
     "test": "node --test 'test/unit/*.test.mjs'",
+    "test:mobile": "node mobile/bundle.mjs ios && node mobile/bundle.mjs android && node --test --test-concurrency=2 mobile/*.test.mjs mobile/test/*.test.mjs mobile/test/bridge-stress.mjs mobile/ios/tests/*.test.mjs",
     "test:server": "node --test 'test/server/*.test.mjs'",
     "test:ui": "node --test --test-concurrency=1 'test/ui/*.test.mjs'",
     "test:host": "node --test 'test/host/*.test.mjs' && node test/host/controlled.mjs",

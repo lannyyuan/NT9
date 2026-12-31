@@ -122,7 +122,7 @@ class Rx(Object):
             emit('rx',link.sid,base64.b64encode(line).decode())
 objects=[
  Object(svc,blue+'.GattService1',UUID=ident(0),Primary=True),
- Rx(svc+'/char0',ch,UUID=ident(1),Service=dbus.ObjectPath(svc),Flags=dbus.Array(['write','encrypt-write'],signature='s')),
+ Rx(svc+'/char0',ch,UUID=ident(1),Service=dbus.ObjectPath(svc),Flags=dbus.Array(['write','write-without-response','encrypt-write'],signature='s')),
  Tx(svc+'/char1',ch,UUID=ident(2),Service=dbus.ObjectPath(svc),Flags=dbus.Array(['notify','encrypt-notify'],signature='s'),NotifyAcquired=False)]
 app=App(bus,root)
 ad=Advertisement(adv_path,adv,Type='peripheral',LocalName='NT9 Leo',ServiceUUIDs=dbus.Array([ident(0)],signature='s'))
@@ -170,17 +170,22 @@ def read(fd,condition):
         if line=='arm':
             arm()
             continue
+        if line.startswith('code ') and line[5:].isdigit():
+            arm(int(line[5:]))
+            continue
         sid,_,body=line.partition(' ')
         if sid!=link.sid:continue
         if body=='close':link.reset()
         else:link.send(base64.b64decode(body)+b'\n')
     return True
-# Request a temporary pairing agent only from a live NT9 controller.
+# Only a local code window or an authenticated controller can open pairing.
 manager=iface('/org/bluez','AgentManager1')
 class PairAgent(service.Object):
     registered=False
     dialog=None
     timer=None
+    local_until=0
+    controller_until=0
     def cancel(self):
         if self.dialog:self.dialog.response(-6)
     @service.method(agent)
@@ -199,47 +204,65 @@ class PairAgent(service.Object):
         from gi.repository import Gtk
         d=self.dialog=Gtk.Dialog(title='ANA · Bluetooth')
         d.set_keep_above(True)
+        d.set_modal(True)
         d.set_position(Gtk.WindowPosition.CENTER)
         d.set_border_width(18)
         d.add_buttons('拒绝',Gtk.ResponseType.CANCEL,'数字一致，配对',Gtk.ResponseType.OK)
         d.set_default_response(Gtk.ResponseType.CANCEL)
         box=d.get_content_area()
         box.set_spacing(14)
-        box.add(Gtk.Label(label='蓝牙配对 · 请核对手机上显示的数字'))
+        box.add(Gtk.Label(label='系统蓝牙配对 · 请核对手机上的数字'))
         number=Gtk.Label()
         number.set_markup('<span size="32000"><b>%06d</b></span>'%passkey)
         box.add(number)
         box.add(Gtk.Label(label=str(device).split('dev_')[-1].replace('_',':')))
+        box.add(Gtk.Label(label='数字一致时，请在手机和 Leo 上分别确认。'))
         def answer(_,response):
             if self.dialog is not d:return
             self.dialog=None
             d.destroy()
+            emit('state','confirmation-accepted' if response==Gtk.ResponseType.OK else 'confirmation-cancelled')
             if response==Gtk.ResponseType.OK:ok()
             else:bad(dbus.exceptions.DBusException('Rejected',name=blue+'.Error.Rejected'))
         d.connect('response',answer)
         d.show_all()
+        d.present()
         emit('state','confirming')
     @service.method(agent,in_signature='o')
     def RequestAuthorization(self,device):fail('Rejected')
     @service.method(agent,in_signature='os')
     def AuthorizeService(self,device,uuid):fail('Rejected')
 pair=PairAgent(bus,agent_path)
-def disarm():
+def expire():
     pair.timer=None
+    emit('state','pair-window-expired')
+    return disarm()
+def disarm():
+    if pair.timer:GLib.source_remove(pair.timer)
+    pair.timer=None
+    pair.local_until=pair.controller_until=0
     pair.cancel()
     if pair.registered:
         try:manager.UnregisterAgent(agent_path)
         except dbus.DBusException:pass
         pair.registered=False
     return False
-def arm():
+def arm(expires=None):
+    # Keep the controller's 65s window independent of the desktop code.
+    now=time.monotonic()
+    if expires is None:pair.controller_until=now+65
+    else:pair.local_until=now+max(0,min(120,(expires-time.time()*1000)/1000))
+    remaining=max(pair.controller_until,pair.local_until)-now
+    if remaining<=0:
+        disarm()
+        return
     try:
         if not pair.registered:
             manager.RegisterAgent(agent_path,'DisplayYesNo')
             pair.registered=True
             manager.RequestDefaultAgent(agent_path)
         if pair.timer:GLib.source_remove(pair.timer)
-        pair.timer=GLib.timeout_add_seconds(65,disarm)
+        pair.timer=GLib.timeout_add(max(1,round(remaining*1000)),expire)
         emit('state','pairable')
     except dbus.DBusException as e:
         disarm()

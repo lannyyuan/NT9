@@ -459,7 +459,7 @@
    $('#pingM2').onclick=()=>querySettings()
   }else if(cat==='sound'){
    $('#hostMic').textContent=currentName();
-   $('#hostMic').onclick=()=>{micStop();store.set('phoneMic','0');m2('sound')};
+   $('#hostMic').onclick=selectHostMic;
    body.insertAdjacentHTML('afterbegin',title(L('采音设备','Microphone')));
    const noteEl=$('#micInfo'),test=$('#micTest');
    if(S?.dictate?.mode==='dual'||S?.portable?.leo){

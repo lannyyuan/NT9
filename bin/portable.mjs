@@ -10,6 +10,7 @@ const {values:{live,leo,port,lan}}=parseArgs({options:{lan:{type:'string'},leo:{
 if(!Number.isInteger(+port)||+port<1||+port>65535) throw Error('Invalid port');
 const host=await startPortable({dir:path.join(leo?path.join(stateDir(),'leo'):stateDir(),live?'portable-live':'portable-dry'),port:+port,live,leo,lan,tlsDir:path.join(stateDir(),leo?"leo":"","tls")});
 const {gw,devices}=host;
+if(leo&&live)console.log('NT9 Build 12 · Phone Mic · BLE');
 let ble;
 if(leo&&live&&process.env.NT9_BLE==='1'){
  const {enablePairHelp}=await import('../server/ble-assist.mjs');
@@ -20,6 +21,8 @@ if(leo&&live&&process.env.NT9_BLE==='1'){
   const started=Date.now();
   child=spawn(fileURLToPath(new URL('./leo-ble',import.meta.url)),[],{stdio:['pipe','pipe','inherit']});
   current=attachBLE(gw,child,msg=>console.log(msg));
+  // A restarted helper must observe the same deadline, never renew a code.
+  if(devices.code?.expires>Date.now())send('code '+devices.code.expires);
   child.once('close',()=>{
    if(stopped)return;
    if(Date.now()-started>60000)delay=2000;
@@ -29,8 +32,9 @@ if(leo&&live&&process.env.NT9_BLE==='1'){
   });
  }
  launch();
- ble={stop(){stopped=true;clearTimeout(timer);current.stop()}};
- gw.on('ble_setup',()=>{if(!stopped&&child.stdin.writable)child.stdin.write('arm\n')});
+ function send(line){if(!stopped&&child.stdin.writable)child.stdin.write(line+'\n')}
+ ble={code:expires=>send('code '+expires),stop(){stopped=true;clearTimeout(timer);current.stop()}};
+ gw.on('ble_setup',()=>send('arm'));
 }
 const desktop=leo&&live&&!!process.env.DISPLAY;
 let dialog;
@@ -40,7 +44,7 @@ function show(value,waiting){
  const child=dialog=spawn(fileURLToPath(new URL('./leo-pair',import.meta.url)),[],{stdio:['pipe','pipe','inherit']});
  child.stdin.on('error',()=>{});
  const addr='USB   http://localhost:'+(process.env.NT9_USB_FORWARD_PORT||gw.port)+'/r6'+(lan?'\nWi-Fi   '+gw.origins[0]+'/r6':'');
- child.stdin.end(JSON.stringify({verify:!!waiting,value,addr}));
+ child.stdin.end(JSON.stringify({verify:!!waiting,value,addr,allowBLE:devices.code?.allowBLE,expires:devices.code?.expires}));
  let result='';
  child.stdout.on('data',b=>result+=b);
  child.on('error',()=>console.error('NT9 desktop dialog unavailable'));
@@ -48,17 +52,19 @@ function show(value,waiting){
    if(dialog!==child)return;
    dialog=null;
    if(waiting){if(gw.waiting===waiting)gw.confirm(result.trim()==='yes');return}
+   ble?.code(0);
    if(devices.code?.value===value)devices.code=null;
    if(result.trim()==='refresh'&&!gw.waiting)pair();
  });
 }
 function pair(){
  if(gw.waiting)return;
- const code=devices.newCode();
- if(desktop)show(code);
+ const code=devices.newCode({allowBLE:desktop&&!!ble});
+ if(desktop){ble?.code(devices.code.expires);show(code)}
  else console.log('Pair at http://localhost:'+(process.env.NT9_USB_FORWARD_PORT||gw.port)+'/#p='+code);
 }
 if(desktop){
+ gw.on('pair_wait',()=>ble?.code(0));
  gw.on('pair_gone',dismiss);
  gw.on('paired',dismiss);
 }
@@ -68,6 +74,9 @@ gw.on('pair_wait',w=>desktop?show(w.check,gw.waiting):console.log('Verify phone 
 gw.on('online',()=>console.log('Connected'));
 gw.on('offline',()=>console.log('Disconnected'));
 gw.on('fault',e=>console.error(e.message));
+// Service mode has no interactive stdin. Only open the normal local
+// pairing dialog. The user still verifies the phone's six-digit check.
+if(desktop && process.env.NT9_SERVICE==='1')process.on('SIGUSR2',pair);
 if(!devices.list.length)pair();
 const lines=readline.createInterface({input:process.stdin});
 let stopping=false;

@@ -1,9 +1,79 @@
 #!/usr/bin/python3
 """Decode the existing mono Opus wire format. Only route the Typeless capture stream."""
-import base64, ctypes as c, json, os, signal, subprocess as sp, sys
+import base64, ctypes as c, json, os, select, signal, stat, subprocess as sp, sys, syslog, tempfile
 from array import array
+from threading import Thread, Event
+from queue import SimpleQueue
+from time import monotonic, sleep
+
+# Keep the private PipeWire source fed through BLE gaps. Each block is 20 ms.
+block=960
+silence=bytes(block*2)
+pending=SimpleQueue()
+done=Event()
+rendered=padded=underflows=recovered=dropped=0
+def pump():
+    global rendered,padded,underflows,recovered
+    due=monotonic()+.040
+    starved=False
+    last=peak=0
+    while True:
+        sleep(max(0,due-monotonic()))
+        due=max(monotonic(),due)+.020
+        if pending.empty():
+            if done.is_set():break
+            if not starved:underflows+=1
+            starved=True
+            data=silence
+            padded+=block
+        else:
+            data,value=pending.get()
+            peak=max(peak,value)
+            if starved:recovered+=1
+            starved=False
+            rendered+=block
+        if not select.select([], [pipe], [], .15)[1] or os.write(pipe,data)!=len(data):
+            raise IOError('virtual microphone stalled')
+        if rendered+padded-last>=24000:
+            print('output',rendered,padded,underflows,recovered,dropped,peak,flush=True)
+            last=rendered+padded
+            peak=0
+    print('output',rendered,padded,underflows,recovered,dropped,peak,flush=True)
+worker=None
 def pa(*args):
     return sp.check_output(['pactl',*args],text=True,timeout=1).strip()
+def capture():
+    return [s for s in json.loads(pa('-f','json','list','source-outputs'))
+            if s['properties'].get('application.process.binary')=='typeless' and not s['corked']]
+
+def route():
+    # WirePlumber can finish creating the original links *after* pactl returns.
+    # Re-read stream IDs, retry only a missing move and require stable capture.
+    start=monotonic()
+    until=start+.80
+    next_move={}
+    stable=None
+    moves=0
+    src=next(s for s in json.loads(pa('-f','json','list','sources')) if s['name']==name)
+    if src['mute']:raise RuntimeError('Phone Mic is muted')
+    while monotonic()<until:
+        targets=capture()
+        current={s['index'] for s in targets if s['source']==src['index'] and not s['mute']}
+        if current and len(current)==len(targets):
+            if current==stable:
+                return moves,round((monotonic()-start)*1000)
+            stable=current
+        else:
+            stable=None
+            for s in targets:
+                idx=s['index']
+                if s['source']==src['index'] or monotonic()<next_move.get(idx,0):continue
+                next_move[idx]=monotonic()+.09
+                moves+=1
+                try:pa('move-source-output',str(idx),name)
+                except sp.CalledProcessError:pass   # a reopened stream may have a new ID
+        sleep(.025)
+    raise RuntimeError('Typeless route timeout')
 opus=c.CDLL('libopus.so.0')
 opus.opus_decoder_create.restype=c.c_void_p
 err=c.c_int()
@@ -15,38 +85,62 @@ if '--probe' in sys.argv:
 meter='--meter' in sys.argv
 pcm=(c.c_int16*5760)()
 name='nt9mic'+str(os.getpid())
-module=player=None
+module=pipe=folder=None
 def exit_now(*args): raise SystemExit
 signal.signal(signal.SIGTERM,exit_now)
 try:
     if not meter:
-        old=pa('get-default-sink')
-        module=pa('load-module','module-null-sink','sink_name='+name,'rate=48000','channels=1')
-        if pa('get-default-sink')==name: pa('set-default-sink',old)
-        player=sp.Popen(['pacat','-p','--raw','--format=s16le','--rate=48000','--channels=1','--latency-msec=60','-d',name],stdin=sp.PIPE,bufsize=0)
+        # Typeless can mute playback clients during dictation. Inject PCM
+        # directly into a temporary capture source, never into a player.
+        old=pa('get-default-source')
+        folder=tempfile.TemporaryDirectory(prefix='nt9-mic-',dir=os.getenv('XDG_RUNTIME_DIR') or None)
+        fifo=os.path.join(folder.name,'pcm')
+        module=pa('load-module','module-pipe-source','source_name='+name,'file='+fifo,
+                  'format=s16le','rate=48000','channels=1','source_properties=device.description=NT9-Phone-Mic')
+        if pa('get-default-source')==name:pa('set-default-source',old)
+        if not stat.S_ISFIFO(os.stat(fifo,follow_symlinks=False).st_mode):raise IOError('missing FIFO')
+        pipe=os.open(fifo,os.O_WRONLY|os.O_NONBLOCK|os.O_NOFOLLOW)
     print('ready',flush=True)
     n=peak=0
     for line in sys.stdin.buffer:
         if line==b'route\n' and not meter:
-            streams=json.loads(pa('-f','json','list','source-outputs'))
-            targets=[s for s in streams if s['properties'].get('application.process.binary')=='typeless' and not s['corked']]
-            if not targets: raise RuntimeError('No Typeless capture stream')
-            for s in targets:pa('move-source-output',str(s['index']),name+'.monitor')
+            try:
+                moves,elapsed=route()
+            except Exception as e:
+                syslog.syslog(syslog.LOG_WARNING,'NT9 capture failed '+type(e).__name__)
+                raise
+            syslog.syslog(syslog.LOG_INFO,f'NT9 capture ready moves={moves} elapsed_ms={elapsed}')
             print('routed',flush=True)
             continue
         packet=base64.b64decode(line.strip(),validate=True)
         samples=opus.opus_decode(dec,packet,len(packet),pcm,5760,0)
         if samples<=0: raise ValueError('Invalid Opus')
         raw=bytes(pcm)[:2*samples]
-        if player: player.stdin.write(raw)
+        if pipe is not None:
+            if samples not in (960,1920,2880):raise ValueError('invalid frame duration')
+            if worker and not worker.is_alive():raise IOError('stream ended')
+            if pending.qsize()+samples//block>24:dropped+=samples
+            else:
+                for i in range(0,samples*2,block*2):
+                    part=raw[i:i+block*2]
+                    pending.put((part,round(max(map(abs,array('h',part)))*100/32768)))
+            if not worker:
+                worker=Thread(target=pump,daemon=True)
+                worker.start()
         n+=1
         peak=max(peak,max(map(abs,array('h',raw)))*100//32768)
-        if n%5==0:
+        if n==1 or n%5==0:
             print('level',n,peak,flush=True)
             peak=0
 finally:
-    if player:
-        player.stdin.close()
-        try:player.wait(.4)
-        except sp.TimeoutExpired:player.kill()
-    if module:pa('unload-module',module)
+    try:
+        if pipe is not None:
+            done.set()
+            if worker:worker.join(.65)
+            if worker and not worker.is_alive():sleep(.08)
+            os.close(pipe)
+    finally:
+        try:
+            if module:pa('unload-module',module)
+        finally:
+            if folder:folder.cleanup()

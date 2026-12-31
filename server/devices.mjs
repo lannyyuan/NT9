@@ -3,7 +3,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 symbols without I, O, 0, 1
 export const PAIR_TTL = 120_000;
 const MAX_TRIES = 5;
 
@@ -28,15 +27,18 @@ export class Devices {
     fs.writeFileSync(tmp, JSON.stringify(this.list, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, this.file);
   }
-  newCode() {
-    const value = Array.from(crypto.randomBytes(8), b => ALPHABET[b & 31]).join('');
-    this.code = { value, expires: this.now() + PAIR_TTL, tries: 0 };
+  newCode({ allowBLE = false } = {}) {
+    const value = String(crypto.randomInt(10_000)).padStart(4, '0');
+    this.code = { value, window: crypto.randomUUID(), allowBLE, expires: this.now() + PAIR_TTL, tries: 0 };
     return value;
   }
   /** Consumes the code. Wrong guesses burn it after a few tries. */
-  useCode(guess) {
+  useCode(guess, { ble = false } = {}) {
     const c = this.code;
-    if (!c || this.now() > c.expires || typeof guess !== 'string') return false;
+    if (!c || typeof guess !== 'string') return false;
+    if (this.now() >= c.expires) { this.code = null; return false; }
+    // A host-opened window permits one request, never automatic approval.
+    if (guess === '' && ble && c.allowBLE) { this.code = null; return true; }
     const a = Buffer.from(guess), b = Buffer.from(c.value);
     if (a.length === b.length && crypto.timingSafeEqual(a, b)) { this.code = null; return true; }
     if (++c.tries >= MAX_TRIES) this.code = null;

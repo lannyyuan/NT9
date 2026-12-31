@@ -40,7 +40,7 @@ async function view(origin){
  }
 }
 function open(url){
- if(!/^https?:\/\/[a-z0-9.:]+\/(#p=[A-Z0-9]{8})?$/.test(url))throw Error('Invalid address');
+ if(!/^https?:\/\/[a-z0-9.:]+\/(#p=[0-9]{4})?$/.test(url))throw Error('Invalid address');
  adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d',"'"+url+"'",'-p','com.android.chrome');
 }
 async function setup(origin){
@@ -55,7 +55,7 @@ async function setup(origin){
    console.log(origin,'online; cached:',v.cached,'Web Bluetooth API:',v.ble);return true;
   }
   if(v.pair&&!sent){
-   const match=nt('pair').match(/#p=([A-Z0-9]{8})/);if(!match)break;
+   const match=nt('pair').match(/#p=([0-9]{4})/);if(!match)break;
    sent=true;open(origin+'/#p='+match[1]);
   }
   if(sent&&!confirmed&&/^\d{6}$/.test(v.code)){

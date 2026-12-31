@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import readline from 'node:readline';
-import { ROOT } from './config.mjs';
+import { MAC_RUNTIME, ROOT } from './config.mjs';
 
 export function attachBLE(gw,child,log){
  const bridge={status:'starting',stop(){link?.close();child.kill()}};
@@ -29,12 +29,29 @@ export function attachBLE(gw,child,log){
  });
  return bridge;
 }
-export function startBLE(gw,dir,log){
+function buildBLE(dir){
+ if(MAC_RUNTIME)return path.join(MAC_RUNTIME,'NT9Bluetooth.app');
  const src=path.join(ROOT,'native','nt9-ble.swift'),plist=path.join(ROOT,'native','ble.plist');
  const hash=crypto.createHash('sha256').update(fs.readFileSync(src)).update(fs.readFileSync(plist)).digest('hex').slice(0,12);
  const bin=path.join(dir,'bin','nt9-ble-'+hash);
+ if(!fs.existsSync(bin))execFileSync('/usr/bin/swiftc',['-swift-version','5','-module-cache-path',path.join(dir,'mc'),src,'-Xlinker','-sectcreate','-Xlinker','__TEXT','-Xlinker','__info_plist','-Xlinker',plist,'-o',bin]);
+ const app=path.join(dir,'bin','NT9Bluetooth.app');
+ const contents=path.join(app,'Contents'),exe=path.join(contents,'MacOS','NT9Bluetooth');
+ const info=path.join(ROOT,'native','ble-app.plist');
+ const version=hash+crypto.createHash('sha256').update(fs.readFileSync(info)).digest('hex');
+ const stamp=app+'.version';
+ if(!fs.existsSync(exe)||!fs.existsSync(stamp)||fs.readFileSync(stamp,'utf8')!==version){
+  fs.mkdirSync(path.dirname(exe),{recursive:true});
+  fs.copyFileSync(bin,exe);
+  fs.copyFileSync(info,path.join(contents,'Info.plist'));
+  execFileSync('/usr/bin/codesign',['-fs','-',app]);
+  fs.writeFileSync(stamp,version);
+ }
+ return app;
+}
+export function startBLE(gw,dir,log){
  try{
-  if(!fs.existsSync(bin))execFileSync('/usr/bin/swiftc',['-swift-version','5','-module-cache-path',path.join(dir,'mc'),src,'-Xlinker','-sectcreate','-Xlinker','__TEXT','-Xlinker','__info_plist','-Xlinker',plist,'-o',bin]);
-  return attachBLE(gw,spawn(bin,[],{stdio:['pipe','pipe','ignore']}),log);
+  const app=buildBLE(dir);
+  return attachBLE(gw,spawn('/bin/bash',[path.join(ROOT,'native','launch-ble.sh'),app],{stdio:['pipe','pipe','ignore']}),log);
  }catch(e){log('BLE unavailable: '+e.message);return null}
 }

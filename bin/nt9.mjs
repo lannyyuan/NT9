@@ -8,7 +8,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { execFileSync, spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
-import { DEFAULT_CONFIG, ensureStateDir, loadConfig, userConfigPath } from '../server/config.mjs';
+import { DEFAULT_CONFIG, MAC_RUNTIME, ensureStateDir, loadConfig, userConfigPath } from '../server/config.mjs';
 import { Devices, PAIR_TTL } from '../server/devices.mjs';
 import { Helper, buildHelper } from '../server/helper.mjs';
 import { Actions } from '../server/actions.mjs';
@@ -78,34 +78,65 @@ async function start() {
 
   const url = opt.lan ? gw.origins[0] : `http://localhost:${gw.port}`;
   async function pairing() {
+    if (gw.waiting) return { error: '正在等待配对确认。' };
     const code = devices.newCode(), link = `${url}/#p=${code}`;
     const rows = (await helper.call('qr', { text: link })).detail?.rows;
-    if (rows) {
+    if (rows && process.stdout.isTTY) {
       const w = rows[0].length, all = [' '.repeat(w), ...rows, ' '.repeat(w)].map(r => ` ${r} `), dark = (y, x) => all[y]?.[x] === '1';
       let art = '';
       for (let y = 0; y < all.length; y += 2) { for (let x = 0; x < all[0].length; x++) art += dark(y, x) ? (dark(y + 1, x) ? ' ' : '▄') : dark(y + 1, x) ? '▀' : '█'; art += '\n'; }
       say(`\n${art}`);
     }
-    say(`配对地址  ${link}\n配对码    ${code}（${PAIR_TTL / 1000} 秒内有效，只能用一次）`);
+    if (process.stdout.isTTY) say(`配对地址  ${link}\n配对码    ${code}（${PAIR_TTL / 1000} 秒内有效，只能用一次）`);
     return { link, code };
   }
-  const status = () => ({ url, usb:!!opt.usb, bluetooth:ble?.status??'off', transport:gw.active?.ws.transport??(gw.active?(gw.active.returning||gw.active.origin.startsWith('https:')?'lan':'loopback'):null), lan: !!opt.lan, dryRun: opt['dry-run'], dictate:actions.dictationKeys(), active: gw.active?.device?.name ?? null, waiting: gw.waiting && { name: gw.waiting.name, check: gw.waiting.check }, devices: devices.list.map(({ id, name, paired }) => ({ id, name, paired })) });
+  // The AppKit helper owns exactly one code window. Its UUID never crosses
+  // the phone link. Closing an old window cannot cancel or confirm a new one.
+  const pairingWindow = ({ cmd, window }) => {
+    if (cmd === 'pair-window') {
+      if (gw.waiting) return { error: '正在等待配对确认。' };
+      devices.newCode({ allowBLE: !!ble });
+      const { value, window: id, expires, allowBLE } = devices.code;
+      return { code: value, window: id, expires, allowBLE };
+    }
+    if (!window) return { ok: false };
+    if (cmd === 'cancel-window' && window === devices.code?.window) {
+      devices.code = null;
+      return { ok: true };
+    }
+    if (window !== gw.waiting?.window) return { ok: false };
+    const approve = cmd === 'confirm-window';
+    const ok = gw.confirm(approve);
+    return { ok, device: ok && approve ? devices.list.at(-1).id : undefined };
+  };
+  const status = () => ({
+    build:12, phoneMic:gw.audio?.stats?.()??null, url, usb:!!opt.usb, bluetooth:ble?.status??'off',
+    transport:gw.active?.ws.transport??(gw.active?(gw.active.returning||gw.active.origin.startsWith('https:')?'lan':'loopback'):null),
+    lan: !!opt.lan, dryRun: opt['dry-run'], dictate:actions.dictationKeys(),
+    active: gw.active?.device?.name ?? null, activeId: gw.active?.device?.id ?? null,
+    pairWindow: devices.code?.expires > Date.now() ? devices.code.window : null,
+    waiting: gw.waiting && { name: gw.waiting.name, check: gw.waiting.check, window:gw.waiting.window },
+    devices: devices.list.map(({ id, name, paired }) => ({ id, name, paired }))
+  });
   const show = s => { say(`地址 ${s.url}${s.dryRun ? '（演练模式）' : ''}\n当前连接：${s.active ?? '无'}`); if (s.waiting) say(`等待确认：${s.waiting.name}，核对数字 ${s.waiting.check}`); for (const d of s.devices) say(`  已配对 ${d.id}  ${d.name}  ${d.paired}`); };
   let stopping = false;
-  async function stop() { if (stopping) return; stopping = true; say('正在停止…'); ble?.stop(); await gw.close(); helper.stop(); ctl.close(); fs.rmSync(sock, { force: true }); setTimeout(() => process.exit(0), 150); }
+  async function stop() { if (stopping) return; stopping = true; say('正在停止…'); ble?.stop(); await gw.close(); await gw.audio?.drain?.(); helper.stop(); ctl.close(); fs.rmSync(sock, { force: true }); setTimeout(() => process.exit(0), 150); }
 
   fs.rmSync(sock, { force: true });
   const ctl = net.createServer({ allowHalfOpen: true }, s => {
     let buf = '';
     s.on('error', () => {}).on('data', d => { buf += d; if (buf.length > 1000) s.destroy(); }).on('end', async () => {
       let m; try { m = JSON.parse(buf); } catch { return s.destroy(); }
-      const r = m.cmd === 'status' ? status() : m.cmd === 'pair' ? await pairing() : m.cmd === 'confirm-usb' ? {ok:!!(opt.usb && m.check && gw.waiting?.check===m.check && gw.confirm(true))} : m.cmd === 'confirm' ? { ok: gw.confirm(true) } : m.cmd === 'deny' ? { ok: gw.confirm(false) }
+      const r = ['pair-window','confirm-window','cancel-window'].includes(m.cmd) ? pairingWindow(m)
+        : m.cmd === 'status' ? status() : m.cmd === 'pair' ? await pairing()
+        : m.cmd === 'confirm-usb' ? {ok:!!(opt.usb && m.check && gw.waiting?.c.ws.transport !== 'ble' && gw.waiting?.check===m.check && gw.confirm(true))}
+        : m.cmd === 'confirm' ? { ok: gw.confirm(true) } : m.cmd === 'deny' ? { ok: gw.confirm(false) }
         : m.cmd === 'revoke' ? { revoked: gw.revoke(String(m.id)) } : m.cmd === 'stop' ? { ok: true } : { error: '未知命令' };
       s.end(JSON.stringify(r)); if (m.cmd === 'stop') stop();
     });
   }).listen(sock, () => fs.chmodSync(sock, 0o600));
 
-  gw.on('pair_wait', w => say(`\n设备“${w.name}”请求配对。核对手机上的数字：${w.check}\n一致请输入 y，否则输入 n：`));
+  gw.on('pair_wait', w => process.stdout.isTTY ? say(`\n设备“${w.name}”请求配对。核对手机上的数字：${w.check}\n一致请输入 y，否则输入 n：`) : say('正在等待本机确认配对。'));
   gw.on('pair_gone', () => say('配对请求已取消。'));
   gw.on('paired', d => say(`已配对：${d.name}（${d.id}）`));
   gw.on('online', d => say(`已连接：${d.name}`)); gw.on('offline', d => say(`已断开：${d.name}`));
@@ -117,7 +148,9 @@ async function start() {
   say(`NT9 已启动${opt['dry-run'] ? '（演练模式，Mac 不执行动作）' : ''}\n监听 ${gw.hosts.join('、')}`);
   if (!opt.lan) say('仅本机可访问。手机接入方式见 README。');
   if (!helper.up) say('辅助进程未就绪，动作暂不可用。运行 doctor 查看原因。');
-  if (devices.list.length) say(`已配对 ${devices.list.length} 台设备，可直接连接。`); else await pairing();
+  if (devices.list.length) say(`已配对 ${devices.list.length} 台设备，可直接连接。`);
+  else if (MAC_RUNTIME) say('首次配对请使用 NT9 配对窗口，或运行 03-Pair.command。');
+  else await pairing();
   say('\n命令：p 新配对码，y/n 回应配对，s 状态，r 撤销全部，q 停止');
   if(opt['setup-usb']){
     const setup=spawn(process.execPath,[path.join(path.dirname(process.argv[1]),'setup-usb.mjs')],{stdio:['ignore','inherit','inherit']});
@@ -181,7 +214,10 @@ const commands = {
   sessions: async () => { const l = await new Cli({ dir }).list(); say(l.length ? l.map(x => `${CLIS[x.cli].title}  pid ${x.pid}  pane ${x.pane}  ${x.session ?? '（空白会话，尚未保存）'}  ${x.cwd}`).join('\n') : '没有由 NT9 启动的命令行助手。'); },
   config: () => { const f = userConfigPath(dir); if (!fs.existsSync(f)) fs.copyFileSync(DEFAULT_CONFIG, f, fs.constants.COPYFILE_EXCL); say(f); },
   status: () => remote({ cmd: 'status' }, s => say(JSON.stringify(s, null, 2))),
-  pair: () => remote({ cmd: 'pair' }, r => say(`${r.link}\n二维码显示在服务终端。`)),
+  pair: () => remote({ cmd: 'pair' }, r => { if(r.error)die(r.error);say(r.link) }),
+  'pair-window': () => remote({cmd}, r => say(JSON.stringify(r))),
+  'confirm-window': () => remote({cmd,window:arg}, r => say(JSON.stringify(r))),
+  'cancel-window': () => remote({cmd,window:arg}, r => say(JSON.stringify(r))),
   'confirm-usb': () => remote({cmd:'confirm-usb', check:arg}, r=>{if(!r.ok)die('USB check expired')}),
   confirm: () => remote({ cmd: 'confirm' }, r => say(r.ok ? '已确认。' : '没有等待确认的设备。')),
   deny: () => remote({ cmd: 'deny' }, r => say(r.ok ? '已拒绝。' : '没有等待确认的设备。')),

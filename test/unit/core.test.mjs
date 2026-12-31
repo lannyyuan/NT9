@@ -34,8 +34,12 @@ test('only exact whitelisted requests are well formed', () => {
 
 test('pairing code: single use, expires, burns after five wrong guesses', () => {
   let now = 0; const d = new Devices(tmp(), () => now);
-  let c = d.newCode(); assert.match(c, /^[A-HJ-NP-Z2-9]{8}$/); assert(d.useCode(c)); assert(!d.useCode(c));
-  c = d.newCode(); now += PAIR_TTL + 1; assert(!d.useCode(c));
+  let c = d.newCode(); assert.match(c, /^[0-9]{4}$/); assert(d.useCode(c)); assert(!d.useCode(c));
+  c = d.newCode(); now += PAIR_TTL; assert(!d.useCode(c));
+  c = d.newCode({allowBLE:true}); assert(!d.useCode('')); assert(d.useCode(c));
+  d.newCode(); assert(!d.useCode('', {ble:true}));
+  c = d.newCode({allowBLE:true}); assert(d.useCode('', {ble:true})); assert(!d.useCode(c));
+  d.newCode({allowBLE:true}); now += PAIR_TTL; assert(!d.useCode('',{ble:true}));
   c = d.newCode(); for (let i = 0; i < 5; i++) assert(!d.useCode('WRONG')); assert(!d.useCode(c));
 });
 
