@@ -1,6 +1,7 @@
 import UIKit
 import WebKit
 import CoreBluetooth
+import Security
 
 @main
 final class App: UIResponder, UIApplicationDelegate {
@@ -62,12 +63,14 @@ private struct HostSelection {
         let saved = defaults.integer(forKey: "lastReadyHost")
         let hint = defaults.integer(forKey: "host")
         lastReady = Self.profiles[saved] == nil ? nil : saved
-        selected = lastReady ?? (Self.profiles[hint] == nil ? 2 : hint)
+        let current=defaults.integer(forKey:"selectedHost134")
+        selected = Self.profiles[current] != nil ? current : lastReady ?? (Self.profiles[hint] == nil ? 2 : hint)
     }
 
     mutating func select(_ slot: Int) -> Bool {
         guard Self.profiles[slot] != nil else { return false }
         selected = slot
+        defaults.set(slot,forKey:"selectedHost134")
         return true
     }
 
@@ -86,10 +89,20 @@ final class Remote: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
     private var web: WKWebView?
     private var radio: Radio?
     private var selection = HostSelection()
-    private var switchTimer: Timer?
+    private var localLink: LocalLink?
+    private var lanToken = 0
     private var focused = false
     private var base: URL!
     private var loadingBundle = false
+    private static let deviceChoices = [
+        "deviceLanguage": ["en","zh-CN","zh-TW","ja","ko","fr","de","es","pt","it","ru"],
+        "deviceTheme": ["mono","cool","warm"]
+    ]
+    private func preference(_ key: String) -> String {
+        guard let value = UserDefaults.standard.string(forKey: key),
+              Self.deviceChoices[key]?.contains(value) == true else { return "" }
+        return value
+    }
     private var dedicated = UserDefaults.standard.object(forKey: "dedicated") as? Bool ?? true
     private var active = false
     private var touching = false
@@ -159,26 +172,13 @@ final class Remote: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
         activate(false)
         discardPage()
     }
-    private func cancelSwitchTimer() {
-        switchTimer?.invalidate()
-        switchTimer = nil
-    }
-    private func watchSwitch(_ page: WKWebView) {
-        // One deadline per candidate, including all automatic retries. An
-        // unpaired user can take as long as necessary on the enrollment page.
-        guard selection.fallback != nil, switchTimer == nil else { return }
-        switchTimer = Timer.scheduledTimer(withTimeInterval: 18, repeats: false) { [weak self, weak page] _ in
-            guard let self, let page, page === self.web else { return }
-            self.restoreHost()
-        }
-    }
     private func restoreHost() {
         guard let previous = selection.fallback else { return }
         stage("host-restoring")
         show(previous)
     }
     private func discardPage() {
-        cancelSwitchTimer()
+        localLink?.close();localLink=nil;lanToken=0
         web?.configuration.userContentController.removeScriptMessageHandler(forName: "nt9")
         web?.setMicrophoneCaptureState(.none, completionHandler: nil)
         web?.stopLoading()
@@ -190,7 +190,7 @@ final class Remote: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
         radio?.close()
         radio = nil
         discardPage()
-        if active { show(selection.fallback ?? selection.selected) }
+        if active { show(selection.selected) }
     }
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -217,7 +217,6 @@ final class Remote: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
               origin.port != nil, origin.path(percentEncoded: false) == "/r6/",
               let html = resource(String(id), "html", in: "assets"),
               let audio = resource("PhoneAudio", "js") else {
-            if selection.fallback != nil { restoreHost(); return }
             let message = UILabel(frame: view.bounds)
             message.text = "NT9 · Missing or invalid app resources"
             message.textAlignment = .center
@@ -229,7 +228,11 @@ final class Remote: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
         base = origin
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.addUserScript(WKUserScript(
-            source: "window.nt9FallbackSlot = \(selection.fallback ?? 0);",
+            source: """
+            window.nt9FallbackSlot = \(selection.fallback ?? 0);
+            window.nt9DeviceLanguage = '\(preference("deviceLanguage"))';
+            window.nt9DeviceTheme = '\(preference("deviceTheme"))';
+            """,
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.userContentController.addUserScript(WKUserScript(
             source: audio,
@@ -277,7 +280,7 @@ final class Remote: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
         let origin = message.frameInfo.securityOrigin
         guard message.webView === web, message.frameInfo.isMainFrame,
               trusted(origin),
-              let json = message.body as? String, json.utf8.count <= 1024,
+              let json = message.body as? String, json.utf8.count <= 6144,
               let args = try? JSONDecoder().decode([String].self, from: Data(json.utf8)), args.count == 3, let token = Int(args[2]) else { return }
         // A page can finish loading after a permission prompt has interrupted the scene.
         if args[0] == "ready" {
@@ -288,8 +291,12 @@ final class Remote: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
         guard active, let page = web else { return }
         if ["write","audio","notify","close"].contains(args[0]) && radio?.token != token { return }
         switch args[0] {
+        case "deviceLanguage", "deviceTheme":
+            if Self.deviceChoices[args[0]]?.contains(args[1]) == true {
+                UserDefaults.standard.set(args[1], forKey: args[0])
+            }
         case "micStage":
-            let allowed = ["hold-release","tap-latched","tap-stop","cancelled","host-key","phone-start","unsupported","ready","level","signal","stop","busy","driver","timeout","error","failed","drop-encoder","drop-queue","drop-stale"]
+            let allowed = ["hold-release","tap-latched","tap-stop","cancelled","host-key","phone-start","unsupported","ready","level","signal","stop","busy","driver","capture","timeout","error","failed","drop-encoder","drop-queue","drop-stale"]
             if allowed.contains(args[1]) { stage("mic-" + args[1]) }
         case "dedicated":
             dedicated = args[1] == "1"
@@ -298,14 +305,31 @@ final class Remote: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScri
         case "host": if let id = Int(args[1]) { show(id) }
         case "hostReady":
             guard let slot = Int(args[1]), selection.ready(slot) else { return }
-            cancelSwitchTimer()
             page.evaluateJavaScript("window.nt9FallbackSlot = 0")
-            stage("host-ready")
-        case "hostFailed": restoreHost()
+            stage("host-ready-\(slot)-" + (localLink == nil ? "ble" : "wifi"))
+        case "hostBack": restoreHost()
+        case "lanOpen":
+            guard token>lanToken else {return}
+            lanToken=token;localLink?.close()
+            radio?.close();radio=nil
+            let selected=selection.selected
+            localLink=LocalLink(slot:selected){ [weak self, weak page] op, data in
+                guard let self,let page,page===self.web,self.active,self.lanToken==token,
+                      let encoded=try? JSONEncoder().encode(data),let js=String(data:encoded,encoding:.utf8) else {return}
+                if op=="open"||op=="closed"{stage("wifi-"+op)}
+                page.evaluateJavaScript("window.nt9LAN?.(\(token),'\(op)',\(js))")
+            }
+            stage("wifi-start")
+            localLink?.start()
+        case "lanSend":
+            if token==lanToken {localLink?.send(args[1])}
+        case "lanClose":
+            if token==lanToken {localLink?.close();localLink=nil}
+
         case "connect":
+            localLink?.close();localLink=nil
             radio?.close()
             guard let name = HostSelection.profiles[selection.selected] else { return }
-            if !args[1].isEmpty { watchSwitch(page) }
             radio = Radio(page: page, name: name, id: args[1], token: token)
         case "notify": radio?.subscribe()
         case "write": radio?.write(args[1])
@@ -467,7 +491,8 @@ final class Radio: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
               data.count <= audioLimit, data.last == 10, !data.dropLast().contains(10),
               let m = (try? JSONSerialization.jsonObject(with: data)) as? [String:Any],
               m["v"] as? Int == 1, m["type"] as? String == "mic",
-              m["op"] as? String == "data", let conn = m["conn"] as? String, !conn.isEmpty,
+              (m["op"] as? String == "data" || (m["op"] == nil && (m["sid"] as? Int ?? 0) > 0)),
+              let conn = m["conn"] as? String, !conn.isEmpty,
               let i = m["i"] as? Int, i > 0,
               let frames = m["a"] as? [String], (1...2).contains(frames.count) else { return lost() }
         pendingAudio = data
@@ -520,5 +545,88 @@ private func stage(_ name: String) {
     stages = Array(stages.suffix(48))
     if let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
         try? stages.joined(separator: "\n").write(to: url.appendingPathComponent("NT9-diagnostics.txt"), atomically: true, encoding: .utf8)
+    }
+}
+
+// Only the selected profile's fixed endpoint can be opened. Never accept a URL from JS.
+private final class LocalLink: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
+    static let routes: [Int:(String, String)] = [:] // LOCAL_ROUTES
+    private let endpoint: URL
+    private let anchor: SecCertificate
+    private var session: URLSession?
+    private var task: URLSessionWebSocketTask?
+    private let deliver: (String, String) -> Void
+    private var queued = 0
+    init?(slot: Int, deliver: @escaping (String, String) -> Void) {
+        guard let (host, pem) = Self.routes[slot],
+              let url = URL(string:"wss://"+host+"/ws"),
+              let der=Data(base64Encoded:pem), let ca=SecCertificateCreateWithData(nil,der as CFData) else {return nil}
+        endpoint=url; anchor=ca; self.deliver=deliver
+        super.init()
+    }
+    func start() {
+        let config=URLSessionConfiguration.ephemeral
+        config.urlCache=nil; config.httpCookieStorage=nil; config.urlCredentialStorage=nil
+        config.timeoutIntervalForRequest=12
+        let s=URLSession(configuration:config,delegate:self,delegateQueue:.main)
+        session=s
+        var req=URLRequest(url:endpoint)
+        req.setValue("https://\(endpoint.host!):\(endpoint.port!)",forHTTPHeaderField:"Origin")
+        let t=s.webSocketTask(with:req)
+        t.maximumMessageSize=2*1024*1024
+        task=t; t.resume(); read(t)
+    }
+    func urlSession(_ session:URLSession, task:URLSessionTask, willPerformHTTPRedirection response:HTTPURLResponse, newRequest request:URLRequest, completionHandler:@escaping (URLRequest?)->Void){completionHandler(nil)}
+    func urlSession(_ session:URLSession,didReceive challenge:URLAuthenticationChallenge,completionHandler:@escaping(URLSession.AuthChallengeDisposition,URLCredential?)->Void){
+        let p=challenge.protectionSpace
+        guard self.session === session, p.authenticationMethod==NSURLAuthenticationMethodServerTrust,
+              p.host==endpoint.host, p.port==endpoint.port, let trust=p.serverTrust,
+              SecTrustSetPolicies(trust,SecPolicyCreateSSL(true,p.host as CFString))==errSecSuccess,
+              SecTrustSetAnchorCertificates(trust,[anchor] as CFArray)==errSecSuccess,
+              SecTrustSetAnchorCertificatesOnly(trust,true)==errSecSuccess,
+              SecTrustSetNetworkFetchAllowed(trust,false)==errSecSuccess,
+              SecTrustEvaluateWithError(trust,nil) else {
+            completionHandler(.cancelAuthenticationChallenge,nil);return
+        }
+        completionHandler(.useCredential,URLCredential(trust:trust))
+    }
+    func urlSession(_ session:URLSession,webSocketTask t:URLSessionWebSocketTask,didOpenWithProtocol proto:String?){
+        if task===t {deliver("open","")}
+    }
+    func urlSession(_ session:URLSession,webSocketTask t:URLSessionWebSocketTask,didCloseWith closeCode:URLSessionWebSocketTask.CloseCode,reason:Data?){fail(t)}
+    func urlSession(_ session:URLSession,task t:URLSessionTask,didCompleteWithError error:Error?){
+        if let socket=t as? URLSessionWebSocketTask {fail(socket)}
+    }
+    private func read(_ t:URLSessionWebSocketTask){
+        t.receive { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self, self.task===t else {return}
+                switch result {
+                case .success(.string(let text)):self.deliver("message",text);self.read(t)
+                default:self.fail(t)
+                }
+            }
+        }
+    }
+    func send(_ text:String){
+        guard let t=task else {return}
+        guard text.utf8.count<=2048,queued<64 else {fail(t);return}
+        queued+=1
+        t.send(.string(text)){[weak self] error in
+            DispatchQueue.main.async {
+                guard let self,self.task===t else{return}
+                self.queued-=1
+                if error != nil {self.fail(t)}else{self.deliver("sent","")}
+            }
+        }
+    }
+    private func fail(_ t:URLSessionWebSocketTask) {
+        guard task===t else{return}
+        close();deliver("closed","")
+    }
+    func close(){
+        let old=task;task=nil
+        old?.cancel(with:.goingAway,reason:nil)
+        session?.invalidateAndCancel();session=nil
     }
 }

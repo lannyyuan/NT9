@@ -18,7 +18,7 @@ func verify() {
     precondition(s.ready(2) && s.fallback == nil)
     precondition(s.select(3) && s.fallback == 2)
     precondition(!s.select(99) && s.selected == 3)
-    precondition(HostSelection(defaults: defaults).selected == 2) // Killed during a switch.
+    precondition(HostSelection(defaults: defaults).selected == 3) // Keep selected even if killed before ready.
     precondition(s.select(4) && s.fallback == 2)
     precondition(!s.ready(3)) // Stale ready cannot commit.
     precondition(s.select(s.fallback!) && s.selected == 2 && s.fallback == nil)
@@ -34,7 +34,7 @@ func verify() {
             precondition(s.select(source) && s.ready(source))
         }
     }
-    print("PASS: legacy migration, stale ready, six directed switches, rollback, relaunch")
+    print("PASS: legacy migration, stale ready, six directed switches, explicit back, retain selected on relaunch")
 }
 verify()
 SWIFT

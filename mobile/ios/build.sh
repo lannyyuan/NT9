@@ -6,7 +6,7 @@ case "${1:-iOS Simulator}" in
   'iOS Simulator') platform='iOS Simulator'; sdk=iphonesimulator ;;
   *) echo 'Expected iOS or iOS Simulator' >&2; exit 2 ;;
 esac
-out="$PWD/build/ios/b12"
+out="$PWD/build/ios/b13.4"
 mkdir -p "$out"
 node bundle.mjs ios
 xcodebuild -project ios/NT9.xcodeproj -scheme NT9 -configuration Release \

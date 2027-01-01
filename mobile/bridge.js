@@ -2,6 +2,10 @@
 // a packaged document by index. No URL, script or private key crosses this API.
 const profile=nativeConfig.hosts.find(h=>h.lan===wifiURL);
 const android=nativeConfig.platform==='android';
+if(android){
+ window.nt9DeviceLanguage=document.querySelector('meta[name="nt9-device-language"]')?.content;
+ window.nt9DeviceTheme=document.querySelector('meta[name="nt9-device-theme"]')?.content;
+}
 const nativeManual=android&&!localHost&&!profile?.bleOnly;
 if(android)window.nt9FallbackSlot=Number(document.querySelector('meta[name="nt9-fallback"]')?.content||0);
 const nativePeers=()=>nativeConfig.hosts.filter(h=>h.lan!==wifiURL).map(h=>({origin:h.lan,name:h.name}));
@@ -17,7 +21,7 @@ function nativeHost(origin,via){
  leaving=true;
  ++bleAttempt;clearTimeout(usbCheck);clearTimeout(routeTimer);detach();
  const wifi=platform==='ios'||hosts[i].bleOnly||(origin===wifiURL&&via==='select');
- postNative('host',String(i+(wifi?2:0)));
+ postNative('host',String(hosts[i].usbSlot??(i+(wifi?2:0))));
 }
 let radio=null,awaiting=null,leaving=false;
 function radioCall(op,data){
@@ -110,19 +114,16 @@ window.nativeKey=(i,down)=>{
 // App-wide preference comes from the container, independent of host origin.
 let dedicated=true,foreground=true,paused=false,generation=0,micRequest=null;
 if(android){
- const request=(button,submit)=>{
-  if(micRequest||!live||!button.isConnected)return;
-  micRequest={button,submit,link:ws};
+ window.nt9RequestMic=submit=>{
+  if(micRequest||!live||paused||leaving)return submit(false);
+  micRequest={submit,link:ws};
   postNative('micPermission');
  };
  window.nativeMicPermission=granted=>{
   const pending=micRequest;micRequest=null;
-  if(!pending||!foreground||paused||leaving||!live||pending.link!==ws||!pending.button.isConnected)return;
-  if(granted)pending.submit();
-  else micNote(t('mic.failed'));
+  if(!pending)return;
+  pending.submit(!!granted&&foreground&&!paused&&!leaving&&live&&pending.link===ws);
  };
- // The native permission sheet must complete before switching the host to loopback.
- window.nt9RequestMic=button=>request(button,()=>send0({type:'mic',op:'probe',conn}));
 }
 function modeButton(){
  const b=$('#dedicated');
@@ -187,12 +188,13 @@ function matchesProfile(m){
  return !!m.state&&Boolean(m.state.portable?.leo)===leo&&
   (m.host===profile.name||(leo&&m.host==='NT9 · Leo'));
 }
-function returnToHost(){
+function returnToHost(explicit=false){
+ if(!android&&!explicit)return false;
  if(!window.nt9FallbackSlot||leaving||paused)return false;
  leaving=true;
  ++bleAttempt;clearTimeout(routeTimer);clearTimeout(usbCheck);
  detach();
- postNative('hostFailed');
+ postNative(android?'hostFailed':'hostBack');
  return true;
 }
 const connectR6=connect;
@@ -210,15 +212,28 @@ connect=(pair,manualWifi=false)=>{
   // A service restart rotates usbTag. Only compare tags while a live
   // authenticated transport still vouches for the old instance.
   usbTag='';
-  if(!returnToHost())closed();
+  if(!android&&medium==='wifi'&&!pair&&!leaving&&!paused){
+   ws=null;parked=true;goOffline();
+   advanced('link');
+   const msg=$('#resultM2');if(msg)msg.textContent=nativeText('Wi-Fi 未连接，请检查局域网权限和主机地址。','Wi-Fi offline. Check Local Network access and the host address.');
+   return;
+  }
+  if(cableAndroid||!returnToHost())closed();
  };
  link.onmessage=event=>{
   if(link!==ws||paused||leaving)return;
   let m;
   try{m=JSON.parse(event.data)}catch{return}
-  if(m?.type==='bye'&&returnToHost())return;
+  if(!cableAndroid&&m?.type==='bye'&&returnToHost())return;
+  if(cableAndroid&&m?.type==='bye'&&pair&&!ident){
+   ++bleAttempt;detach();
+   sheetPair(intelCable?nativeText('请检查 Mac Intel 确认窗口，重试连接。','Check Mac Intel and request approval again.'):m.reason==='denied'?nativeText('Leo 已拒绝或确认超时，请重试。','Declined or expired on Leo. Retry.'):
+    medium==='ble'?nativeText('请先在 Leo 打开配对窗口，或连接 USB。','Open NT9 Pair on Leo first, or connect USB.'):
+    nativeText('请检查 Leo 的连接和确认窗口后重试。','Check the connection and approval window on Leo. Retry.'));
+   return;
+  }
   if(m?.type==='ready'&&!matchesProfile(m)){
-   if(returnToHost())return;
+   if(!cableAndroid&&returnToHost())return;
    ++bleAttempt;clearTimeout(routeTimer);clearTimeout(usbCheck);
    detach();btDevice=null;hostName=profile?.name||'';
    connections(t('route.interrupted'));
@@ -239,8 +254,13 @@ connect=(pair,manualWifi=false)=>{
   }
   const result=receive(event);
   if(m?.type==='ready'&&link===ws&&live){
+   if(cableAndroid&&localHost&&medium==='usb'&&/^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(m.usbPeer||'')){
+    store.set('blePeer',m.usbPeer);
+    btDevice=peer(m.usbPeer);
+   }
+   if(intelCable&&medium==='usb'&&!store.get('blePeer'))btDevice=peer('');
    window.nt9FallbackSlot=0;
-   postNative('hostReady',String(nativeConfig.hosts.indexOf(profile)+(localHost?0:2)));
+   postNative('hostReady',String(profile.usbSlot??(nativeConfig.hosts.indexOf(profile)+(localHost?0:2))));
   }
   return result;
  };

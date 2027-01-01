@@ -15,7 +15,7 @@ test('all three iOS profiles retain separate saved BLE peers and IndexedDB keys'
  await p.addInitScript(()=>{window.ops=[];window.webkit={messageHandlers:{nt9:{postMessage:m=>ops.push(JSON.parse(m))}}}});
  const seen=new Set();
  for(const i of [0,1,2,0,2,1]){
-  await p.goto(urls[i]);await p.waitForSelector('#code');
+  await p.goto(urls[i]);await p.waitForSelector('#go');assert.equal(await p.locator('#code').isVisible(),false);await p.click('#manualPair');assert.ok(await p.locator('#code').isVisible());await p.click('#manualPair');
   const old=await p.evaluate(async i=>{
    const old=[store.get('blePeer',''),await idb('readonly',k=>k.get('test-marker'))];
    store.set('blePeer','peer-'+i);await idb('readwrite',k=>k.put('slot-'+i,'test-marker'));

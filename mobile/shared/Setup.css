@@ -1,0 +1,33 @@
+#nt9Setup{display:grid;gap:clamp(10px,4vmin,20px);width:100%}
+#nt9Setup header,#nt9Setup footer{display:flex;align-items:center;gap:10px}
+#nt9Setup header{font-size:14px;color:var(--sub);font-weight:550}
+#nt9Setup header b{font:700 18px/1.3 ui-monospace,monospace;color:var(--a);letter-spacing:1px}
+#nt9Setup header small{font:600 14px/1.2 ui-monospace,monospace}
+#nt9Setup h1{font-size:clamp(21px,7vmin,30px);font-weight:650;letter-spacing:-.02em}
+#nt9Setup .setupTrack{margin-left:auto;display:flex;gap:5px}
+#nt9Setup .setupTrack i{width:clamp(18px,7vmin,32px);height:4px;border-radius:4px;background:var(--key)}
+#nt9Setup .setupTrack i.filled{background:var(--a)}
+#nt9Setup button{font-size:clamp(14px,4.3vmin,18px);padding:0 6px;min-height:clamp(44px,13.6vmin,58px);border-radius:12px}
+#nt9Setup button.on{background:var(--key);box-shadow:inset 0 0 0 1px var(--a)}
+#nt9Setup button.go{border-color:transparent}
+#nt9Setup button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+#nt9Setup .setupLanguages,#nt9Setup .setupChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,2vmin,10px)}
+#nt9Setup footer{justify-content:flex-end}
+#nt9Setup footer:empty{display:none}
+#nt9Setup footer button{min-width:22%;padding:0 12px}
+#nt9Setup footer button.go{min-width:32%}
+#nt9Setup #setupCancel{margin-right:auto}
+#nt9Setup .setupLink{font-size:clamp(15px,4.4vmin,19px);color:var(--ok);font-weight:550}
+#nt9Setup .setupCaption{margin-bottom:-6px}
+#nt9Setup [data-setup-theme]{padding:9px 9px 12px}
+#nt9Setup [data-setup-theme=mono]{--sample:#141414;--shade:#303030;--light:#fff}
+#nt9Setup [data-setup-theme=cool]{--sample:#070d1c;--shade:#1b2c4b;--light:#77afff}
+#nt9Setup [data-setup-theme=warm]{--sample:#201611;--shade:#46352c;--light:#ffad68}
+#nt9Setup .setupSwatch{display:grid;grid-template-columns:1.8fr 1fr;gap:5px;background:var(--sample);margin-bottom:9px;border-radius:7px;padding:8px;height:clamp(60px,21vmin,96px);pointer-events:none}
+#nt9Setup .setupSwatch i{border-radius:5px;background:var(--shade)}
+#nt9Setup .setupSwatch i:first-child{grid-row:span 2}
+#nt9Setup .setupSwatch i:last-child{background:var(--light)}
+@media(max-height:440px),(orientation:portrait) and (max-width:360px){
+ #nt9Setup{gap:8px}
+ #nt9Setup button{min-height:44px}
+}

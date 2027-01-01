@@ -7,3 +7,4 @@ xcuserdata/
 *.p12
 /ios/LocalSigning.xcconfig
 /hosts.local.json
+/ios/wifi.local.json

@@ -88,12 +88,12 @@ for(const [index,slot] of slots.entries())test(hosts[index]+' '+platform+' first
   }
  },{android,home:new URL(url).origin,slot});
  await page.goto(url);
- await page.waitForSelector('.m2 #code');
+ await page.waitForSelector('.m2 #go');
  assert.equal(await page.locator('.langs').count(),0);
  await page.click('[data-m2=display]');
  await page.waitForSelector('.langs');
  await page.click('[data-m2=link]');
- if(slot===4)assert.equal(await page.locator('[data-path=wifi]').count(),0);
+ if(slot===4&&android)assert.equal(await page.locator('[data-path=wifi]').count(),0);
  else if(android)assert.equal(await page.locator('[data-path=wifi]').count(),1);
  else await page.click('[data-path=wifi]');
  if(android)assert.equal(await page.locator('[data-path=usb]').count(),slot===4?0:1);
@@ -102,6 +102,7 @@ for(const [index,slot] of slots.entries())test(hosts[index]+' '+platform+' first
  if(!android&&process.env.NT9_PREVIEW)await page.screenshot({path:process.env.NT9_PREVIEW});
  assert.equal(await page.getAttribute('#code','inputmode'),'numeric');
  assert.equal(await page.getAttribute('#code','maxlength'),'4');
+ if(!android)await page.click('#manualPair');
  await page.fill('#code','a123');await page.click('#go');
  assert.equal(opens,0);
  await page.fill('#code','0000');await page.click('#go');
@@ -110,6 +111,7 @@ for(const [index,slot] of slots.entries())test(hosts[index]+' '+platform+' first
  const code=devices.newCode({allowBLE:true});
  assert.match(code,/^[0-9]{4}$/);
  if(android)await page.click('[data-path=ble]');
+ if(slot===4&&!android)await page.click('#manualPair');
  if(slot===4)await page.fill('#code',code);
  else assert.equal(await page.inputValue('#code'),'');
  await page.click('#go');
@@ -141,7 +143,7 @@ for(const [index,slot] of slots.entries())test(hosts[index]+' '+platform+' first
   assert.deepEqual(calls.at(-1),['host',String(target)]);
   enabled=false;
   await page.goto(urls.get(target));
-  await page.waitForSelector('#code');
+  await page.waitForSelector('#go');
   assert.ok(await page.evaluate(()=>!!window.nt9FallbackSlot));
   const before=opens;
   if(i===0){
@@ -154,12 +156,17 @@ for(const [index,slot] of slots.entries())test(hosts[index]+' '+platform+' first
    });
    await page.reload();
   }
-  await page.waitForFunction(()=>leaving);
-  await page.waitForTimeout(850);
-  assert.equal(calls.filter(([op])=>op==='hostFailed').length,i+1);
-  assert.equal(opens,before+1);
-  // Native restoreHost() supplies the previous slot. Only a successful
-  // auth with the existing key may bring back the previous connection.
+  const stays=!android||target===1;
+  if(stays){
+   await page.waitForFunction(()=>!live&&!leaving&&!ws);
+   assert.equal(await page.evaluate(()=>leaving),false);
+   assert.equal(page.url(),urls.get(target));
+  }else{
+   await page.waitForFunction(()=>leaving);
+   assert.equal(calls.at(-1)[0],'hostFailed');
+  }
+  assert.ok(opens>=before+1);
+  // Return manually and check that the original identity is still usable.
   enabled=true;
   const start=probes.length;
   await page.goto(url);

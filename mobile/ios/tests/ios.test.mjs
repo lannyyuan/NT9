@@ -6,15 +6,15 @@ import {webkit} from 'playwright-core';
 
 const read = path => readFileSync(new URL(path,import.meta.url),'utf8');
 const audio = read('../../shared/PhoneAudio.js');
-for (const [id,ble] of [[2,'NT9'],[3,'NT9 Leo']]) {
+for (const [id,ble] of [[2,'NT9'],[3,'NT9 Leo'],[4,'NT9-I']]) {
   const asset = ext => read('../../build/ios/assets/'+id+'.'+ext);
   const html = asset('html'), url = asset('url');
   test(ble+' packaged profile and CSP',()=>{
     const origin = new URL(url);
     assert.equal(origin.protocol,'https:');
     assert.ok(html.includes('name="nt9-ble" content="'+ble+'"'));
-    assert.ok(html.includes(read('../../bridge.js')));
-    assert.equal(html.match(/connect-src ([^"]+)/)[1],'wss://'+origin.host);
+    assert.ok(html.includes('new NativeLAN()'));
+    assert.equal(html.match(/connect-src ([^"]+)/)[1],"'none'");
     for (const tag of ['script','style']) {
       const body = html.split('<'+tag+'>')[1].split('</'+tag+'>')[0];
       assert.ok(html.includes(tag+"-src 'sha256-"+createHash('sha256').update(body).digest('base64')+"'"));
@@ -36,7 +36,7 @@ for (const [id,ble] of [[2,'NT9'],[3,'NT9 Leo']]) {
       window.AudioEncoder=undefined;
     });
     await page.goto(url);
-    await page.waitForSelector('#code');
+    await page.waitForSelector('#go');
     await page.evaluate(audio);
     assert.equal(await page.locator('[data-path=usb]').count(),0);
     const result=await page.evaluate(async()=>{
@@ -60,10 +60,10 @@ for (const [id,ble] of [[2,'NT9'],[3,'NT9 Leo']]) {
       store.set('blePeer','');btDevice=null;medium='wifi';
       nativeActive(true);
       await new Promise(r=>setTimeout(r,80));
-      await choose('wifi');
+      advanced('link');document.querySelector('[data-path=wifi]').click();
       live=true;store.set('phoneMic','1');sheetWelcome();
     });
-    assert.deepEqual(await page.evaluate(()=>lan),['wss://'+new URL(url).host+'/ws']);
+    assert.deepEqual(await page.evaluate(()=>lan),[]);assert.equal(await page.evaluate(()=>calls.filter(x=>x[0]==='lanOpen').length),1);
     assert.equal(await page.locator('#setupPhone').isDisabled(),true);
     assert.equal(await page.evaluate(()=>store.get('phoneMic')),'1');
     assert.deepEqual(errors,[]);

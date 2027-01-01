@@ -9,6 +9,7 @@
   const supported = new Set();
   const available = () => supported.has(medium) && (!S?.portable || S.phoneAudio);
   function update() {
+    if(micSwitch){syncMicSwitch();return}
     const enabled = available();
     // Keep the selected source on a slow probe or route change. Never silently use the host mic.
     for (const id of ['setupPhone','phoneMic','micTest']) {
@@ -43,10 +44,11 @@
   let gotFrames=false,gotSignal=false;
   const reply=micReply;
   micReply=x=>{
-    if(mic && x.event==='level'){
+    if(!micAccepts(x))return reply(x);
+    if(mic.ready && x.event==='level'){
       if(!gotFrames){gotFrames=true;trace('level')}
       if(!gotSignal && x.peak>0){gotSignal=true;trace('signal')}
-    }else if(mic && ['ready','busy','driver','timeout','error'].includes(x.event))trace(x.event);
+    }else if(['ready','busy','driver','timeout','error','capture'].includes(x.event))trace(x.event);
     return reply(x);
   };
   const stop=micStop;
@@ -56,6 +58,7 @@
   };
   const start = micStart;
   micStart = test => {
+    if(micSwitch||mic||!live||document.hidden)return;
     gotFrames=gotSignal=false;
     if (available()){trace('phone-start');return start(test)}
     trace('unsupported');

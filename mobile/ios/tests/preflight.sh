@@ -3,7 +3,7 @@
 set -euo pipefail
 caller="$PWD"
 cd "$(dirname "$0")/../.."
-app=${1:-"$PWD/build/ios/b12/Derived/Build/Products/Release-iphoneos/NT9.app"}
+app=${1:-"$PWD/build/ios/b13.4/Derived/Build/Products/Release-iphoneos/NT9.app"}
 [[ "$app" = /* ]] || app="$caller/$app"
 sdk=${2:-iphoneos}
 case "$sdk" in
@@ -16,7 +16,7 @@ plutil -lint "$info" "$app/PrivacyInfo.xcprivacy"
 get() { plutil -extract "$1" raw -o - "$info"; }
 expect() { [[ "$(get "$1")" == "$2" ]] || { echo "Unexpected $1, expected $2" >&2; exit 1; }; }
 expect CFBundleIdentifier app.nt9.remote
-expect CFBundleVersion 12
+expect CFBundleVersion 13.4
 expect CFBundleShortVersionString 1.0.0
 expect CFBundleSupportedPlatforms.0 "$platform"
 expect MinimumOSVersion 16.0
@@ -49,4 +49,4 @@ echo "$props"
 grep -q 'pixelWidth: 1024' <<<"$props"
 grep -q 'pixelHeight: 1024' <<<"$props"
 grep -q 'hasAlpha: no' <<<"$props"
-echo "PASS $platform arm64 app.nt9.remote 1.0.0 (12) $mode payload. Signing eligibility NOT checked."
+echo "PASS $platform arm64 app.nt9.remote 1.0.0 (13.4) $mode payload. Signing eligibility NOT checked."

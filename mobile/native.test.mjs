@@ -245,7 +245,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' packaged R6',async t=
  const ios=fs.readFileSync(root+'ios/assets/2.html','utf8');
  const lan=fs.readFileSync(root+'ios/assets/2.url','utf8');
  await page.route(lan,r=>r.fulfill({body:ios,contentType:'text/html; charset=utf-8'}));
- await page.goto(lan);await page.waitForSelector('#code');
+ await page.goto(lan);await page.waitForSelector('#go');
  assert.equal(await page.locator('[data-path=usb]').count(),0);
  assert.equal(await page.locator('[data-path=wifi]').count(),1);
  // The iOS profile has no cable. Returning from background may only

@@ -302,7 +302,7 @@
  function tick(){
   const el=$('#time6');if(!el)return;
   const s=Math.floor((performance.now()-started)/1000);
-  el.textContent=queued||holding&&!started?L('准备中…','Starting…'):started?[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':'):L('已停止','Stopped');
+  el.textContent=queued||holding&&!started||mic&&!mic.ready?L('准备中…','Starting…'):started?[Math.floor(s/60),s%60].map(n=>String(n).padStart(2,'0')).join(':'):L('已停止','Stopped');
  }
  voiceState=sent=>{
   old.voiceState(sent);
@@ -314,13 +314,14 @@
  function finish(){
   clearTimeout(queued);queued=0;
   if(holding){holding=false;keepAlive(false);if(live)send('dictate',{phase:'release_held'})}
-  if(mic)micStop();
+  if(mic)micStop(live?'':t('mic.interrupted'),true,!live);
   voiceState('stop');
  }
  cancelAll=()=>{finish();old.cancelAll()};
  addEventListener('blur',finish);
  setMode=(m,d)=>{if(mode==='dict'&&m!=='dict')finish();old.setMode(m,d)};
  keyDown=(i,el,e)=>{
+  if(i===4&&micSwitch){toast(switchLabel());return}
   if(i!==4||!live||press||pad)return old.keyDown(i,el,e);
   if(mode!=='dict')setMode('dict');
   if(S?.dictate?.mode==='dual')return old.keyDown(i,el,e);
@@ -338,6 +339,8 @@
   old.release(e)
  };
  onDictate=m=>{
+  // A delayed host-mic acknowledgement cannot end a Phone Mic session.
+  if(mic)return;
   if(m.status==='rejected'||m.status==='timeout'){finish();toast(why(m.reason),true);return}
   const sent=m.detail?.sent;
   if(sent==='stop'&&S?.portable?.leo)nextStart=performance.now()+2050;
