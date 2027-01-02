@@ -13,9 +13,13 @@ Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 Updated 2026-12-30 00:23 (UTC+8) · v6.5.1 · USB / BLE / Wi-Fi
+Updated 2027-01-02 15:49 (UTC+8) · 统一源码基线
 -->
 
 把闲置手机变成五键遥控器。横屏操作即可找回智能体会话、切换工作区、打开应用、移动指针和控制听写。
+
+**统一源码基线** · Android 13.3.9 · iOS 13.4 · M4 13.3.5 · Leo
+从 Git 根目录执行。配对和主机配置各自保留在本机。 [进度与测试](PROCESSING.md) · [M4 + UU](docs/M4-UU-Quick-Retest.md) · [Intel](packaging/monterey/README.md)
 
 **测试通过** · ARM64 (macOS) · Intel x64 (Linux)
 
@@ -128,7 +132,7 @@ node bin/nt9.mjs stop
 
 ## 设置听写和音频
 
-用 Mac 麦克风时，在 Host 配置中编辑 `dictate`。豆包的 `dual` 用 `rightalt+space` 和 `rightcmd`。其它 Mac 模式有 `toggle`（一个热键）、`startstop`（两个热键）和 `hold`（仅按住说话）。回执仅表示已发出快捷键，录音状态在 Mac 听写软件里查看。
+用 Mac 麦克风时，在 Host 配置中编辑 `dictate`。豆包早期 `dual` 示例为 `rightalt+space` 和 `rightcmd`。M4 当前按 `~/.config/ana/host.yaml` 使用 `rightalt` 长按。M4 + UU 无回声复测清单见下方「音频接入与证据」首段。其它 Mac 模式有 `toggle`（一个热键）、`startstop`（两个热键）和 `hold`（仅按住说话）。回执仅表示已发出快捷键，录音状态在 Mac 听写软件里查看。
 
 使用可选的**手机麦克风**需浏览器支持采音和 WebCodecs Opus。实时听写的 Mac 需要 libopus、BlackHole 2ch 和豆包 `dual` 模式。只在豆包中把输入选为 BlackHole 2ch，保留系统默认输入和输出。到**设置 → 试音**允许浏览器麦克风权限，运行 5 秒电平测试后，在声音设置中选**手机**。点听写键开关，或按住后松手结束。保持网页在前台。单次约限 149 秒。切回时选 **Mac**，豆包恢复自动检测。[音频接入与证据][mic]
 

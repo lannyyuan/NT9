@@ -11,7 +11,8 @@ test(platform+' Dictate hold and tap both follow selected phone mic', async t=>{
  const url=read('../build/'+platform+'/assets/4.url');
  await page.route('**/*',r=>r.request().url()===url?r.fulfill({body:read('../build/'+platform+'/assets/4.html'),contentType:'text/html'}):r.abort());
  await page.addInitScript(platform=>{if(platform==='android')window.NT9={post(){}};else window.webkit={messageHandlers:{nt9:{postMessage(){}}}}},platform);
- await page.goto(url);await page.waitForSelector('#code');
+ await page.goto(url);await page.waitForSelector('#go');
+  assert.equal(await page.locator('#code').isVisible(),platform!=='ios');
  await page.evaluate(()=>{
    window.events=[];live=true;medium='ble';store.set('phoneMic','1');
    S={dictate:{mode:'dual'},voicePad:true,agents:[],magic:[],workspace:{}};
@@ -39,7 +40,8 @@ test(platform+' Mac Mic reconciles stale state and persists only after a success
  const page=await browser.newPage({viewport:{width:740,height:360}});
  const url=read('../build/'+platform+'/assets/4.url');
  await page.route('**/*',r=>r.request().url()===url?r.fulfill({body:read('../build/'+platform+'/assets/4.html'),contentType:'text/html'}):r.abort());
- await page.goto(url);await page.waitForSelector('#code');
+ await page.goto(url);await page.waitForSelector('#go');
+  assert.equal(await page.locator('#code').isVisible(),platform!=='ios');
  const state=await page.evaluate(()=>{
   const sent=[];
   live=true;medium='ble';conn='fixture';ident={};hostName='Mac-Intel';

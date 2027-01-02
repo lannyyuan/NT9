@@ -2,7 +2,13 @@
 Created 2026-12-27 UTC+8
 Updated 2026-12-27 20:04 UTC+8 · Mac 音频接入复核
 
-## 使用
+Updated 2027-01-01 20:42 UTC+8 · [M4 + UU 远程无回声快速复测](../docs/M4-UU-Quick-Retest.md)
+
+**M4 原生客户端复测**请使用上方清单。Windows 单独静音 GameViewer，UU 关闭麦克风转发。M4 主机配置为右 Option 长按。下文保留早期网页端的右 Command 方案。
+
+Updated 2027-01-02 15:49 UTC+8 · [统一回归与证据边界](../PROCESSING.md)
+
+## 早期浏览器验证
 小米 Chrome 在 NT9 设置里选「麦克风」。先点「试音 5 秒」，首次按浏览器提示允许麦克风。接收帧数与峰值来自 Mac 解码器。试音不启动豆包，也不向音频设备播放。结束或断开后释放手机麦克风。重新连接不会重启录音。
 
 要用手机听写，Mac 需要 BlackHole 2ch，豆包语音输入的麦克风选择 BlackHole 2ch。不要改系统默认输入或输出。NT9 设置中选手机，短按 Dictate 开始或停止，按住则松手结束。手机模式单次限时约 149 秒，Mac 端用豆包的右 Command 按住模式控制，丢失音频约 1.6 秒即释放。手机端需保持页面可见。回到 Mac 麦克风时，NT9 选择 Mac，豆包麦克风恢复「自动检测」，原右 Option + Space 和右 Command 的快捷键不变。

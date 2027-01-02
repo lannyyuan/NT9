@@ -10,9 +10,13 @@ Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 Updated 2026-12-30 00:23 (UTC+8) · v6.5.1 · USB / BLE / Wi-Fi
+Updated 2027-01-02 15:49 (UTC+8) · 統一原始碼基準
 -->
 
 把閒置手機變成 Mac 的五鍵遙控鍵盤。橫向網頁可以叫回代理工作階段、切換桌面、開啟應用程式、移動指標及控制聽寫。操作由 Mac 上的本機 Host 執行。
+
+**統一原始碼基準** · Android 13.3.9 · iOS 13.4 · M4 13.3.5 · Leo
+請在 Git 根目錄執行。配對和主機設定各自保留在本機。 [進度與測試](PROCESSING.md) · [M4 + UU](docs/M4-UU-Quick-Retest.md) · [Intel](packaging/monterey/README.md)
 
 **測試通過** · ARM64 (macOS) · Intel x64 (Linux)
 

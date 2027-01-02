@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {m4USB} from '../server/m4-usb.mjs';
 import {hostKeys} from '../server/host-keys.mjs';
 import { enablePairHelp } from '../server/ble-assist.mjs';
 import fs from 'node:fs';
@@ -71,7 +72,8 @@ async function start() {
     try {await gw.enableUSB(); say('USB-C · http://localhost:'+gw.port+' · adb reverse tcp:'+gw.port+' tcp:'+gw.port)}
     catch(e){await gw.close();helper.stop();die('USB loopback: '+e.message)}
   }
-  if(opt.usb && opt.ble)enablePairHelp(gw,say);
+  const stopM4=opt.usb && !opt["dry-run"] && m4USB(gw,say);
+  if(opt.usb && opt.ble && !stopM4)enablePairHelp(gw,say);
   const ble=opt.ble?startBLE(gw,dir,say):null;
   helper.on('event', e => { if (e === 'up') actions.recall.mac.watch(); if (e !== 'focus') gw.refresh(); actions.recall.poke(); });
   actions.recall.start();
@@ -110,7 +112,7 @@ async function start() {
     return { ok, device: ok && approve ? devices.list.at(-1).id : undefined };
   };
   const status = () => ({
-    build:12, phoneMic:gw.audio?.stats?.()??null, url, usb:!!opt.usb, bluetooth:ble?.status??'off',
+    build:13.3, revision:stopM4?"13.3.5-M4":"13.3-unified", phoneMic:gw.audio?.stats?.()??null, url, usb:!!opt.usb, bluetooth:ble?.status??'off',
     transport:gw.active?.ws.transport??(gw.active?(gw.active.returning||gw.active.origin.startsWith('https:')?'lan':'loopback'):null),
     lan: !!opt.lan, dryRun: opt['dry-run'], dictate:actions.dictationKeys(),
     active: gw.active?.device?.name ?? null, activeId: gw.active?.device?.id ?? null,
@@ -120,7 +122,7 @@ async function start() {
   });
   const show = s => { say(`地址 ${s.url}${s.dryRun ? '（演练模式）' : ''}\n当前连接：${s.active ?? '无'}`); if (s.waiting) say(`等待确认：${s.waiting.name}，核对数字 ${s.waiting.check}`); for (const d of s.devices) say(`  已配对 ${d.id}  ${d.name}  ${d.paired}`); };
   let stopping = false;
-  async function stop() { if (stopping) return; stopping = true; say('正在停止…'); ble?.stop(); await gw.close(); await gw.audio?.drain?.(); helper.stop(); ctl.close(); fs.rmSync(sock, { force: true }); setTimeout(() => process.exit(0), 150); }
+  async function stop() { if (stopping) return; stopping = true; say('正在停止…'); if(stopM4)stopM4(); ble?.stop(); await gw.close(); await gw.audio?.drain?.(); helper.stop(); ctl.close(); fs.rmSync(sock, { force: true }); setTimeout(() => process.exit(0), 150); }
 
   fs.rmSync(sock, { force: true });
   const ctl = net.createServer({ allowHalfOpen: true }, s => {

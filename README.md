@@ -13,9 +13,13 @@ Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 Updated 2026-12-30 00:23 (UTC+8) · v6.5.1 · USB / BLE / Wi-Fi
+Updated 2027-01-02 15:49 (UTC+8) · Unified source baseline
 -->
 
 Turn a spare phone into a five-key controller. Use the landscape keypad to restore agent sessions, switch workspaces, open apps, move the pointer and control dictation.
+
+**Unified source baseline** · Android 13.3.9 · iOS 13.4 · M4 13.3.5 · Leo
+Run from the Git root. Keep pairing state and host settings local. [Progress and tests](PROCESSING.md) · [M4 + UU](docs/M4-UU-Quick-Retest.md) · [Intel](packaging/monterey/README.md)
 
 **Tested on** · ARM64 (macOS) · Intel x64 (Linux)
 
@@ -128,7 +132,7 @@ Both selectors offer the same 11 languages.
 
 ## Set up dictation and audio
 
-For the Mac mic, configure `dictate` in the Host config. Doubao `dual` uses `rightalt+space` and `rightcmd`. Other Mac modes are `toggle` (one shortcut), `startstop` (two shortcuts) and `hold` (push-to-talk only). A shortcut acknowledgment only reports dispatch. Check recording in the Mac app.
+For the Mac mic, configure `dictate` in the Host config. The original Doubao `dual` example uses `rightalt+space` and `rightcmd`. The M4 profile in `~/.config/ana/host.yaml` uses `rightalt` for hold. For the M4 + UU retest, open the checklist at the top of the audio notes below. Other Mac modes are `toggle` (one shortcut), `startstop` (two shortcuts) and `hold` (push-to-talk only). A shortcut acknowledgment only reports dispatch. Check recording in the Mac app.
 
 For the optional **phone mic**, use a browser with microphone capture and WebCodecs Opus. The Mac needs libopus, BlackHole 2ch and Doubao in `dual` mode for live routing. Select BlackHole 2ch inside Doubao, leaving the system default input and output alone. In **Settings → Test mic**, allow browser microphone access and run the 5-second meter test, then select **Phone** in Sound. Tap Dictate to start/stop, or hold and release. Keep the page visible. A session lasts up to about 149 seconds. To go back, choose **Mac** and restore Auto in Doubao. [Audio setup and evidence][mic]
 

@@ -6,6 +6,7 @@ export function configureLeoUsb(gw){
  const port=Number(process.env.NT9_USB_FORWARD_PORT);
  if(!serial||!Number.isInteger(port)||gw.usbOrigin!=='http://localhost:'+port)return;
  const opts={timeout:1600,maxBuffer:16384};
+ gw.usbEnrollment='leo-v1';
  gw.usbPresent=async()=>{
   try{
    const {stdout}=await exec('adb',['-s',serial,'reverse','--list'],opts);

@@ -1,27 +1,35 @@
-# NT9 native clients · Build 12
+# NT9 native clients · Android 13.3.9 / iOS 13.4
 
 Created 2026-12-31 · Updated 2026-12-31 (UTC+8)
 
+Updated 2026-12-31 20:51 UTC+8 · Build 13 capture confirmation
+Updated 2026-12-31 21:47 UTC+8 · Build 13.1 device setup and BLE buffering
+Updated 2027-01-02 15:49 UTC+8 · Platform-specific profiles and offline tests
+
+## First use
+
+Choose language and theme, select a host, then verify the route on the Ready page.
+Use a data cable for USB. A failed switch keeps the selected host. The Back
+action is explicit. Reconnecting never resumes microphone capture.
+
 ## One build path
 
-Both apps package the R6 controls from `client/index.html` and `client/r6.js`.
-Edit pairing and reconnect behavior in `mobile/shared/Pairing.js`, phone audio
-capability checks in `mobile/shared/PhoneAudio.js`, and the radio adapter in
-`mobile/bridge.js`. The iOS shell loads the common audio module as a WebKit
-resource. Android loads it inside the bundled page. Swift and Java handle OS
-permissions, lifecycle, BLE writes, and persistence of the last verified profile.
+Run commands at the Git root. Both apps package the R6 controls from
+`client/index.html` and `client/r6.js`. iOS uses `mobile/bridge.js` and
+`mobile/shared/Pairing.js`. Android uses `mobile/android/bridge.js` and
+`mobile/android/Pairing.js`. Both use `mobile/shared/PhoneAudio.js`.
 
 | Profile | Android slot | iOS slot | Automatic routes |
 | --- | --- | --- | --- |
 | M4 | 0, manual LAN 2 | 2 | Android USB then BLE, iOS BLE |
 | Leo | 1, manual LAN 3 | 3 | Android USB then BLE, iOS BLE |
-| Intel Mac | 4 | 4 | BLE |
+| Intel Mac | 5, legacy BLE 4 | 4 | USB on an enabled Android host, BLE |
 
-Only a deliberate user action can start Wi-Fi. An empty pairing request needs
-a host-initiated BLE pairing window and matching host confirmation. Manual codes
-have four decimal digits, including leading zeros. Commit the selected host
-only after the authenticated ready message. Recover the last working host on
-a failed switch. Never resume microphone capture on reconnect.
+Wi-Fi requires explicit selection. USB enrollment requires a verified local
+mapping and host confirmation. OS Bluetooth pairing may also need approval.
+Choose manual pairing for a four-digit code. iOS hides this field by default.
+Keep private CA files under their ignored platform paths. See the
+[build and profile notes](../docs/Leo-Android-13.3.9.md).
 
 Keep the configured HTTPS origins stable across updates. Changing an origin
 changes the WebView identity store. The optional ignored file
@@ -34,7 +42,7 @@ Use hostnames covered by the hosts' trusted certificates.
 Use Node 22 or later, the project dependencies, and Playwright Chromium and
 WebKit. From the repository root run `npm test`, `npm run test:server` and
 `npm run test:mobile`. The last command regenerates both bundles and exercises
-the same pairing, rollback, audio packet, hold and tap cases across clients.
+the same pairing, host retention, audio packet, hold and tap cases across clients.
 Run `python3 test/portable/leo-mic-route.py` for the Leo audio adapter.
 Mock radio and encoder tests cannot verify a physical microphone or speech
 recognition. Check both directions between Phone Mic and host input on an

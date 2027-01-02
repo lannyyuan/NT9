@@ -10,9 +10,13 @@ Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 Updated 2026-12-30 00:23 (UTC+8) · v6.5.1 · USB / BLE / Wi-Fi
+Updated 2027-01-02 15:49 (UTC+8) · Codice unificato
 -->
 
 Trasforma uno smartphone inutilizzato in un comando a cinque tasti per Mac. Dalla pagina web in orizzontale puoi ritrovare le sessioni degli agenti, cambiare scrivania, aprire app, muovere il puntatore e controllare la dettatura. L’Host locale sul Mac esegue le azioni.
+
+**Codice unificato** · Android 13.3.9 · iOS 13.4 · M4 13.3.5 · Leo
+Esegui i comandi dalla radice Git. Ogni host conserva gli abbinamenti e le impostazioni locali. [Stato e test](PROCESSING.md) · [M4 + UU](docs/M4-UU-Quick-Retest.md) · [Intel](packaging/monterey/README.md)
 
 **Verificato su** · ARM64 (macOS) · Intel x64 (Linux)
 

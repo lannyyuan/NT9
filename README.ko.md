@@ -10,9 +10,13 @@ Updated 2026-12-29 23:28 (UTC+8) · R6.4 · 11 README · 6 GIF
 Updated 2026-12-29 23:40 (UTC+8) · v6.5.0 · 8 PNG + Mi 8 Demo
 Updated 2026-12-29 23:47 (UTC+8) · Online demo · 8 PNG
 Updated 2026-12-30 00:23 (UTC+8) · v6.5.1 · USB / BLE / Wi-Fi
+Updated 2027-01-02 15:49 (UTC+8) · 통합 소스
 -->
 
 쓰지 않는 휴대폰을 Mac용 다섯 키 컨트롤러로 바꿉니다. 가로 화면의 웹 키패드로 에이전트 세션과 데스크톱으로 돌아가고, 앱을 열고, 포인터와 받아쓰기를 조작할 수 있습니다. 작업은 Mac에서 실행되는 로컬 Host가 처리합니다.
+
+**통합 소스** · Android 13.3.9 · iOS 13.4 · M4 13.3.5 · Leo
+Git 루트에서 실행하세요. 페어링 정보와 설정은 각 호스트에 보관하세요. [진행 상황 및 테스트](PROCESSING.md) · [M4 + UU](docs/M4-UU-Quick-Retest.md) · [Intel](packaging/monterey/README.md)
 
 **테스트 완료** · ARM64 (macOS) · Intel x64 (Linux)
 

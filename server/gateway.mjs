@@ -1,6 +1,9 @@
 import {discovery} from './discovery.mjs';
 // One HTTP(S) page, one WebSocket, one active device.
 import {microphone} from './mic.mjs';
+import {doubaoActive} from './doubao-route.mjs';
+import {cancelHostCapture,hostCapture} from './host-capture.mjs';
+import {forwardMic, micReply} from './mic-session.mjs';
 import {settings,settingsRequest} from './settings.mjs';
 import {readNames,saveNames} from './workspaces.mjs';
 import http from 'node:http';
@@ -36,7 +39,13 @@ export class Gateway extends EventEmitter {
     super();
     Object.assign(this, { now: Date.now, ...o, limits: { ...LIMITS, ...o.limits } });
     this.actions.recall?.on('change', recall => { if (this.active?.id) this.send(this.active, { type: 'recall', recall }); }).on('fault', e => this.emit('fault', e));
-    this.audio=microphone(o.micBin,this.actions,(c,m)=>this.send(c,m));
+    this.sendMic=(c,m)=>{micReply(c,m);this.send(c,m)};
+    this.audio=microphone(o.micBin,this.actions,this.sendMic,{metrics:this.metrics});
+    if(this.audio?.doubao)this.capture={
+      actions:this.actions, active:()=>doubaoActive(o.micBin),
+      record:sample=>this.metrics?.write?.(sample),
+      send:(c,m)=>{if(this.active===c&&!c.gone)this.send(c,m)}
+    };
     this.usbTag=crypto.randomBytes(12).toString('base64url');
     this.active = null; this.waiting = null; this.html = fs.readFileSync(path.join(ROOT, 'client', 'index.html'), 'utf8');
   }
@@ -73,7 +82,8 @@ export class Gateway extends EventEmitter {
     const html=this.html.replace('<head>', '<head><meta name="nt9-lan" content="'+this.origins[0]+'">');
     this.usbOrigin='http://localhost:'+(forward||this.port);
     const gateway=this;
-    const local={get leoUsb(){return !!gateway.usbPresent},hosts,origins,html,lanOrigin:this.origins[0],config:this.config,actions:this.actions,lanWS:'wss://'+this.hosts[0],get usbTag(){return gateway.usbTag},usbPort:forward||this.port,headers:pageHeaders(html,hosts,false)};
+    const local={get usbEnrollment(){return gateway.usbEnrollment},hosts,origins,html,lanOrigin:this.origins[0],config:this.config,actions:this.actions,lanWS:'wss://'+this.hosts[0],get usbTag(){return gateway.usbTag},usbPort:forward||this.port,headers:pageHeaders(html,hosts,false)};
+    this.usbEndpoint=local;
     const usb=http.createServer((q,r)=>this.page.call(local,q,r));
     usb.on('upgrade',(q,s,h)=>this.upgrade(q,s,h,local));
     await new Promise((ok,no)=>usb.once('error',no).listen(this.port,'127.0.0.1',ok));
@@ -85,7 +95,7 @@ export class Gateway extends EventEmitter {
     if (!this.tls && q.url==='/nt9-link' && q.method==='HEAD') {
       // An established ADB stream may outlive its reverse mapping.
       const cors=this.lanOrigin&&q.headers.origin===this.lanOrigin?{'access-control-allow-origin':this.lanOrigin,'access-control-expose-headers':'x-nt9-link','vary':'Origin'}:{};
-      r.writeHead(204,{...cors,...(this.leoUsb?{'x-nt9-enroll':'leo-v1'}:{}),'connection':'close','cache-control':'no-store','x-nt9-link':this.usbTag}).end(); return;
+      r.writeHead(204,{...cors,'connection':'close','cache-control':'no-store','x-nt9-link':this.usbTag,...(this.usbEnrollment?{'x-nt9-enroll':this.usbEnrollment}:{})}).end(); return;
     }
     if (q.url === '/nt9-sw.js' && q.method==='GET') {
       const digest=crypto.createHash('sha256').update(this.html);
@@ -122,7 +132,7 @@ export class Gateway extends EventEmitter {
     if (q.url !== '/ws') return refuse('404 Not Found');
     if (i < 0 || endpoint.hosts[i] !== q.headers.host) return refuse('403 Forbidden');
     if (this.wss.clients.size >= this.limits.maxOpen) return refuse('503 Service Unavailable');
-    this.wss.handleUpgrade(q, socket, head, ws => this.open(ws, q.headers.origin, false,endpoint!==this && q.socket.remoteAddress==='127.0.0.1' && q.headers.origin===this.usbOrigin));
+    this.wss.handleUpgrade(q, socket, head, ws => this.open(ws, q.headers.origin,false,!!this.usbEnrollment && !!this.usbPresent && q.headers.origin===this.usbOrigin && q.socket.localAddress==="127.0.0.1" && q.socket.remoteAddress==="127.0.0.1" && endpoint===(this.tls?this.usbEndpoint:this)));
   }
 
   open(ws, origin, returning=false,usbLocal=false) {
@@ -135,7 +145,7 @@ export class Gateway extends EventEmitter {
     });
     ws.on('close', () => this.closed(c));
     this.deadline(c, this.limits.authMs, 'auth_failed');
-    this.send(c, { type: 'challenge', nonce: c.nonce, ...(origin==='nt9:ble:v1'||origin.startsWith('http://localhost:')||origin.startsWith('http://127.0.0.1:')?{usbTag:this.usbTag}:{}), ...(ws.blePayload?{blePayload:ws.blePayload}:{}) });
+    this.send(c, { type: 'challenge', micSession:1, nonce: c.nonce, ...(origin==='nt9:ble:v1'||origin.startsWith('http://localhost:')||origin.startsWith('http://127.0.0.1:')?{usbTag:this.usbTag}:{}), ...(ws.blePayload?{blePayload:ws.blePayload}:{}) });
   }
   send(c, m) { if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ v: 1, ...m })); }
   bye(c, reason) {
@@ -145,18 +155,18 @@ export class Gateway extends EventEmitter {
   /** Runs once per connection. Ends any held talk and drops whatever was still queued. */
   closed(c) {
     if (c.gone) return;
-    c.gone = true; this.audio?.stop(c); clearTimeout(c.timer); clearTimeout(c.talkTimer);
+    c.gone = true; cancelHostCapture(c); this.audio?.stop(c); clearTimeout(c.timer); clearTimeout(c.talkTimer);
     if (this.waiting?.c === c) { this.waiting = null; this.emit('pair_gone'); }
     if (this.active === c) { this.active = null; this.actions.recall?.interrupt(); this.actions.linkLost(); this.emit('offline', c.device); }
   }
 
   message(c, m) {
     if (c.gone) return;
-    if (c.usbChecking) return this.bye(c,'protocol');
+    if(c.usbChecking)return this.bye(c,"protocol");
     if (c.device) {
       if (m.type === 'mic' && this.active===c && m.conn===c.id){
-        if(!this.audio)return this.send(c,{type:'mic',event:'unavailable'});
-        return this.audio.message(c,m);
+        if(['host','probe','start'].includes(m.op))cancelHostCapture(c);
+        return forwardMic(c,m,this.audio,this.sendMic);
       }
       if(m.type==='hosts'&&this.active===c&&m.conn===c.id){
         if(c.listing)return;
@@ -182,35 +192,43 @@ export class Gateway extends EventEmitter {
     // Only the encrypted native BLE bridge sets both markers. Never trust a
     // route, device name, or transport flag provided by the phone.
     const ble = c.ws.transport === 'ble' && c.origin === 'nt9:ble:v1' && !c.returning;
-    const window = this.devices.code?.window;
-    if(!parseKey(m.key)||this.waiting)return this.bye(c,'bad_code');
-    const usb=!!(c.usbLocal && this.usbPresent && m.code==='' && m.usbEnroll===1);
+    const manualWindow=this.devices.code?.window;
+    const usb=!!(c.usbLocal && this.usbPresent && !c.returning && m.usbEnroll===1 && m.code==='');
+    if (!parseKey(m.key)||this.waiting) return this.bye(c,'bad_code');
     if(usb){
-      if(this.active || (this.nextUsbRequest||0)>this.now())return this.bye(c,'busy');
+      if(this.active||this.now()<(this.nextUsbRequest||0))return this.bye(c,'busy');
       this.nextUsbRequest=this.now()+2500;
       c.usbChecking=true;
-      const present=await this.usbPresent();
+      const ok=await this.usbPresent().catch(()=>false);
       c.usbChecking=false;
       if(c.gone)return;
-      if(!present||this.waiting||this.active)return this.bye(c,'usb_unavailable');
+      if(!ok||this.waiting||this.active)return this.bye(c,'usb_unavailable');
     }else if(!this.devices.useCode(m.code,{ble}))return this.bye(c,'bad_code');
+    const window=usb?crypto.randomUUID():manualWindow;
     const name = String(m.name ?? '').replace(/[^\p{L}\p{N} .·_-]/gu, '').slice(0, 40) || 'Device';
     c.waiting = true;
-    this.waiting = { c, window, usb, key: m.key, name, check: checkNumber(m.key, c.nonce) };
+    this.waiting = { c, usb, window, key: m.key, name, check: checkNumber(m.key, c.nonce) };
     this.deadline(c, this.limits.confirmMs, 'pair_timeout');
     this.send(c, { type: 'pair_wait' });
     this.emit('pair_wait', { name, check: this.waiting.check });
   }
-  /** The person at the Mac answers. */
-  async confirm(yes) {
+  // The Mac dialog rechecks its mapping and passes the exact pending request.
+  // The Leo dialog delegates its second check here. Keep non-USB and CLI
+  // confirmation synchronous, including rejections.
+  async confirmLeoUSB(w) {
+    if(w.checking)return false;
+    w.checking=true;
+    let present=false;
+    try{present=await this.usbPresent()}catch{}
+    if(this.waiting!==w||w.c.gone)return false;
+    return this.confirm(!!present&&!this.active,w);
+  }
+  confirm(yes, checked) {
     const w = this.waiting;
     if (!w) return false;
-    if(yes&&w.usb){
-      if(w.checking)return;
-      w.checking=true;
-      const present=await this.usbPresent();
-      if(this.waiting!==w||w.c.gone)return;
-      if(!present||this.active)yes=false;
+    if (yes && w.usb) {
+      if (this.usbEnrollment==='leo-v1' && !checked) return this.confirmLeoUSB(w);
+      if (checked!==w || this.active) return false;
     }
     this.waiting = null; w.c.waiting = false;
     if (!yes) { this.bye(w.c, 'denied'); return true; }
@@ -239,7 +257,8 @@ export class Gateway extends EventEmitter {
       return;
     }
     if (c.gone) return;
-    this.send(c, { type: 'ready', ...(c.usbLocal&&this.usbPeer?{usbPeer:this.usbPeer}:{}), conn: c.id, host: this.config.hostName, timing: this.config.timing, state });
+    const hostOS=({darwin:'macos',linux:'linux',win32:'windows'})[process.platform]??null;
+    this.send(c, { type: 'ready', ...(c.usbLocal&&this.usbPeer?{usbPeer:this.usbPeer}:{}), conn: c.id, host: this.config.hostName, hostOS, timing: this.config.timing, state });
     this.emit('online', d);
   }
   ping(c, m) {
@@ -262,7 +281,7 @@ export class Gateway extends EventEmitter {
     return d - Math.min(...c.skew);
   }
   /** While a finger is down on Dictate the phone reports twice a second; silence ends the talk. */
-  talkLease(c) { clearTimeout(c.talkTimer); c.talkTimer = setTimeout(() => { c.talkTimer = null; this.actions.linkLost(); }, this.limits.talkMs); }
+  talkLease(c) { clearTimeout(c.talkTimer); c.talkTimer = setTimeout(() => { c.talkTimer = null; cancelHostCapture(c); this.actions.linkLost(); }, this.limits.talkMs); }
 
   request(c, m) {
     const [conn, num] = String(m.id).split('.'), n = Number(num);
@@ -287,6 +306,8 @@ export class Gateway extends EventEmitter {
       if (!(move ? c.moves : c.rate).take()) return refuse('rate_limited');
       if (m.action === 'lock') { if (t0 - (this.lastLock ?? -Infinity) < this.limits.lockEveryMs) return refuse('rate_limited'); this.lastLock = t0; }
     }
+    if(!move)cancelHostCapture(c);
+    const capture=this.capture&&m.action==='dictate'?hostCapture(c,m,this.capture):null;
     if (m.action === 'dictate' && m.phase !== 'toggle') { if (m.phase === 'press') this.talkLease(c); else { clearTimeout(c.talkTimer); c.talkTimer = null; } }
     if (!move) ack('accepted');
     // One at a time, in order. Whatever waited too long, or outlived its link, is dropped.
@@ -297,9 +318,12 @@ export class Gateway extends EventEmitter {
       if (!ending && this.actions.prefs?.editing && !m.action.startsWith('prefs.')) return refuse('busy');
       if (!ending && late + this.now() - t0 > this.limits.staleMs) return refuse('expired');
       try {
+        if(capture&&(m.phase==='press'||m.phase==='toggle')&&!await capture.prepare())return refuse('superseded');
         const r = setting ? (this.active===c && (m.action==='settings.read'||(!/DRY RUN/.test(this.config.hostName)&&!this.actions.helper?.dryRun&&this.settingsWrite))
           ? settings(this.actions,m) : {status:'rejected',reason:'unavailable'}) : editing ? (this.active===c && !/DRY RUN/.test(this.config.hostName)
           ? saveNames(m,this.workspaceFile) : {status:'rejected',reason:'unavailable'}) : await this.actions.run(m, () => ack('dispatched'),()=>!c.gone&&this.active===c);
+        // Observation/retry must never hold up key-up on the action queue.
+        void capture?.dispatched(r);
         ack(r.status, { final: true, ...(r.reason ? { reason: r.reason } : {}), ...(r.detail ? { detail: r.detail } : {}) });
         if (editing || ['agent.select','desktop.open','prefs.bind','prefs.edit'].includes(m.action) && r.status !== 'rejected') this.refresh();
         if (c.gone && ['dictate','pad.dragStart'].includes(m.action)) await this.actions.linkLost();

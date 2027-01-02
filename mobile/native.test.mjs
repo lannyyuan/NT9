@@ -80,7 +80,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' packaged R6',async t=
  gw.page=(req,res)=>req.url==='/nt9-link'&&!cable?res.writeHead(503).end():previous(req,res);
  await page.exposeFunction('gatt',encoded=>{
   const [op,arg,token]=JSON.parse(encoded);
-  if(['hostReady','hostFailed','micStage','micActive'].includes(op))return;
+  if(['hostReady','hostFailed','micStage','micActive','leoPhase'].includes(op))return;
   if(op==='connect'){
    currentToken=token;received='';opens++;const address=radioGateway===gw?'mock':'leo-mock';
    if(arg)assert.equal(arg,address);
@@ -116,6 +116,8 @@ for(const engine of [chromium,webkit])test(engine.name()+' packaged R6',async t=
  await page.waitForFunction(()=>live&&medium==='ble');
  assert.equal(gw.active.origin,'nt9:ble:v1');
  cable=true;
+ // Android probeHost sends this event after verifying a new cable.
+ await page.evaluate(()=>window.nt9LeoCable());
  await page.waitForFunction(()=>live&&medium==='usb');
  cable=false;
  gw.active.ws.terminate();
@@ -132,6 +134,8 @@ for(const engine of [chromium,webkit])test(engine.name()+' packaged R6',async t=
  await page.waitForFunction(()=>live&&medium==='ble');
  assert.equal(opens,3);
  cable=true;
+ // Android probeHost sends this event after verifying a new cable.
+ await page.evaluate(()=>window.nt9LeoCable());
  await page.waitForFunction(()=>live&&medium==='usb');
  // Drop just the reverse mapping while leaving the original socket alive.
  cable=false;
@@ -155,6 +159,8 @@ for(const engine of [chromium,webkit])test(engine.name()+' packaged R6',async t=
  gw.bye(gw.active,'shutdown');
  await page.waitForFunction(()=>!live);
  cable=true;
+ // Android probeHost sends this event after verifying a new cable.
+ await page.evaluate(()=>window.nt9LeoCable());
  await page.waitForFunction(()=>live&&medium==='usb');
  assert.equal(await page.evaluate(()=>usbTag),'new-instance');
  for(const reason of ['desktop_unavailable','host_unavailable','idle','shutdown']){
@@ -218,6 +224,7 @@ for(const engine of [chromium,webkit])test(engine.name()+' packaged R6',async t=
  await page.evaluate(()=>window.nativeActive(true));
  await page.waitForFunction(()=>live&&medium==='ble');
  leoCable=true;
+ await page.evaluate(()=>window.nt9LeoCable());
  await page.waitForFunction(()=>live&&medium==='usb');
  for(let i=0;i<12;i++){
   const fromLeo=i%2===0;

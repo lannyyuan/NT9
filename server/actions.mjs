@@ -276,7 +276,10 @@ export class Actions {
     const out = (r, sent, note) => ({ ...r, detail: { phase, ...(r.status === 'dispatched' || r.status === 'confirmed' ? { sent, note } : {}) } });
     if (phase === 'toggle') {
       if (!dual || k.on) return no('unavailable', { phase });
-      return out(await h.call('hotkey', {key:d.hotkey}, stage), 'toggle');
+      const result=out(await h.call('hotkey', {key:d.hotkey}, stage), 'toggle');
+      // This only records a possible NT9 latch. CoreAudio must confirm it.
+      if(this.dictationKeys && result.detail.sent)this.macToggleAt=Date.now();
+      return result;
     }
     const idle = { status: 'dispatched', detail: { phase } };
     const stop = async note => { k.on = k.momentary = false; delete k.bound; return out(await h.call('hotkey', mode === 'hold' ? { key: hotkey, phase: 'up' } : { key: stopHotkey }, stage), 'stop', note); };

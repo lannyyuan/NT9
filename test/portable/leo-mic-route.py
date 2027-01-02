@@ -25,7 +25,7 @@ class Capture(unittest.TestCase):
         self.moves = []
         self.mute = False
         self.rows = lambda: []
-        self.ns = dict(name="phone", monotonic=lambda: self.now, sleep=self.sleep,
+        self.ns = dict(name="phone", capture_binary="typeless", monotonic=lambda: self.now, sleep=self.sleep,
                        pa=self.pulse, json=json, sp=sp)
         exec(functions, self.ns)
         self.route = self.ns["route"]
@@ -77,6 +77,14 @@ class Capture(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "muted"):
             self.route()
         self.assertFalse(self.moves)
+
+    def test_other_provider_and_empty_config(self):
+        self.rows = lambda: [stream(10, 7), stream(11, 42, "alternate")]
+        self.ns["capture_binary"] = "alternate"
+        self.route()
+        self.assertFalse(self.moves)
+        self.ns["capture_binary"] = ""
+        self.assertEqual(self.ns["capture"](), [])
 
     def test_no_capture(self):
         with self.assertRaisesRegex(RuntimeError, "timeout"):

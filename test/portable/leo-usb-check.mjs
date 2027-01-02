@@ -12,6 +12,7 @@ const gw=new Gateway({devices,config:{hostName:'NT9 · Leo'},actions,workspaceFi
 gw.port=9909;gw.usbOrigin='http://localhost:9911';
 // Model the physical USB check without an ADB device.
 const plugged=async()=>true;
+gw.usbEnrollment='leo-v1';
 gw.usbPresent=plugged;
 const {publicKey,privateKey}=crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'});
 const key=publicKey.export({type:'spki',format:'der'}).toString('base64');

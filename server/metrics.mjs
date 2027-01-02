@@ -15,6 +15,7 @@ export function report(dir) {
   const days = new Map();
   for (const line of fs.readFileSync(file, 'utf8').split('\n').filter(Boolean)) {
     let m; try { m = JSON.parse(line); } catch { continue; }
+    if (!m.action && !m.rtt) continue; // Diagnostic samples are not additional gestures.
     const day = new Date(m.at).toLocaleDateString('sv');
     const d = days.get(day) ?? days.set(day, { act: {}, bad: {}, rtt: [], n: 0 }).get(day);
     if (m.rtt) { d.rtt.push(m.ms); continue; }

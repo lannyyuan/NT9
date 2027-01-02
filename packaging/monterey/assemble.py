@@ -4,8 +4,11 @@ import hashlib,shutil,subprocess,json,os,plistlib
 base=Path(__file__).resolve().parents[2]
 os.chdir(base)
 d=Path('.transfer/monterey')
-dest=d/'NT9-Intel-B12-Monterey'
-dest.mkdir(exist_ok=True)
+dest=d/'NT9-Intel-Unified-Monterey'
+# Never reuse a deployment tree that might contain local state.
+if dest.exists() or dest.is_symlink():
+ raise SystemExit('Choose a clean staging directory. Existing output preserved: '+str(dest))
+dest.mkdir()
 def cp(a,b):
  p=dest/b;p.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(a,p)
 def write(path,text):
@@ -14,7 +17,8 @@ for path in ['bin/nt9.mjs','bin/setup-usb.mjs','config/default.json','config/age
  cp(path,path)
 for folder in ['server','client']:
  for path in Path(folder).rglob('*'):
-  if path.is_file() and not path.is_symlink() and (path.suffix in ['.mjs','.js','.json','.css','.html'] or path.name=='LICENSE'):cp(path,path)
+  if path.is_symlink() or path.name.endswith('.local.json') or '.nt9' in path.parts: raise ValueError('unexpected local file: '+str(path))
+  if path.is_file() and (path.suffix in ['.mjs','.js','.json','.css','.html'] or path.name=='LICENSE'):cp(path,path)
 for tool in ['nt9-helper','nt9-mic','nt9-doubao','Pair']:
  cp(d/'out'/tool,'runtime/'+tool)
 node=d/'node-v22.24.0-darwin-x64'
@@ -30,7 +34,7 @@ info.update(CFBundleIdentifier='local.nt9.intel.ble',NT9BLEName='NT9-I')
 subprocess.run(['codesign','-fs','-',dest/app],check=True)
 config=json.loads(Path('config/default.json').read_text())
 config['hostName']='Mac-Intel'
-config['dictate'].update(mode='dual',hotkey='rightalt+space',holdHotkey='rightcmd')
+config['dictate'].update(mode='dual',hotkey='rightalt+space',holdHotkey='rightalt')
 write('config/default.json',json.dumps(config,ensure_ascii=False,indent=2)+'\n')
 write('config/host.yaml','dictate:\n  hotkey: rightalt+space\n  holdHotkey: rightalt\n')
 for x in Path('packaging/monterey').glob('*.command'):
