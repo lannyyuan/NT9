@@ -27,8 +27,8 @@ public final class DedicatedTest {
         }
         for (String op : new String[]{"host","dedicated","ready","connect"})
             assert Dedicated.accepts(op,4,3);
-        for(int first=0;first<=4;first++) {
-            for(int next=0;next<=4;next++){
+        for(int first=0;first<=5;first++) {
+            for(int next=0;next<=5;next++){
                 Dedicated.Hosts h=new Dedicated.Hosts(-1,first);
                 assert h.fallback()==-1;
                 h.selected=first;

@@ -133,6 +133,19 @@ export async function startPortable({dir, port=9909, live=false, leo=false, lan,
     if(lan)lanInterface(lan);
     const tls=lan?{cert:fs.readFileSync(path.join(tlsDir,'cert.pem')),key:fs.readFileSync(path.join(tlsDir,'key.pem'))}:undefined;
     const gw=await new Gateway({settingsWrite:!!(leo&&live),config,devices,actions,tls,micBin:voice?path.join(ROOT,'bin','leo-mic'):null}).listen(port,lan);
+    if(leo&&live&&process.env.XDG_RUNTIME_DIR){
+      // Explicitly time-limited UAT: no key codes, modifiers, text, or window data.
+      const flag=path.join(process.env.XDG_RUNTIME_DIR,'nt9-input-audit.until');
+      gw.metrics={latency(){},action(kind,_slot,status,_reason,ms){
+        if(kind!=='input.key')return;
+        try{
+          if(Number(fs.readFileSync(flag,'utf8'))>Date.now()){
+            const link=gw.active?.origin===gw.usbOrigin?'usb':gw.active?.ws.transport==='ble'?'ble':'lan';
+            console.log('NT9 keyboard '+link+' '+status+' '+ms+'ms');
+          }
+        }catch{}
+      }};
+    }
     if(lan)await gw.enableUSB();
     let refreshAfterBurst;
     if(leo){

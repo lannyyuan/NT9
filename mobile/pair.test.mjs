@@ -9,7 +9,7 @@ import {DEFAULT_CONFIG} from '../server/config.mjs';
 import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('./build/',import.meta.url));
 const hosts=['mac-M4','NT9 · Leo','Mac-Intel'];
-for(const [platform,engine,slots] of [['iOS',webkit,[2,3,4]],['Android',chromium,[0,1,4]]])
+for(const [platform,engine,slots] of [['iOS',webkit,[2,3,4]],['Android',chromium,[0,1,5]]])
 for(const [index,slot] of slots.entries())test(hosts[index]+' '+platform+' first BLE enrollment',async t=>{
  const android=platform==='Android',host=hosts[index];
  const assets=root+platform.toLowerCase()+'/assets/';
@@ -34,6 +34,7 @@ for(const [index,slot] of slots.entries())test(hosts[index]+' '+platform+' first
  let enabled=true,currentToken,radioGateway=gw;
  await page.exposeFunction('gatt',encoded=>{
   const [op,arg,token]=JSON.parse(encoded);
+  if(op==='leoPhase')return;
   if(op==='host'||op==='hostReady'||op==='hostFailed'){calls.push([op,arg]);return}
   if(op==='connect'){
    currentToken=token;received='';opens++;const address=radioGateway===gw?'mock':'leo-mock';
@@ -61,7 +62,7 @@ for(const [index,slot] of slots.entries())test(hosts[index]+' '+platform+' first
  });
  const urls=new Map(slots.map(n=>[n,fs.readFileSync(assets+n+'.url','utf8')]));
  const url=urls.get(slot),probes=[];
- const usbOrigins=android?[0,1].map(n=>new URL(urls.get(n)).origin):[];
+ const usbOrigins=android?slots.map(n=>new URL(urls.get(n)).origin):[];
  await page.route('**/*',r=>{
   const req=r.request(),target=req.url();
   if(req.method()==='HEAD'&&usbOrigins.some(origin=>target===origin+'/nt9-link')){
@@ -93,10 +94,9 @@ for(const [index,slot] of slots.entries())test(hosts[index]+' '+platform+' first
  await page.click('[data-m2=display]');
  await page.waitForSelector('.langs');
  await page.click('[data-m2=link]');
- if(slot===4&&android)assert.equal(await page.locator('[data-path=wifi]').count(),0);
- else if(android)assert.equal(await page.locator('[data-path=wifi]').count(),1);
+ if(android)assert.equal(await page.locator('[data-path=wifi]').count(),1);
  else await page.click('[data-path=wifi]');
- if(android)assert.equal(await page.locator('[data-path=usb]').count(),slot===4?0:1);
+ if(android)assert.equal(await page.locator('[data-path=usb]').count(),1);
  await page.click('[data-path=ble]');
  assert.equal(await page.locator('[data-path=ble]').getAttribute('aria-pressed'),'true');
  if(!android&&process.env.NT9_PREVIEW)await page.screenshot({path:process.env.NT9_PREVIEW});
@@ -156,22 +156,17 @@ for(const [index,slot] of slots.entries())test(hosts[index]+' '+platform+' first
    });
    await page.reload();
   }
-  const stays=!android||target===1;
-  if(stays){
-   await page.waitForFunction(()=>!live&&!leaving&&!ws);
-   assert.equal(await page.evaluate(()=>leaving),false);
-   assert.equal(page.url(),urls.get(target));
-  }else{
-   await page.waitForFunction(()=>leaving);
-   assert.equal(calls.at(-1)[0],'hostFailed');
-  }
+  // All three Android USB profiles retain the selected host on failure.
+  await page.waitForFunction(()=>!live&&!leaving&&!ws);
+  assert.equal(await page.evaluate(()=>leaving),false);
+  assert.equal(page.url(),urls.get(target));
   assert.ok(opens>=before+1);
   // Return manually and check that the original identity is still usable.
   enabled=true;
   const start=probes.length;
   await page.goto(url);
   await page.waitForFunction(()=>live&&medium==='ble');
-  if(android&&slot!==4)assert.equal(probes[start],new URL('/nt9-link',url).href);
+  if(android)assert.equal(probes[start],new URL('/nt9-link',url).href);
   else assert.equal(probes.length,start);
   assert.deepEqual(calls.at(-1),['hostReady',String(slot)]);
   assert.equal(gw.active.device.id,original);

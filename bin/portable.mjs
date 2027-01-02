@@ -10,7 +10,7 @@ const {values:{live,leo,port,lan}}=parseArgs({options:{lan:{type:'string'},leo:{
 if(!Number.isInteger(+port)||+port<1||+port>65535) throw Error('Invalid port');
 const host=await startPortable({dir:path.join(leo?path.join(stateDir(),'leo'):stateDir(),live?'portable-live':'portable-dry'),port:+port,live,leo,lan,tlsDir:path.join(stateDir(),leo?"leo":"","tls")});
 const {gw,devices}=host;
-if(leo&&live)console.log('NT9 Build 12 · Phone Mic · BLE');
+if(leo&&live)console.log('NT9 Build 13.3 · Leo USB onboarding');
 let ble;
 if(leo&&live&&process.env.NT9_BLE==='1'){
  const {enablePairHelp}=await import('../server/ble-assist.mjs');
@@ -37,6 +37,10 @@ if(leo&&live&&process.env.NT9_BLE==='1'){
  gw.on('ble_setup',()=>send('arm'));
 }
 const desktop=leo&&live&&!!process.env.DISPLAY;
+if(desktop && gw.usb && process.env.NT9_SERVICE==='1'){
+ const {configureLeoUsb}=await import('../server/leo-usb-enroll.mjs');
+ configureLeoUsb(gw);
+}
 let dialog;
 function dismiss(){const prev=dialog;dialog=null;prev?.kill()}
 function show(value,waiting){
@@ -44,7 +48,7 @@ function show(value,waiting){
  const child=dialog=spawn(fileURLToPath(new URL('./leo-pair',import.meta.url)),[],{stdio:['pipe','pipe','inherit']});
  child.stdin.on('error',()=>{});
  const addr='USB   http://localhost:'+(process.env.NT9_USB_FORWARD_PORT||gw.port)+'/r6'+(lan?'\nWi-Fi   '+gw.origins[0]+'/r6':'');
- child.stdin.end(JSON.stringify({verify:!!waiting,value,addr,allowBLE:devices.code?.allowBLE,expires:devices.code?.expires}));
+ child.stdin.end(JSON.stringify({verify:!!waiting,usb:!!waiting?.usb,value,addr,allowBLE:devices.code?.allowBLE,expires:devices.code?.expires}));
  let result='';
  child.stdout.on('data',b=>result+=b);
  child.on('error',()=>console.error('NT9 desktop dialog unavailable'));

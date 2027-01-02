@@ -21,6 +21,7 @@ label('NT9  ·  核对手机上的 6 位数字' if verify else
       ('选择 Leo → 蓝牙，免输入配对' if m.get('allowBLE') else 'NT9  ·  Leo    /    添加手机'),15)
 code=label(m['value'],32)
 if verify:
+    if m.get('usb'):label('小米 8 · USB 首次连接。允许后可复用蓝牙和 Wi-Fi。',11)
     label('仅在本人发起配对且两端数字一致时允许。',11)
     win.add_button('拒绝',Gtk.ResponseType.CANCEL)
     win.add_button('一致，允许连接',Gtk.ResponseType.OK)

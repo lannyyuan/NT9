@@ -61,9 +61,57 @@ public final class Main extends Activity {
         orientation();
     }
     private boolean dedicated,active,powered,dimmed;
+    private static final String USB_STATE="android.hardware.usb.action.USB_STATE";
+    private int usbEpoch;
+    private boolean cable;
+    // One bounded probe burst on plug/resume, never a background poll.
+    private void probeHost(boolean initial,int tries,int epoch) {
+        if(!active||epoch!=usbEpoch)return;
+        new Thread(()->{
+            int foundSlot=-1;
+            for(int port:new int[]{9912,9911,9910}){
+            java.net.HttpURLConnection c=null;
+            try {
+                c=(java.net.HttpURLConnection)new java.net.URL("http://localhost:"+port+"/nt9-link").openConnection(java.net.Proxy.NO_PROXY);
+                c.setConnectTimeout(450);c.setReadTimeout(450);c.setUseCaches(false);
+                c.setInstanceFollowRedirects(false);c.setRequestMethod("HEAD");
+                if(c.getResponseCode()==204&&c.getHeaderField("x-nt9-link")!=null&&
+                    (port==9911||(port==9910?"m4-v1":"intel-v1").equals(c.getHeaderField("x-nt9-enroll")))){
+                    foundSlot=port==9912?5:port==9911?1:0;break;
+                }
+            }catch(IOException ignored){}finally{if(c!=null)c.disconnect();}
+            }
+            final int found=foundSlot;
+            ui.post(()->{
+                if(!active||epoch!=usbEpoch)return;
+                if(found>=0){
+                    if(micActive||capture!=null||micRequest!=0||!input.idle())return;
+                    if(view==null||hosts.selected!=found)show(found);
+                    else js("window.nt9LeoCable?.()");
+                    return;
+                }
+                if(tries>0&&cable){
+                    ui.postDelayed(()->probeHost(initial,tries-1,epoch),400);
+                }else if(initial&&view==null)show(hosts.startup());
+            });
+        },"nt9-usb-check").start();
+    }
     private final Dedicated input=new Dedicated();
     private final BroadcastReceiver power=new BroadcastReceiver(){
         @Override public void onReceive(Context context,Intent i){
+            if(USB_STATE.equals(i.getAction())){
+                boolean plugged=i.getBooleanExtra("connected",false);
+                if(cable!=plugged){
+                    cable=plugged; int epoch=++usbEpoch;
+                    if(active&&plugged)probeHost(view==null,10,epoch);
+                    if(active&&!plugged&&view==null)show(hosts.startup());
+                    else if(active&&!plugged&&hosts.selected==1){
+                        android.util.Log.i("NT9Leo","usb-removed");
+                        js("window.nt9LeoUnplug?.()");
+                    }
+                }
+                return;
+            }
             powered=i.getIntExtra(BatteryManager.EXTRA_PLUGGED,0)!=0;
             keepScreen();
         }
@@ -77,10 +125,11 @@ public final class Main extends Activity {
         setRequestedOrientation(dedicated?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:
             ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
     }
+    private boolean bondPrompt(){return radio!=null&&radio.awaitBond;}
     private void bars(){
         int flags=View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|
             View.SYSTEM_UI_FLAG_HIDE_NAVIGATION;
-        getWindow().getDecorView().setSystemUiVisibility(active&&dedicated?flags:0);
+        getWindow().getDecorView().setSystemUiVisibility(active&&dedicated&&!bondPrompt()?flags:0);
     }
     private void brightness(boolean low){
         if(low==dimmed)return;
@@ -109,14 +158,19 @@ public final class Main extends Activity {
     }
     @Override protected void onStart(){
         super.onStart();
-        registerReceiver(power,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        IntentFilter events=new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+        events.addAction(USB_STATE);
+        registerReceiver(power,events);
     }
     @Override protected void onResume(){
         super.onResume();
         active=true;
         bars();keepScreen();activity();
-        if(view==null)show(hosts.startup());
-        else js("window.nativeActive?.(true)");
+        if(view==null)probeHost(true,cable?4:0,++usbEpoch);
+        else {
+            js("window.nativeActive?.(true)");
+            if(cable&&!bondPrompt()&&waiting==null&&micRequest==0)probeHost(false,2,++usbEpoch);
+        }
         answerMic();
     }
     private void release(){
@@ -124,8 +178,8 @@ public final class Main extends Activity {
         js("window.nativeKey?.(-1,false)");
     }
     @Override protected void onPause(){
-        active=false;micActive=false;release();activity();keepScreen();
-        if(waiting==null&&micRequest==0){
+        active=false;++usbEpoch;micActive=false;release();activity();keepScreen();
+        if(waiting==null&&micRequest==0&&!bondPrompt()){
             js("window.nativeActive?.(false)");
             close();
         }
@@ -154,8 +208,17 @@ public final class Main extends Activity {
             ui.postDelayed(restore,18000);
         }
     }
+    private static boolean validChoice(String name,String value){
+        if("deviceTheme".equals(name))return value.matches("mono|cool|warm");
+        return "deviceLanguage".equals(name)&&value.matches("en|zh-CN|zh-TW|ja|ko|fr|de|es|pt|it|ru");
+    }
+    private String choice(String name){
+        String value=getPreferences(0).getString(name,"");
+        return validChoice(name,value)?value:"";
+    }
     private void show(int id) {
         if(!Dedicated.Hosts.valid(id))return;
+        ++usbEpoch;
         dispose();
         hosts.selected=id;generation=0;
         final WebView page=view=new WebView(this);
@@ -170,7 +233,7 @@ public final class Main extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;}
             @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
                 if(id!=4&&!r.isForMainFrame() && r.getMethod().equals("HEAD") &&
-                   r.getUrl().toString().equals("http://localhost:"+(9910+id%2)+"/nt9-link"))return null;
+                   r.getUrl().toString().equals("http://localhost:"+(id==5?9912:9910+id%2)+"/nt9-link"))return null;
                 return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
             }
         });
@@ -222,6 +285,8 @@ public final class Main extends Activity {
             // Slot zero is a valid destination. Encode absence as zero and
             // provide only a presence hint to JS, not an executable script.
             String meta="<meta name=\"nt9-fallback\" content=\""+(hosts.fallback()+1)+"\">";
+            meta+="<meta name=\"nt9-device-language\" content=\""+choice("deviceLanguage")+"\">";
+            meta+="<meta name=\"nt9-device-theme\" content=\""+choice("deviceTheme")+"\">";
             String html=asset(id+".html").replace("<head>","<head>"+meta);
             page.loadDataWithBaseURL(url,html,"text/html","UTF-8",url);
         } catch(IOException e){finish();}
@@ -257,7 +322,7 @@ public final class Main extends Activity {
     private void close(){
         waiting=null;
         Radio old=radio;radio=null;
-        if(old!=null)old.stop();
+        if(old!=null){old.stop();if(old.awaitBond)bars();}
     }
     private void lost(){close();event("lost","");}
     private void dispose(){
@@ -288,6 +353,13 @@ public final class Main extends Activity {
     }
     private void command(String op,String arg){
         switch(op){
+        case "leoPhase":
+            if(radio!=null&&radio.isLeo()&&arg.matches("challenge|ready|live|pong|bad-frame|watchdog"))
+                android.util.Log.i("NT9Leo",arg);
+            break;
+        case "deviceLanguage": case "deviceTheme":
+            if(validChoice(op,arg))getPreferences(0).edit().putString(op,arg).apply();
+            break;
         case "dedicated":
             dedicated="1".equals(arg);
             getPreferences(0).edit().putBoolean("dedicated",dedicated).apply();
@@ -317,7 +389,7 @@ public final class Main extends Activity {
         case "close":close();break;
         case "connect":
             close();
-            if(!arg.isEmpty())watchSwitch();
+            if(!arg.isEmpty()&&hosts.selected==4)watchSwitch();
             String[] permissions=Build.VERSION.SDK_INT>=31?
                 new String[]{"android.permission.BLUETOOTH_SCAN","android.permission.BLUETOOTH_CONNECT"}:
                 new String[]{"android.permission.ACCESS_FINE_LOCATION"};
@@ -345,12 +417,29 @@ public final class Main extends Activity {
         try{command("connect",waiting);}catch(Exception e){lost();}
     }
     private static UUID uuid(int n){return UUID.fromString("7a2b110"+n+"-85fe-43a9-bbc4-1e1917499431");}
+    private static boolean isAudioFrame(byte[] bytes) {
+        if(bytes.length<2 || bytes[bytes.length-1]!='\n')return false;
+        for(int i=0;i<bytes.length-1;i++)if(bytes[i]=='\n')return false;
+        try {
+            JSONObject packet=new JSONObject(new String(bytes,java.nio.charset.StandardCharsets.UTF_8));
+            JSONArray frames=packet.optJSONArray("a");
+            if(frames==null || !Dedicated.validAudio(packet.opt("v"),packet.opt("type"),
+               packet.opt("op"),packet.opt("sid"),packet.opt("conn"),packet.opt("i"),frames.length()))return false;
+            for(int i=0;i<frames.length();i++)if(!(frames.opt(i) instanceof String))return false;
+            return true;
+        }catch(JSONException malformed){return false;}
+    }
     private final class Radio extends BluetoothGattCallback {
         BluetoothLeScanner scanner;
         BluetoothGatt gatt;
         BluetoothGattCharacteristic rx,tx;
         int payload=20;
-        boolean discovering,subscribing,writing;
+        boolean discovering,subscribing,subscribed,writing;
+        int reports,unnamed,other,bondedLeo;
+        private boolean isLeo(){return hosts.selected==1||hosts.selected==3;}
+        void report(){
+            if(isLeo())android.util.Log.i("NT9Route","Leo scan reports="+reports+" unnamed="+unnamed+" other="+other+" bondedLeo="+bondedLeo);
+        }
         void discover(){
             if(discovering)return;
             discovering=true;
@@ -364,7 +453,15 @@ public final class Main extends Activity {
                 onUI(()->{
                     if(scanner==null||result.getScanRecord()==null)return;
                     String name=result.getScanRecord().getDeviceName();
-                    if(Dedicated.Hosts.NAMES[hosts.selected].equals(name))open(result.getDevice());
+                    if(isLeo()){
+                        reports++;
+                        BluetoothDevice d=result.getDevice();
+                        boolean bonded=d.getBondState()==BluetoothDevice.BOND_BONDED && "NT9 Leo".equals(d.getName());
+                        if(bonded)bondedLeo++;
+                        if(name==null)unnamed++;else if(!"NT9 Leo".equals(name))other++;
+                        if(name==null&&bonded){report();open(d);return;}
+                    }
+                    if(Dedicated.Hosts.NAMES[hosts.selected].equals(name)){report();open(result.getDevice());}
                 });
             }
             @Override public void onScanFailed(int error){onUI(Main.this::lost);}
@@ -384,6 +481,9 @@ public final class Main extends Activity {
             if(gatt==null)lost();
         }
         void stop(){
+            if(isLeo()&&rxBytes>0&&rxLines<3)
+                android.util.Log.i("NT9Leo","incomplete bytes="+rxBytes+" parts="+rxParts);
+            if(scanner!=null)report();
             try{if(scanner!=null)scanner.stopScan(scan);}catch(SecurityException ignored){}
             try{if(gatt!=null){gatt.disconnect();gatt.close();}}catch(SecurityException ignored){}
         }
@@ -392,7 +492,8 @@ public final class Main extends Activity {
                 if(g!=gatt)return;
                 if(status!=0||state==BluetoothProfile.STATE_DISCONNECTED){lost();return;}
                 if(state==BluetoothProfile.STATE_CONNECTED&&!discovering){
-                    if(!g.requestMtu(247))discover();
+                    // Match the Leo peripheral's receive MTU. Keep Android writes capped at 244.
+                    if(!g.requestMtu(isLeo()?517:247))discover();
                     else ui.postDelayed(()->{if(radio==this)discover();},1200);
                 }
             });
@@ -401,33 +502,100 @@ public final class Main extends Activity {
             onUI(()->{
                 if(g!=gatt)return;
                 if(status==0)payload=Math.max(20,Math.min(244,mtu-3));
+                if(isLeo())android.util.Log.i("NT9Leo","negotiated="+mtu+" status="+status);
                 discover();
             });
         }
+        boolean refreshing,resumeSubscribe;
+        int serviceChanges;
         @Override public void onServiceChanged(BluetoothGatt g){
-            onUI(()->{if(g==gatt)lost();});
+            onUI(()->{
+                if(g!=gatt||refreshing)return;
+                if((!isLeo()&&hosts.selected!=5&&hosts.selected!=0)||subscribed||writing||serviceChanges++>0){lost();return;}
+                // During enrollment BlueZ may invalidate Android's cached handles.
+                // Finish the same pending connect/notify call, never replay data.
+                android.util.Log.i("NT9Route","rediscover before authentication");
+                refreshing=true;resumeSubscribe=subscribing;
+                subscribing=false;rx=null;tx=null;
+                ui.postDelayed(()->{
+                    if(radio!=this||g!=gatt)return;
+                    refreshing=false;discovering=false;discover();
+                },450);
+            });
         }
         @Override public void onServicesDiscovered(BluetoothGatt g,int status){
             onUI(()->{
-                if(g!=gatt||rx!=null)return;
+                if(g!=gatt||refreshing||rx!=null)return;
                 BluetoothGattService s=g.getService(uuid(0));
                 if(status!=0||s==null){lost();return;}
                 rx=s.getCharacteristic(uuid(1));tx=s.getCharacteristic(uuid(2));
                 if(rx==null||tx==null){lost();return;}
+                if(awaitBond)return;
+                if(resumeSubscribe){resumeSubscribe=false;subscribe();return;}
                 event("ok",g.getDevice().getAddress());
             });
         }
+        boolean awaitBond;
+        long bondStart;
+        void waitBond(){
+            if(radio!=this||!awaitBond)return;
+            try{
+                int state=gatt.getDevice().getBondState();
+                long ms=SystemClock.elapsedRealtime()-bondStart;
+                if(ms>36000||(state==BluetoothDevice.BOND_NONE&&ms>1800)){
+                    android.util.Log.i("NT9Route","Mac system bond incomplete");
+                    lost();return;
+                }
+                if(state==BluetoothDevice.BOND_BONDED&&active&&!refreshing&&tx!=null){
+                    awaitBond=false;bars();
+                    android.util.Log.i("NT9Route","Mac system bond ready");
+                    writeSubscription();return;
+                }
+                ui.postDelayed(this::waitBond,250);
+            }catch(RuntimeException e){lost();}
+        }
         void subscribe(){
+            if(awaitBond)return;
+            if((hosts.selected==0||hosts.selected==5)&&gatt.getDevice().getBondState()!=BluetoothDevice.BOND_BONDED){
+                awaitBond=true;bondStart=SystemClock.elapsedRealtime();
+                bars();activity();
+                android.util.Log.i("NT9Route","Mac awaiting Android Bluetooth confirmation");
+                js("window.intelBondPrompt?.()");
+                if(gatt.getDevice().getBondState()==BluetoothDevice.BOND_NONE)gatt.getDevice().createBond();
+                ui.postDelayed(this::waitBond,250);return;
+            }
+            writeSubscription();
+        }
+        boolean resettingNotify;
+        int rxBytes,rxParts,rxLines;
+        void writeSubscription(){
             subscribing=true;
             BluetoothGattDescriptor d=tx.getDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"));
-            if(!gatt.setCharacteristicNotification(tx,true)||d==null||
-               !d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)||!gatt.writeDescriptor(d))lost();
+            if(d==null||!gatt.setCharacteristicNotification(tx,true)){lost();return;}
+            // BlueZ can retain a bonded CCC while the peripheral's notify fd is gone.
+            // Re-arm only Leo, before the first protocol write, on this connection.
+            resettingNotify=isLeo() && gatt.getDevice().getBondState()==BluetoothDevice.BOND_BONDED;
+            writeCCC(d,!resettingNotify);
+        }
+        void writeCCC(BluetoothGattDescriptor d,boolean enable){
+            byte[] bytes=enable?BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE:
+                BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE;
+            if(Build.VERSION.SDK_INT>=33){
+                if(gatt.writeDescriptor(d,bytes)!=BluetoothStatusCodes.SUCCESS)lost();
+            }else if(!d.setValue(bytes)||!gatt.writeDescriptor(d))lost();
         }
         @Override public void onDescriptorWrite(BluetoothGatt g,BluetoothGattDescriptor d,int status){
             onUI(()->{
                 if(g!=gatt||!subscribing||d.getCharacteristic()!=tx)return;
-                subscribing=false;
                 if(status!=0){lost();return;}
+                if(resettingNotify){
+                    resettingNotify=false;
+                    writeCCC(d,true);
+                    return;
+                }
+                subscribing=false;
+                subscribed=true;
+                if(isLeo())android.util.Log.i("NT9Leo","notify-ready mtuPayload="+payload);
                 if(audioAllowed())event("audio-mtu",String.valueOf(payload));
                 event("ok","");
             });
@@ -436,11 +604,17 @@ public final class Main extends Activity {
             return payload>=141&&(rx.getProperties()&BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)!=0;
         }
         void write(byte[] bytes,boolean audio){
-            if(writing||bytes.length==0||bytes.length>payload||(audio&&!audioAllowed())){lost();return;}
+            if(!subscribed||writing||bytes.length==0||bytes.length>payload||
+               (audio&&(!audioAllowed()||!isAudioFrame(bytes)))){lost();return;}
             writing=true;
-            rx.setWriteType(audio?BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE:
-                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
-            if(!rx.setValue(bytes)||!gatt.writeCharacteristic(rx))lost();
+            int mode=audio?BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE:
+                BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
+            if(Build.VERSION.SDK_INT>=33){
+                if(gatt.writeCharacteristic(rx,bytes,mode)!=BluetoothStatusCodes.SUCCESS)lost();
+            }else{
+                rx.setWriteType(mode);
+                if(!rx.setValue(bytes)||!gatt.writeCharacteristic(rx))lost();
+            }
         }
         @Override public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic c,int status){
             onUI(()->{
@@ -455,7 +629,17 @@ public final class Main extends Activity {
         @Override public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] data){
             if(data==null)return;
             String value=Base64.encodeToString(data,Base64.NO_WRAP);
-            onUI(()->{if(g==gatt&&c==tx)event("data",value);});
+            onUI(()->{
+                if(g!=gatt||c!=tx)return;
+                if(isLeo()&&rxLines<3){
+                    rxParts++;rxBytes+=data.length;
+                    if(data.length>0&&data[data.length-1]==10){
+                        android.util.Log.i("NT9Leo","rx line="+(++rxLines)+" parts="+rxParts+" bytes="+rxBytes);
+                        rxParts=rxBytes=0;
+                    }
+                }
+                event("data",value);
+            });
         }
     }
 }

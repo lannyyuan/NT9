@@ -13,8 +13,14 @@ while IFS= read -r -d '' entry; do
     DISPLAY=*|XAUTHORITY=*|XDG_RUNTIME_DIR=*|DBUS_SESSION_BUS_ADDRESS=*) export "$entry";;
   esac
 done < "/proc/$pid/environ"
+if [[ ${1:-} == --dictation-watch ]]; then
+  exec /usr/bin/python3 -I bin/nt9-dictation watch "$pid"
+fi
 if [[ -x .nt9/adb-local/usr/bin/adb ]];then
  export PATH="$PWD/.nt9/adb-local/usr/bin:$PATH"
  export LD_LIBRARY_PATH="$PWD/.nt9/adb-local/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+if [[ ${NT9_SERVICE:-0} == 1 ]]; then
+  exec /usr/bin/python3 -I bin/leo-session "$pid" /usr/bin/node bin/portable.mjs --leo "$@"
 fi
 exec /usr/bin/node bin/portable.mjs --leo "$@"

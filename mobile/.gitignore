@@ -8,3 +8,4 @@ xcuserdata/
 /ios/LocalSigning.xcconfig
 /hosts.local.json
 /ios/wifi.local.json
+/android/wifi.local.json

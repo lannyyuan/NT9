@@ -1,0 +1,15 @@
+[Unit]
+Description=NT9 Leo local dictation application
+After=nt9-leo.service
+StartLimitIntervalSec=90
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/opt/nt9-r5
+ExecCondition=/usr/bin/test -S %t/neodwm/ctl.sock
+ExecStart=%h/.local/opt/nt9-r5/bin/leo --dictation-watch
+Restart=on-failure
+RestartSec=6
+TimeoutStopSec=6
+KillMode=control-group

@@ -29,6 +29,19 @@ final class Dedicated {
         held.clear();
         touching = false;
     }
+    // Only an Opus frame can use a write without response. Never route
+    // microphone selection, pairing or stop over the lossy BLE channel.
+    static boolean validAudio(Object version,Object type,Object op,Object sid,
+                              Object conn,Object sequence,int frames) {
+        return Integer.valueOf(1).equals(version) && "mic".equals(type)
+            && ("data".equals(op) || (op==null && positive(sid)))
+            && conn instanceof String && !((String)conn).isEmpty()
+            && positive(sequence) && (frames==1 || frames==2);
+    }
+    private static boolean positive(Object value) {
+        return (value instanceof Integer || value instanceof Long)
+            && ((Number)value).longValue()>0;
+    }
     static boolean accepts(String operation, int ticket, int current) {
         switch (operation) {
         case "close": case "notify": case "write": case "audio": return ticket == current;
@@ -37,10 +50,10 @@ final class Dedicated {
     }
 
     // Slots 0/1 own USB and BLE identities. Slots 2/3 are for manual Wi-Fi.
-    // Slot 4 is a BLE-only Intel Mac. Never use the old tentative "host"
+    // Slot 4 preserves the old BLE origin. Slot 5 owns the new Intel identity. Never use the old tentative "host"
     // preference as evidence of a completed authentication.
     static final class Hosts {
-        static final String[] NAMES={"NT9","NT9 Leo","NT9","NT9 Leo","NT9-I"};
+        static final String[] NAMES={"NT9","NT9 Leo","NT9","NT9 Leo","NT9-I","NT9-I"};
         private int lastReady;
         int selected;
         Hosts(int saved,int hint){
@@ -48,7 +61,7 @@ final class Dedicated {
             selected=lastReady>=0?lastReady:valid(hint)?preferred(hint):0;
         }
         static boolean valid(int slot){return slot>=0&&slot<NAMES.length;}
-        static int preferred(int slot){return slot==4?slot:slot%2;}
+        static int preferred(int slot){return slot>=4?slot:slot%2;}
         int startup(){return preferred(lastReady<0?selected:lastReady);}
         int fallback(){return lastReady==selected?-1:lastReady;}
         boolean ready(int slot){

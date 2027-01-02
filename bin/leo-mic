@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Decode the existing mono Opus wire format. Only route the Typeless capture stream."""
+"""Decode the existing mono Opus wire format. Route only the configured dictation capture stream."""
 import base64, ctypes as c, json, os, select, signal, stat, subprocess as sp, sys, syslog, tempfile
 from array import array
 from threading import Thread, Event
@@ -42,9 +42,10 @@ def pump():
 worker=None
 def pa(*args):
     return sp.check_output(['pactl',*args],text=True,timeout=1).strip()
+capture_binary=os.getenv('NT9_CAPTURE_BINARY','')
 def capture():
     return [s for s in json.loads(pa('-f','json','list','source-outputs'))
-            if s['properties'].get('application.process.binary')=='typeless' and not s['corked']]
+            if capture_binary and s['properties'].get('application.process.binary')==capture_binary and not s['corked']]
 
 def route():
     # WirePlumber can finish creating the original links *after* pactl returns.
@@ -73,7 +74,7 @@ def route():
                 try:pa('move-source-output',str(idx),name)
                 except sp.CalledProcessError:pass   # a reopened stream may have a new ID
         sleep(.025)
-    raise RuntimeError('Typeless route timeout')
+    raise RuntimeError('Dictation route timeout')
 opus=c.CDLL('libopus.so.0')
 opus.opus_decoder_create.restype=c.c_void_p
 err=c.c_int()

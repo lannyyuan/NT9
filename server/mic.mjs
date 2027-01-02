@@ -63,7 +63,8 @@ export function microphone(bin,actions,send){
    if(busy||c.mic||actions.voice?.on||actions.talk?.on||Date.now()-(c.lastMic||0)<800)return send(c,{type:'mic',event:'busy'});
    c.lastMic=Date.now();
    if(!test&&(!enabled()||!routed()))return send(c,{type:'mic',event:'driver'});
-   const proc=spawn(bin,test?['--meter']:[],{stdio:['pipe','pipe','ignore']});
+   const proc=spawn(bin,test?['--meter']:[],{stdio:['pipe','pipe','ignore'],
+    ...(actions.voice?{env:{...process.env,NT9_CAPTURE_BINARY:actions.voice.binary||''}}:{})});
    latest={startedAt:new Date().toISOString(),active:true,test,packets:0,missingPackets:0,
     receivedFrames:0,maxGapMs:0,inputPeak:0,outputPeak:0};
    const m=c.mic=busy={proc,stats:latest,frames:0,peak:0,seq:0,started:Date.now(),test};

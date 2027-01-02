@@ -1,0 +1,30 @@
+#!/usr/bin/python3 -I
+"""Tie the existing NT9 main PID to one desktop. Never signal the desktop."""
+import os
+import select
+import signal
+import sys
+
+def follow(desktop, command):
+    if desktop <= 1 or desktop == os.getpid() or not command:
+        raise ValueError('invalid NT9 session launch')
+    # An open pidfd is tied to the process, even after numeric PID reuse.
+    target = os.pidfd_open(desktop)
+    owner = os.pidfd_open(os.getpid())
+    if os.fork() == 0:
+        events = select.poll()
+        events.register(target, select.POLLIN)
+        events.register(owner, select.POLLIN)
+        ready = dict(events.poll())
+        if target in ready and owner not in ready:
+            try:
+                signal.pidfd_send_signal(owner, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        os._exit(0)
+    os.close(target)
+    os.close(owner)
+    os.execv(command[0], command)
+
+if __name__ == '__main__':
+    follow(int(sys.argv[1]), sys.argv[2:])

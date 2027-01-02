@@ -1,3 +1,4 @@
+import {prepareAndroid} from './android/prepare.mjs';
 import {prepareIOS} from './ios/prepare.mjs';
 import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -17,12 +18,14 @@ const hosts=[
 // Stable origin slots 2 and 3 must never move: WKWebView scopes pair keys to each origin.
 // Slot 4 uses a local-only origin, so a new Intel host needs no fixed IP or TLS exception.
 hosts.push({name:'Mac-Intel',ble:'NT9-I',port:9912,lan:'https://nt9-intel.invalid:9912',bleOnly:platform!=='ios'});
-const intelOrigin=platform==='ios'?prepareIOS(lan):'';
-for(const [i,h] of hosts.entries()){
- const profiles=hosts;
+const intelOrigin=platform==='ios'?prepareIOS(lan):prepareAndroid(lan,process.argv[3]);
+const intel={name:'Mac-Intel',ble:'NT9-I',port:9912,lan:intelOrigin,usbSlot:5};
+const routes=platform==='android'?[...hosts,intel]:hosts;
+for(const [i,h] of routes.entries()){
+ const profiles=platform==='android'&&i!==2?[hosts[0],hosts[1],intel]:hosts;
  const usb='http://localhost:'+h.port;
- for(const origin of platform==='ios'||h.bleOnly?[h.lan]:[usb,h.lan]){
-  const local=origin===usb, id=i+(local?0:2);
+ for(const origin of h===intel?[usb]:platform==='ios'||h.bleOnly?[h.lan]:[usb,h.lan]){
+  const local=origin===usb, id=h.usbSlot??(i+(local?0:2));
   const meta=(k,v)=>'<meta name="nt9-'+k+'" content="'+v+'">';
   let html=read('../client/index.html');
   function patch(from,to){
@@ -31,7 +34,7 @@ for(const [i,h] of hosts.entries()){
   }
   patch('<head>','<head>'+meta('host',h.name)+meta('ble',h.ble)+meta('lan',h.lan)+(platform==='android'&&!h.bleOnly?meta('usb',h.port):''));
   patch('</style>',read('../client/r6.css')+'\n'+read('shared/Setup.css')+'\n</style>');
-  patch('/* ---------- start ---------- */',read('../client/r6.js')+'\n'+read('bridge.js')+'\n'+read('shared/Pairing.js')+'\n'+read('shared/Setup.js')+(platform==='android'?'\n'+read('shared/PhoneAudio.js'):''));
+  patch('/* ---------- start ---------- */',read('../client/r6.js')+'\n'+read(platform==='android'?'android/bridge.js':'bridge.js')+'\n'+read(platform==='android'?'android/Pairing.js':'shared/Pairing.js')+'\n'+read('shared/Setup.js')+(platform==='android'?'\n'+read('shared/PhoneAudio.js'):''));
   patch('cachePage();','offlineUI=true;');
   patch(html.match(/async function keepAwake.*$/m)[0],"async function keepAwake(){}");
   patch("function ping(){if(!ws||ws.readyState!==1)return;", "function ping(){if(!ws||ws.readyState!==1)return;checkUSB(ws);");
@@ -59,8 +62,7 @@ for(const [i,h] of hosts.entries()){
   patch("if(location.pathname==='/r6/')", "");
   { // One pairing, input selection and reconnection path for both native apps.
    patch("draw('Mac / Leo',false)", "draw('Mac / Leo / Intel',false)");
-   if(platform==='android')patch("(stale?L('上次发现','Recent'):'Wi-Fi')+' · '+new URL(h.origin).host", "h.name==='Mac-Intel'?'Bluetooth · NT9-I':'Bluetooth · Wi-Fi'");
-   else patch("(stale?L('上次发现','Recent'):'Wi-Fi')+' · '+new URL(h.origin).host", "h.name==='Mac-Intel'&&android?'USB-C · BLE · Wi-Fi':'Bluetooth · Wi-Fi'");
+   patch("(stale?L('上次发现','Recent'):'Wi-Fi')+' · '+new URL(h.origin).host", "h.name==='Mac-Intel'&&android?'USB-C · BLE · Wi-Fi':'Bluetooth · Wi-Fi'");
    if(h.bleOnly){
     patch("+b('wifi','Wi-Fi',!!wifiURL)", "");
     patch("if(id==='wifi'){\n   if(!wifiURL)return;", "if(id==='wifi'){\n   return;");
@@ -91,7 +93,7 @@ for(const [i,h] of hosts.entries()){
    patch("render();ping();keepAwake();if(store.get('setup')!=='1')sheetWelcome();else closeSheet()", "render();ping();keepAwake();if(nt9Setup.authenticated(m))return;if(store.get('setup')!=='1'){store.set('setup','1');mode=base='agent'}if(!(w.silent&&sheet.classList.contains('prefs')))closeSheet()");
    patch("async function startPair(raw){","async function startPair(raw,nearby=false){");
    patch("if(!/^[0-9]{4}$/.test(code))", "if(!(nearby&&(medium==='ble'||(cableAndroid&&localHost&&medium==='usb'))&&code==='')&&!/^[0-9]{4}$/.test(code))");
-   if(platform==='android'&&i===1){
+   if(platform==='android'&&(i===1||i===0||h===intel)){
     patch("code:pair.code,key:pair.pub", "code:pair.code,...(localHost&&medium==='usb'&&!pair.code?{usbEnroll:1}:{}),key:pair.pub");
    }
    patch("const resume=hostName===m.host&&S?.portable?.leo&&BASES.includes(mode);","const resume=w.silent&&hostName===m.host;");
@@ -107,6 +109,38 @@ for(const [i,h] of hosts.entries()){
   }
 
   patch("const via=location.hash.slice(1),code=new URLSearchParams(via).get('p');","const via='',code=null;");
+  if(platform==='android'&&i===1){
+   // A retained connection sheet must reflect the authenticated route, not the last button tapped.
+   patch("if(!(w.silent&&sheet.classList.contains('prefs')))closeSheet()", "if(!(w.silent&&sheet.classList.contains('prefs')))closeSheet();else if(!sheet.hidden&&sheet.querySelector('.m2 #pingM2'))advanced('link')");
+   patch("if(was&&lost&&medium!=='ble')", "if(was&&ident&&!leaving&&!sheet.hidden&&sheet.querySelector('.m2 #pingM2'))advanced('link');if(was&&lost&&medium!=='ble')");
+   patch("try{m=JSON.parse(event.data)}catch{return}", "try{m=JSON.parse(event.data)}catch{if(medium==='ble')postNative('leoPhase','bad-frame');return}if(medium==='ble'&&['challenge','ready','pong'].includes(m?.type)&&!link.seenPong){postNative('leoPhase',m.type);if(m.type==='pong')link.seenPong=true}");
+   patch("if(m?.type==='ready'&&link===ws&&live){","if(m?.type==='ready'&&link===ws&&live){if(medium==='ble')postNative('leoPhase','live');");
+   // The USB broadcast and socket-close callback can race. Only the live USB
+   // socket may hand off. A stale broadcast never interrupts BLE or manual Wi-Fi.
+   patch("let checking=null,missed=null;", `let checking=null,missed=null;
+window.nt9LeoUnplug=()=>{
+ if(!localHost||medium!=='usb'||!autoSwitchM2()||!live||!ws||!ident||parked||leaving||paused||document.hidden)return;
+ usbOnly=false;drop();
+};
+function leoHandshakeDeadline(w,ms){
+ clearTimeout(w.timeout);
+ w.timeout=setTimeout(()=>{
+  if(ws===w&&!live&&!paused&&!leaving&&!parked&&medium==='ble'){
+   postNative('leoPhase','watchdog');w.close('handshake');
+  }
+ },ms);
+}`);
+   patch("this.stage='auth';this.readyState=1;this.send('NT9/1');","this.stage='auth';this.readyState=1;if(ident&&knownPeer(this))leoHandshakeDeadline(this,3000);this.send('NT9/1');");
+   patch("nonce=m.nonce;if(pair)", "if(!pair&&ident&&medium==='ble')leoHandshakeDeadline(w,4000);nonce=m.nonce;if(pair)");
+   patch("choose=async(id,...args)=>{","choose=async(id,...args)=>{if(id==='ble'&&medium==='ble'&&!live&&ws&&ident&&knownPeer(ws))return;");
+  }
+  if(platform==='android'&&local){
+   patch("function watchCable(){","let keepIntelBLE=false;const selectIntelRoute=choose;choose=(id,...args)=>{keepIntelBLE=id==='ble';return selectIntelRoute(id,...args)};function watchCable(){if(keepIntelBLE&&medium==='ble')return;");
+   patch("if(!cableAndroid||!localHost||paused||leaving||ident||ws||!$('#code')||$('#code').value)return;", "if(ident&&keepIntelBLE&&medium==='ble'&&!paused&&!leaving&&!press&&!pending.size&&!leftButton&&!pad&&!swipe&&$('#voiceSign').hidden){keepIntelBLE=false;watchCable();return}if(!cableAndroid||!localHost||paused||leaving||ident||ws||!$('#code')||$('#code').value)return;");
+
+   if(h===intel||i===0)patch("if(handoff&&medium==='usb'&&!usbOnly&&peer&&navigator.bluetooth){","if(handoff&&medium==='usb'&&!usbOnly&&!peer&&navigator.bluetooth&&btDevice){startBluetooth(btDevice);if(ws)ws.autoUSB=true;return}\n if(handoff&&medium==='usb'&&!usbOnly&&peer&&navigator.bluetooth){");
+   if(h===intel||i===0)patch("const device=btDevice||await Promise.race","const device=btDevice||(!store.get('blePeer')?peer(''):null)||await Promise.race");
+  }
   patch('if(routeStart)return routeStart(via);',local?'return routeStart(via);':"return routeStart(nativeManual?'select':via);");
   patch("}else sheetPair();\n})();","}else nativePair();\n})();");
   patch("detach();location.assign(target+location.pathname+'#usb');","nativeHost(target,'usb');");

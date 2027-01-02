@@ -73,7 +73,7 @@ export class Gateway extends EventEmitter {
     const html=this.html.replace('<head>', '<head><meta name="nt9-lan" content="'+this.origins[0]+'">');
     this.usbOrigin='http://localhost:'+(forward||this.port);
     const gateway=this;
-    const local={hosts,origins,html,lanOrigin:this.origins[0],config:this.config,actions:this.actions,lanWS:'wss://'+this.hosts[0],get usbTag(){return gateway.usbTag},usbPort:forward||this.port,headers:pageHeaders(html,hosts,false)};
+    const local={get leoUsb(){return !!gateway.usbPresent},hosts,origins,html,lanOrigin:this.origins[0],config:this.config,actions:this.actions,lanWS:'wss://'+this.hosts[0],get usbTag(){return gateway.usbTag},usbPort:forward||this.port,headers:pageHeaders(html,hosts,false)};
     const usb=http.createServer((q,r)=>this.page.call(local,q,r));
     usb.on('upgrade',(q,s,h)=>this.upgrade(q,s,h,local));
     await new Promise((ok,no)=>usb.once('error',no).listen(this.port,'127.0.0.1',ok));
@@ -85,7 +85,7 @@ export class Gateway extends EventEmitter {
     if (!this.tls && q.url==='/nt9-link' && q.method==='HEAD') {
       // An established ADB stream may outlive its reverse mapping.
       const cors=this.lanOrigin&&q.headers.origin===this.lanOrigin?{'access-control-allow-origin':this.lanOrigin,'access-control-expose-headers':'x-nt9-link','vary':'Origin'}:{};
-      r.writeHead(204,{...cors,'connection':'close','cache-control':'no-store','x-nt9-link':this.usbTag}).end(); return;
+      r.writeHead(204,{...cors,...(this.leoUsb?{'x-nt9-enroll':'leo-v1'}:{}),'connection':'close','cache-control':'no-store','x-nt9-link':this.usbTag}).end(); return;
     }
     if (q.url === '/nt9-sw.js' && q.method==='GET') {
       const digest=crypto.createHash('sha256').update(this.html);
@@ -122,11 +122,11 @@ export class Gateway extends EventEmitter {
     if (q.url !== '/ws') return refuse('404 Not Found');
     if (i < 0 || endpoint.hosts[i] !== q.headers.host) return refuse('403 Forbidden');
     if (this.wss.clients.size >= this.limits.maxOpen) return refuse('503 Service Unavailable');
-    this.wss.handleUpgrade(q, socket, head, ws => this.open(ws, q.headers.origin));
+    this.wss.handleUpgrade(q, socket, head, ws => this.open(ws, q.headers.origin, false,endpoint!==this && q.socket.remoteAddress==='127.0.0.1' && q.headers.origin===this.usbOrigin));
   }
 
-  open(ws, origin, returning=false) {
-    const c = { ws, origin, returning, nonce: crypto.randomBytes(24).toString('base64url'), device: null, id: null, last: 0, seen: new Map(), chain: Promise.resolve(), solid: Promise.resolve(), depth: 0 };
+  open(ws, origin, returning=false,usbLocal=false) {
+    const c = { ws, origin, returning, usbLocal, nonce: crypto.randomBytes(24).toString('base64url'), device: null, id: null, last: 0, seen: new Map(), chain: Promise.resolve(), solid: Promise.resolve(), depth: 0 };
     ws.on('error', () => {});
     ws.on('message', (data, binary) => {
       let m; try { m = binary ? null : JSON.parse(data); } catch { m = null; }
@@ -152,6 +152,7 @@ export class Gateway extends EventEmitter {
 
   message(c, m) {
     if (c.gone) return;
+    if (c.usbChecking) return this.bye(c,'protocol');
     if (c.device) {
       if (m.type === 'mic' && this.active===c && m.conn===c.id){
         if(!this.audio)return this.send(c,{type:'mic',event:'unavailable'});
@@ -176,24 +177,41 @@ export class Gateway extends EventEmitter {
     if (m.type === 'auth' && !c.waiting) return this.auth(c, m);
     this.bye(c, 'protocol');
   }
-  pair(c, m) {
+  async pair(c, m) {
     c.tried = true;
     // Only the encrypted native BLE bridge sets both markers. Never trust a
     // route, device name, or transport flag provided by the phone.
     const ble = c.ws.transport === 'ble' && c.origin === 'nt9:ble:v1' && !c.returning;
     const window = this.devices.code?.window;
-    if (!parseKey(m.key) || this.waiting || !this.devices.useCode(m.code, { ble })) return this.bye(c, 'bad_code');
+    if(!parseKey(m.key)||this.waiting)return this.bye(c,'bad_code');
+    const usb=!!(c.usbLocal && this.usbPresent && m.code==='' && m.usbEnroll===1);
+    if(usb){
+      if(this.active || (this.nextUsbRequest||0)>this.now())return this.bye(c,'busy');
+      this.nextUsbRequest=this.now()+2500;
+      c.usbChecking=true;
+      const present=await this.usbPresent();
+      c.usbChecking=false;
+      if(c.gone)return;
+      if(!present||this.waiting||this.active)return this.bye(c,'usb_unavailable');
+    }else if(!this.devices.useCode(m.code,{ble}))return this.bye(c,'bad_code');
     const name = String(m.name ?? '').replace(/[^\p{L}\p{N} .·_-]/gu, '').slice(0, 40) || 'Device';
     c.waiting = true;
-    this.waiting = { c, window, key: m.key, name, check: checkNumber(m.key, c.nonce) };
+    this.waiting = { c, window, usb, key: m.key, name, check: checkNumber(m.key, c.nonce) };
     this.deadline(c, this.limits.confirmMs, 'pair_timeout');
     this.send(c, { type: 'pair_wait' });
     this.emit('pair_wait', { name, check: this.waiting.check });
   }
   /** The person at the Mac answers. */
-  confirm(yes) {
+  async confirm(yes) {
     const w = this.waiting;
     if (!w) return false;
+    if(yes&&w.usb){
+      if(w.checking)return;
+      w.checking=true;
+      const present=await this.usbPresent();
+      if(this.waiting!==w||w.c.gone)return;
+      if(!present||this.active)yes=false;
+    }
     this.waiting = null; w.c.waiting = false;
     if (!yes) { this.bye(w.c, 'denied'); return true; }
     const d = this.devices.add(w.key, w.name);
@@ -221,7 +239,7 @@ export class Gateway extends EventEmitter {
       return;
     }
     if (c.gone) return;
-    this.send(c, { type: 'ready', conn: c.id, host: this.config.hostName, timing: this.config.timing, state });
+    this.send(c, { type: 'ready', ...(c.usbLocal&&this.usbPeer?{usbPeer:this.usbPeer}:{}), conn: c.id, host: this.config.hostName, timing: this.config.timing, state });
     this.emit('online', d);
   }
   ping(c, m) {

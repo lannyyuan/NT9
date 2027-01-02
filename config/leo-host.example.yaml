@@ -1,0 +1,10 @@
+# Merge these keys into ~/.config/ana/host.yaml on Leo.
+dictate:
+  hotkey: rightalt
+dictation_app:
+  name: Typeless
+  executable: ~/.local/bin/typeless
+  args: ["--system-startup-silent-launch"]
+  audio_binary: typeless
+  autostart: true
+  restart_on_exit: true
